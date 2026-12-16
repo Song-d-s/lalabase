@@ -70,8 +70,6 @@ RSpec.describe 'page width guard' do
       'app/views/organisations/project_repositories/index_runs.html.erb' => 1,
       'app/views/organisations/project_repositories/new.html.erb' => 1,
       'app/views/organisations/projects/edit.html.erb' => 4,
-      'app/views/organisations/prompt_personas/edit.html.erb' => 1,
-      'app/views/organisations/prompt_personas/new.html.erb' => 1,
       'app/views/organisations/roles/edit.html.erb' => 5,
       'app/views/organisations/select.html.erb' => 2,
       'app/views/organisations/ticket_attribute_definitions/edit.html.erb' => 1,
