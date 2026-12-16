@@ -634,6 +634,10 @@ export default class extends Controller {
   updateLayout() {
     if (!this.hasLayoutTarget) return
 
+    // Closing a full-width detail (also when returning to the bare index)
+    // must reveal the list again. Never persist two hidden columns.
+    if (!this.layoutState.content) this.layoutState.list = true
+
     // Save layout state to sessionStorage
     sessionStorage.setItem(this.storageKeyValue, JSON.stringify(this.layoutState))
 

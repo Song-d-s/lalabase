@@ -118,7 +118,7 @@
   <span class="self-start leading-6 text-xs text-cream-600"><%= t('views.organisations.time_sessions.index.filter_row_status') %></span>
   <%= render 'organisations/time_session_groups/status_row' %>
 
-  <span class="self-start leading-9 text-xs text-cream-600"><%= t('views.organisations.time_sessions.index.filter_row_search') %></span>
+  <%= f.label :search, t('views.organisations.time_sessions.index.filter_row_search'), class: 'self-start leading-9 text-xs text-cream-600' %>
   <div class="flex items-end justify-between gap-4 flex-wrap">
     <div class="flex items-center gap-2.5 w-[420px] max-w-full px-[11px] py-[7px] rounded-lg bg-surface-raised
                 shadow-[inset_0_0_0_1px_theme(colors.cream.400)]
@@ -153,7 +153,7 @@
     submit keeps it. The legacy billing_status is not re-emitted: once this
     form submits, the set is the one owner. %>
 <% Array(@effective_billing_states).each do |state| %>
-  <%= hidden_field_tag 'billing_states[]', state %>
+  <%= hidden_field_tag 'billing_states[]', state, id: nil %>
 <% end %>
 <% if params[:project_id].present? %>
   <%= f.hidden_field :project_id, value: params[:project_id] %>

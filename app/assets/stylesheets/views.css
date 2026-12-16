@@ -1059,8 +1059,119 @@
 
 /* Empty stream targets must not wrap onto an extra line beside the search. */
 #time_search_hits:not([data-search-hits]),
-#time_filter_reset:not(:has(a)) {
+#time_filter_reset:not(:has(a)),
+#billing_filter_reset:not(:has(a)) {
   display: none;
+}
+
+/* Each half of a billing has its own available width. The splitter can
+   leave either half as narrow as a phone on a wide desktop. */
+.billing-page .layout--lane { container: billing-grid / inline-size; }
+.billing-list { container: billing-list / inline-size; }
+.billing-back { display: none; }
+.billing-page .layout.hide-list .column.list {
+  visibility: hidden;
+  width: var(--list-split);
+}
+.billing-page .column.content .billing-head {
+  position: sticky;
+  top: -1.5rem;
+  z-index: 2;
+  margin-top: -1rem;
+  padding-block: 1rem 0.5rem;
+  background: rgb(var(--white));
+}
+
+/* At the usual 40/60 split a smaller grid leaves under 450px for the
+   entries. Keep the list mounted at its own scroll position behind the detail. */
+@container billing-grid (width < 56rem) {
+  .billing-page .layout.show-content > .column {
+    grid-area: 1 / 1 / 2 / -1;
+  }
+  .billing-page .layout.show-content > .column.list { visibility: hidden; }
+  .billing-page .layout.show-content > .lane-split,
+  .billing-page .billing-split-tools, .billing-page .billing-type { display: none; }
+  .billing-page .billing-back { display: inline-flex; }
+}
+.billing-detail {
+  container: billing-detail / inline-size;
+  overflow-wrap: anywhere;
+}
+.billing-page .column.content { overscroll-behavior: contain; scroll-padding-block-start: 7rem; }
+.billing-page .more-menu__items { width: min(16rem, 85cqi); }
+.billing-table tr:has(.selected-row) { background: rgb(var(--selected-row)); }
+.billing-table .selected-row { background: transparent; font-weight: 700; }
+.billing-table .billing-compact-state, .billing-detail .billing-narrow { display: none; }
+
+@media (hover: hover) and (pointer: fine) {
+  .billing-table tbody tr:hover { background: rgb(var(--cream-100)); }
+  .billing-table tbody tr:has(.selected-row):hover { background: rgb(var(--selected-row-hover)); }
+  .billing-table tbody tr:hover [data-list-row-id-value] { text-decoration: underline; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .billing-page .layout.two-column, .billing-page .layout--lane .column, .billing-page .lane-split { transition: none; }
+  .billing-page .layout--lane .column.content { animation: none; }
+}
+@container billing-list (width < 51rem) {
+  .billing-table .billing-created { display: none; }
+}
+@container billing-list (width < 44rem) {
+  .billing-table .billing-count { display: none; }
+}
+@container billing-list (width < 39rem) {
+  .billing-table :is(.billing-state, .billing-invoice) { display: none; }
+  /* The invoice needs more room than the hours above it. Share that
+     space only on the second line, leaving the full first line for names. */
+  .billing-table { --invoice-extra: 3rem; }
+  .billing-table .billing-sum { width: 4.5rem; }
+  .billing-table .billing-compact-state {
+    display: flex;
+    margin-inline-start: calc(-1 * var(--invoice-extra));
+  }
+  .billing-table .billing-projects { margin-inline-end: var(--invoice-extra); }
+  .billing-name a { white-space: normal; overflow-wrap: anywhere; }
+  .billing-list .pagination-container-compact > div { flex-wrap: wrap; }
+  /* A pill can sit anywhere in its row. Anchor its menu to the panel so
+     it stays inside the independently scrolling list. */
+  .billing-list .time-filters { position: relative; }
+  .billing-list [data-filter-pill] { position: static; }
+  .billing-list [data-details-autoclose-target="menu"] {
+    inset-inline: var(--row-inset);
+    top: auto;
+    max-width: none;
+    min-width: 0;
+  }
+}
+.billing-figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem 1rem;
+}
+@container billing-detail (width >= 33rem) {
+  .billing-figures { grid-template-columns: 1fr 1.4fr minmax(13rem, 2fr); }
+}
+@container billing-detail (width >= 61rem) {
+  .billing-figures { grid-template-columns: auto auto auto auto minmax(8rem, 1fr) minmax(10rem, 1fr); column-gap: 2rem; }
+}
+@container billing-detail (width < 23rem) {
+  .billing-detail .billing-type { display: none; }
+  .billing-detail [data-billing-views] { column-gap: 0.625rem; }
+  .billing-detail [data-billing-views] a { font-size: 0.8125rem; }
+}
+.billing-export-row {
+  display: grid;
+  grid-template-columns: 3.25rem 5.5rem minmax(0, 1fr) minmax(18rem, 1.5fr);
+  gap: 0.5rem 0.75rem;
+}
+.billing-export-row.column-head {
+  min-height: var(--list-row-height);
+  align-items: center;
+}
+@container billing-detail (width < 41rem) {
+  .billing-detail .billing-wide { display: none; }
+  .billing-detail .billing-narrow { display: block; }
+  .billing-export-row { grid-template-columns: 3.25rem minmax(0, 1fr); }
+  .billing-export-subject, .billing-export-editor { grid-column: 1 / -1; }
 }
 
 /* Time assignment uses the same sliding tracks as the ticket lane. Both

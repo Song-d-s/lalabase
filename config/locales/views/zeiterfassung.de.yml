@@ -250,17 +250,13 @@ de:
             status: Status
             invoice_number: Rechnung
             created_at: erstellt
-          sessions_count:
-            one: "%{count} Session"
-            other: "%{count} Sessions"
-          created_at: "Erstellt: %{date}"
           billed_at: "Berechnet: %{date}"
           without_number: ohne Nummer
           no_sessions_yet: noch keine Zeiten
           projects_more: "+%{count}"
           visible_sum: Summe der sichtbaren Abrechnungen
           menu_label: Aktionen
-          menu_view_times: Zeiten ansehen
+          menu_view_times: Als Seite öffnen
           menu_edit: Abrechnung bearbeiten
           menu_delete: Abrechnung löschen
           confirm_delete_with_sessions: Möchtest du diese Abrechnung wirklich löschen? Die Zeiten werden nicht gelöscht, nur die Zuordnung zur Abrechnung wird entfernt.
@@ -313,6 +309,8 @@ de:
             duration: Dauer
           customer_description_placeholder: Kundenbeschreibung eingeben...
           char_count: "%{count} / 160 Zeichen"
+          edit_description: Kundenbeschreibung bearbeiten
+          discard_changes: Ungespeicherte Kundenbeschreibungen verwerfen?
           save_button: Speichern
           cancel_button: Abbrechen
           no_customer_description: Keine Kundenbeschreibung
@@ -337,6 +335,9 @@ de:
           view_by_subject: nach Bezug
           view_customer_export: Kundenexport
         show_header:
+          expand: Abrechnung vergrößern
+          restore: Geteilte Ansicht wiederherstellen
+          type_label: Abrechnung
           back_to_list: Alle Abrechnungen
           bill_button: Zur Rechnung geben
           figure_duration: Dauer

@@ -51,6 +51,21 @@ RSpec.describe TimeSessionGroupPolicy, :ci_guard, type: :policy do
     end
   end
 
+  permissions :update_customer_description? do
+    it 'allows editors of an open billing and denies other members' do
+      expect(subject).to permit(admin_user, time_session_group)
+      expect(subject).to permit(finance_user, time_session_group)
+      expect(subject).not_to permit(regular_user, time_session_group)
+      time_session_group.creator = regular_user
+      expect(subject).to permit(regular_user, time_session_group)
+    end
+
+    it 'keeps billed entries read-only' do
+      time_session_group.billed = true
+      expect(subject).not_to permit(admin_user, time_session_group)
+    end
+  end
+
   permissions :show? do
     context 'when user is admin' do
       it 'grants access' do

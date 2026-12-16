@@ -16,7 +16,7 @@ require 'rails_helper'
 # * the list paginates via the shared Pageable chain (user preference, default 20)
 # * per-row aggregates (session count, minutes) come as grouped hashes, policy-scoped
 # * nothing from another tenant ever appears, in rows or in aggregates
-RSpec.describe 'Organisations::TimeSessionGroups index filters', type: :request do
+RSpec.describe 'Organisations::TimeSessionGroups index filters', :ci_guard, type: :request do
   let(:organisation) { create(:organisation) }
   let(:role) { create(:admin_role, organisation: organisation) }
   let(:user) { create(:user) }
@@ -241,6 +241,51 @@ RSpec.describe 'Organisations::TimeSessionGroups index filters', type: :request 
     end
   end
 
+  describe 'Ausgewählte Abrechnung' do
+    it 'lädt die Auswahl unabhängig von einem nachträglich gesetzten Filter' do
+      group = create_group(project: project_a, sessions: 1, name: 'November')
+      get organisation_time_session_groups_path(organisation, search: 'Oktober', time_session_group_id: group.id,
+                                                              billing_view: 'aggregated')
+
+      expect(response).to have_http_status(:ok)
+      doc = Nokogiri::HTML(response.body)
+      expect(doc.at_css('#time_session_groups_list_frame').text).not_to include(group.name)
+      expect(doc.at_css('#billing_display_frame #billing-title').text).to eq(group.name)
+      expect(doc.at_css('[data-billing-views] [aria-current]')['href']).to include('billing_view=aggregated')
+      expect(doc.at_css('[data-billing-views] [aria-current]')['href']).to include('search=Oktober')
+      expect(doc.css('#billing_modal_frame').size).to eq(1)
+    end
+
+    it 'liest beim Nachladen der Liste keine Abrechnung' do
+      group = create_group(project: project_a, sessions: 1, name: 'November')
+      get organisation_time_session_groups_path(organisation, time_session_group_id: group.id),
+          headers: { 'Turbo-Frame' => 'time_session_groups_list_frame' }
+
+      expect(response).to have_http_status(:ok)
+      expect(assigns(:time_sessions)).to be_nil
+      expect(Nokogiri::HTML(response.body).css('.billing-detail')).to be_empty
+    end
+
+    it 'nimmt eine Liste als Auswahl nicht an' do
+      group = create_group(project: project_a, sessions: 1, name: 'November')
+      get organisation_time_session_groups_path(organisation, time_session_group_id: [group.id])
+
+      expect(response).to have_http_status(:ok)
+      expect(Nokogiri::HTML(response.body).css('#billing_display_frame .billing-detail')).to be_empty
+    end
+
+    it 'liefert beim Wechsel nur den Detailbereich und lässt ungültige Ansichten weg' do
+      group = create_group(project: project_a, sessions: 1)
+      get organisation_time_session_groups_path(organisation, time_session_group_id: group.id, billing_view: 'unbekannt'),
+          headers: { 'Turbo-Frame' => 'billing_display_frame' }
+
+      doc = Nokogiri::HTML(response.body)
+      expect(doc.at_css('#billing_display_frame #billing-title').text).to eq(group.name)
+      expect(doc.at_css('[data-billing-views] [aria-current]')['href']).not_to include('billing_view')
+      expect(doc.css('#time_session_groups_list_frame, #billing_modal_frame')).to be_empty
+    end
+  end
+
   describe 'Mandanten-Isolation' do
     let(:other_organisation) { create(:organisation) }
     let(:other_user) { create(:user) }
@@ -253,6 +298,14 @@ RSpec.describe 'Organisations::TimeSessionGroups index filters', type: :request 
                               organisation: other_organisation, creator: other_user, duration: 60)
         group
       end
+    end
+
+    it 'öffnet keine fremde Abrechnung über die Auswahl in der URL' do
+      get organisation_time_session_groups_path(organisation, time_session_group_id: other_group.id, billing_view: 'customer_export')
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include(other_group.name)
+      expect(Nokogiri::HTML(response.body).css('#billing_display_frame .billing-detail')).to be_empty
     end
 
     it 'zeigt weder Zeilen noch Summen einer anderen Organisation' do

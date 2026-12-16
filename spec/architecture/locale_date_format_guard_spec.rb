@@ -90,12 +90,7 @@ RSpec.describe 'locale date format guard' do
       'app/views/organisations/codebase_import_files/select_project.html.erb' => 1,
       'app/views/organisations/codebase_import_files/show.html.erb' => 4,
       'app/views/organisations/time_session_groups/_activities.html.erb' => 1,
-      'app/views/organisations/time_session_groups/_groups_list.html.erb' => 3,
-      'app/views/organisations/time_session_groups/_header.html.erb' => 3,
-      'app/views/organisations/time_session_groups/aggregated.html.erb' => 2,
-      'app/views/organisations/time_session_groups/billing_status.html.erb' => 1,
-      'app/views/organisations/time_session_groups/chronological.html.erb' => 1,
-      'app/views/organisations/time_session_groups/customer_export.html.erb' => 1
+      'app/views/organisations/time_session_groups/billing_status.html.erb' => 1
     }
   end
 

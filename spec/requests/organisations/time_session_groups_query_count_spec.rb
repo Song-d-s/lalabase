@@ -143,4 +143,30 @@ RSpec.describe 'Organisations::TimeSessionGroups Query-Count (N+1 in der Bezug-S
                        "Query-Zahl waechst mit den Zeilen (#{small} -> #{large}) -- Summe/Zaehler oder Policy pro Zeile statt gebuendelt?"
     end
   end
+
+  # PR #483: the list now opens a billing beside it, on a full page and in the
+  # detail frame alone. The viewer is Finance, not an account admin: the list
+  # needs index?, and #area_access? returns early for admins (see the top).
+  describe 'index mit geoeffneter Abrechnung' do
+    let(:role) { create(:role, organisation: organisation, title: 'Finance') }
+
+    [nil, 'billing_display_frame'].product(%w[chronological aggregated customer_export]).each do |frame, view|
+      it "haelt die Query-Zahl in #{view} (#{frame || 'ganze Seite'}) konstant, wenn sich die Zeilenzahl verdoppelt" do
+        path = organisation_time_session_groups_path(organisation, time_session_group_id: time_session_group.id,
+                                                                   billing_view: view)
+        headers = frame ? { 'Turbo-Frame' => frame } : {}
+
+        seed_sessions(4)
+        small = count_queries { get path, headers: headers }
+        expect(response.body).to include('billing-title')
+
+        seed_sessions(4)
+        large = count_queries { get path, headers: headers }
+        expect(response.body).to include('billing-title')
+
+        expect(large).to be <= small + 2,
+                         "Query-Zahl waechst mit den Zeilen (#{small} -> #{large}) — pro Zeile eine Policy/Permission-Abfrage?"
+      end
+    end
+  end
 end

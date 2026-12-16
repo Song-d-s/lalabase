@@ -78,6 +78,15 @@ RSpec.describe 'Page title edge', type: :system do
     end
   end
 
+  it 'aligns the billings table with the page title below the filters and summary' do
+    ActsAsTenant.with_tenant(organisation) { create(:time_session_group, organisation: organisation, creator: user) }
+    measured = edges(organisation_time_session_groups_path(organisation), '.billing-table')
+    expect(measured['list_left']).to eq(measured['title_left'])
+    expect(tab_offsets_from_sidebar['divider']).to eq(0)
+    expect(find('.billing-table thead tr').rect.height).to eq(56)
+    expect(find('.billing-table tbody tr').rect.height).to eq(56)
+  end
+
   # The filter bar can have more rows below the tabs. Compare the divider
   # of the tab row itself with the one below the organisation switcher.
   def tab_offsets_from_sidebar
