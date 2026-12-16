@@ -108,6 +108,77 @@ RSpec.describe 'Membership management', :ci_guard, type: :request do
     expect(question).to include(member.full_name, I18n.t('organisations.memberships.index.role_labels.account_admin'), I18n.t('member_management.grant_admin'))
   end
 
+  # One question per state of access, each naming what follows; the toggle always
+  # sends the opposite of the saved state.
+  describe 'the question before a change of access' do
+    def toggle(target)
+      get organisation_memberships_path(organisation, membership_id: target.id)
+      workspace.at_css('#membership_access_toggle').ancestors('form').first
+    end
+
+    def question(target) = toggle(target)['data-turbo-confirm']
+    def sent_state(target) = toggle(target).at_css('input[name="membership[active]"]')['value']
+    def details = { name: member.full_name, organisation: organisation.name }
+
+    it 'asks to block an active member and adds, after a request of today, that it confirms no handover' do
+      expect(question(membership)).to eq(I18n.t('member_management.confirm_block', **details))
+      expect(sent_state(membership)).to eq('false')
+
+      post organisation_membership_handover_request_path(organisation, membership)
+      expect(question(membership))
+        .to eq("#{I18n.t('member_management.confirm_block', **details)} #{I18n.t('member_management.handover_unconfirmed')}")
+    end
+
+    it 'asks an admin who blocks themselves in the words for oneself' do
+      create(:membership, organisation: organisation, user: create(:user), role: admin_membership.role)
+
+      expect(question(admin_membership))
+        .to eq(I18n.t('member_management.confirm_block_self', name: admin.full_name, organisation: organisation.name))
+    end
+
+    it 'names the role that comes back with access, and says when there is none' do
+      membership.update!(active: false, role: create(:role, organisation: organisation, title: 'Redaktion'))
+      expect(question(membership)).to eq(I18n.t('member_management.confirm_unblock', **details, role: 'Redaktion'))
+      expect(sent_state(membership)).to eq('true')
+
+      membership.update_column(:role_id, nil)
+      expect(question(membership)).to eq(I18n.t('member_management.confirm_unblock_without_role', **details))
+    end
+  end
+
+  it 'describes each role choice before it is applied, from the role the member holds' do
+    role.update!(description: 'Bearbeitet Tickets der Projekte.')
+    get organisation_memberships_path(organisation, membership_id: membership.id)
+
+    options = workspace.css('.members-panel select[name="membership[role_id]"] option').index_by { |option| option['value'] }
+    admin_title = I18n.t('organisations.memberships.index.role_labels.account_admin')
+    expect(options[''].to_h.slice('data-change', 'data-admin'))
+      .to eq('data-change' => I18n.t('member_management.role_removal', name: member.full_name, previous: role.title))
+    expect(options[admin_membership.role_id].to_h.slice('data-change', 'data-admin'))
+      .to eq('data-change' => I18n.t('member_management.role_change', name: member.full_name, previous: role.title, role: admin_title),
+             'data-admin' => 'true')
+    expect(options[role.id].to_h.slice('data-admin', 'data-description', 'selected'))
+      .to eq('data-admin' => 'false', 'data-description' => 'Bearbeitet Tickets der Projekte.', 'selected' => 'selected')
+  end
+
+  it 'answers a removal with the list as it stood, and keeps the member open when the removal fails' do
+    order = { q: 'Anna', sort: 'role', direction: 'desc' }
+    delete organisation_membership_path(organisation, membership), params: order.merge(membership_id: membership.id, status: 'failed')
+
+    expect(response).to have_http_status(:see_other)
+    expect(response).to redirect_to(organisation_memberships_path(organisation, **order))
+    expect(Membership.exists?(membership.id)).to be(false)
+
+    other = create(:membership, organisation: organisation, user: create(:user), role: role)
+    allow_any_instance_of(RemoveMembershipService).to receive_messages(call: false, errors: ['Kaputt-Gnu'])
+    delete organisation_membership_path(organisation, other), params: order
+
+    expect(response).to have_http_status(:see_other)
+    expect(response).to redirect_to(organisation_memberships_path(organisation, **order, membership_id: other.id))
+    expect(flash[:alert]).to include('Kaputt-Gnu')
+    expect(other.reload).to be_persisted
+  end
+
   it 'explains the last admin restriction and hides removal and handover for oneself' do
     get organisation_memberships_path(organisation, membership_id: admin_membership.id)
     panel = workspace.at_css('.members-panel')
