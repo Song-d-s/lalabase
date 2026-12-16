@@ -2,8 +2,9 @@
 
 require 'rails_helper'
 
-# The list state a member page carries in its links and forms: one panel at a
-# time, and the history of an activity lane belongs to that lane alone.
+# The list state a member page carries in its links and forms: one person or
+# invitation at a time, and the history of an activity lane travels only between
+# the two tabs of that person.
 RSpec.describe Organisations::MembershipsHelper, type: :helper do
   let(:organisation) { build_stubbed(:organisation) }
 
@@ -26,10 +27,16 @@ RSpec.describe Organisations::MembershipsHelper, type: :helper do
       expect(helper.membership_list_params).to eq(q: 'a', sort: 'role', direction: 'desc', user_id: 'u', **history)
     end
 
-    it 'keeps an open membership and nothing of an activity history' do
-      given(q: 'a', membership_id: 'm', page: '2', items: '10', category: 'auth')
+    it "keeps an open membership with the activity history of the same person, for the person's other tab" do
+      given(q: 'a', membership_id: 'm', page: '2', items: '10', category: 'auth', other: 'x')
 
-      expect(helper.membership_list_params).to eq(q: 'a', membership_id: 'm')
+      expect(helper.membership_list_params).to eq(q: 'a', membership_id: 'm', page: '2', items: '10', category: 'auth')
+    end
+
+    it 'keeps an open invitation and nothing of an activity history' do
+      given(q: 'a', invitation_id: 'i', page: '2', items: '10', category: 'auth')
+
+      expect(helper.membership_list_params).to eq(q: 'a', invitation_id: 'i')
     end
 
     it 'drops empty values, so a form never sends them back' do
