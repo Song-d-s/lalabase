@@ -6,6 +6,68 @@
 # the list frame streams back. Same parts, same rules as the time list's
 # (TimeSessionsHelper); the query arithmetic itself is FilterUrlHelper.
 module TimeSessionGroupsHelper
+  # The same address model as Tickets and Knowledge. The view is part of
+  # the selected billing, so opening another row also clears its view.
+  def billing_page_data(selected:, viewport_mode:)
+    frame = Organisations::TimeSessionGroupsController::DETAIL_FRAME_ID
+    unresolved = request.query_parameters.slice('time_session_group_id', 'billing_view') unless selected
+    {
+      controller: 'layout-toggle index-page viewport billing-modal',
+      billing_modal_loading_text_value: t('views.organisations.time_session_groups.billing_status.loading'),
+      layout_toggle_list_frame_ids_value: [Organisations::TimeSessionGroupsController::LIST_FRAME_ID].to_json,
+      layout_toggle_detail_frame_id_value: frame,
+      layout_toggle_content_selector_value: '.billing-detail',
+      layout_toggle_selected_row_selector_value: '.selected-row[data-list-row-id-value]',
+      layout_toggle_selection_params_value: %w[time_session_group_id].to_json,
+      layout_toggle_list_filter_params_value: Organisations::TimeSessionGroupsController::LIST_PARAMS.to_json,
+      layout_toggle_clear_detail_on_close_value: true,
+      layout_toggle_storage_key_value: 'layoutState:billings',
+      layout_toggle_unresolved_selection_value: unresolved.presence&.to_json,
+      index_page_frame_id_value: frame,
+      index_page_content_selector_value: '.billing-detail',
+      viewport_current_mode_value: viewport_mode,
+      viewport_breakpoint_value: MeetingsHelper::LANE_FULL_PAGE_BELOW_PX,
+      index_url: organisation_time_session_groups_path(current_organisation),
+      lane_params: lane_params_json(selection: %w[time_session_group_id], preview: %w[billing_view]),
+      lane_preview_url: organisation_time_session_groups_path(current_organisation,
+                                                              time_session_group_id: LaneHelper::SELECTION_PLACEHOLDER,
+                                                              billing_view: LaneHelper::PREVIEW_PLACEHOLDER)
+    }.compact
+  end
+
+  def billing_row_data(group)
+    {
+      controller: 'list-row', action: 'click->list-row#click', turbo_frame: '_top',
+      list_row_param_value: 'time_session_group_id', list_row_id_value: group.id,
+      list_row_frame_value: Organisations::TimeSessionGroupsController::DETAIL_FRAME_ID,
+      list_row_url_value: chronological_organisation_time_session_group_path(current_organisation, group)
+    }
+  end
+
+  def billing_period_label(first, last)
+    first.to_date == last.to_date ? l(first.to_date) : "#{l(first.to_date)} – #{l(last.to_date)}"
+  end
+
+  def billing_view_paths(group, lane:)
+    state = lane ? {} : billing_list_state
+    {
+      chronological: chronological_organisation_time_session_group_path(current_organisation, group, state),
+      aggregated: aggregated_organisation_time_session_group_path(current_organisation, group, state),
+      customer_export: customer_export_organisation_time_session_group_path(current_organisation, group, state)
+    }
+  end
+
+  def billing_view_data(key, path)
+    {
+      controller: 'lane-link', action: 'click->lane-link#click',
+      lane_link_frame_value: Organisations::TimeSessionGroupsController::DETAIL_FRAME_ID,
+      lane_link_url_value: path,
+      lane_link_set_value: (key == :chronological ? {} : { billing_view: key }).to_json,
+      lane_link_remove_value: %w[billing_view].to_json,
+      lane_link_focus_value: '[data-billing-views] [aria-current="page"]'
+    }
+  end
+
   # What removing one filter changes in the address. nil clears a key. The
   # period clears its preset AND the hand-typed bounds at once - the time
   # list's rule: a preset and typed bounds must not survive each other.

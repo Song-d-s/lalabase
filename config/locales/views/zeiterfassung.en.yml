@@ -257,7 +257,7 @@ en:
           projects_more: "+%{count}"
           visible_sum: Total of the visible billings
           menu_label: Actions
-          menu_view_times: View times
+          menu_view_times: Open as page
           menu_edit: Edit billing
           menu_delete: Delete billing
           confirm_delete_with_sessions: Do you really want to delete this billing? The times are not deleted, only their assignment to the billing is removed.
@@ -310,6 +310,8 @@ en:
             duration: Duration
           customer_description_placeholder: Enter customer description...
           char_count: "%{count} / 160 characters"
+          edit_description: Edit customer description
+          discard_changes: Discard unsaved customer descriptions?
           save_button: Save
           cancel_button: Cancel
           no_customer_description: No customer description
@@ -334,6 +336,9 @@ en:
           view_by_subject: by subject
           view_customer_export: customer export
         show_header:
+          expand: Expand billing
+          restore: Restore split view
+          type_label: Billing
           back_to_list: All billings
           bill_button: Send to invoice
           figure_duration: Duration

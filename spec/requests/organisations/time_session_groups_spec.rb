@@ -867,6 +867,19 @@ RSpec.describe 'Organisations::TimeSessionGroups', type: :request do
         end
       end
 
+      it 'returns to the same customer export in the filtered list when started there' do
+        allow(CustomerDescriptionGenerator).to receive(:new)
+          .and_return(instance_double(CustomerDescriptionGenerator, generate: 'Kundentext'))
+
+        post generate_customer_descriptions_organisation_time_session_group_path(organisation, time_session_group),
+             params: { search: 'April', billing_states: ['unbilled'], billing_view: 'customer_export' }
+
+        expect(response).to redirect_to(organisation_time_session_groups_path(
+                                          organisation, time_session_group_id: time_session_group.id, search: 'April',
+                                                        billing_states: ['unbilled'], billing_view: 'customer_export'
+                                        ))
+      end
+
       it 'generates synchronously and reports the counters in the notice' do
         allow(CustomerDescriptionGenerator).to receive(:new)
           .and_return(instance_double(CustomerDescriptionGenerator, generate: 'Kundentext'))

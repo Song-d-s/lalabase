@@ -1,48 +1,48 @@
-<div class="list-page" data-controller="billing-modal" data-billing-modal-loading-text-value="<%= t('views.organisations.time_session_groups.billing_status.loading') %>">
-  <%# Title box AND tab bar from one partial, so the two share one left edge;
-      the actions travel as captured blocks. See organisations/shared/_subnav. %>
-  <% title_action = capture do %>
-    <% if policy(TimeSessionGroup).create? %>
-      <%= render Neo::Buttons::IconButtonComponent.new(
-        variant: :primary,
-        icon: "plus-lg",
-        size: :medium,
-        title: t('views.organisations.time_session_groups.index.create_new_group_title'),
-        url: new_organisation_time_session_group_path(@current_organisation),
-        data: { turbo: false }
-      ) %>
-    <% end %>
-  <% end %>
-  <% right_content = capture do %>
-    <div class="flex items-center gap-2">
-      <%# The way to the time list is the subnav tab under this box. %>
-      <%= render 'common/contextual_help_menu', context: :billing %>
+<% content_for :head do %>
+  <meta name="turbo-cache-control" content="no-cache">
+<% end %>
+
+<div class="labor-layout-view billing-page hide-panel <%= 'show-content' if @time_session_group %>"
+     <%= tag.attributes(data: billing_page_data(selected: @time_session_group, viewport_mode: @viewport_mode)) %>>
+  <% list = capture do %>
+    <div class="list-page billing-list">
+      <%= render 'list_head' %>
+      <turbo-frame id="time_session_groups_list_frame" class="block transition-opacity duration-200 aria-busy:opacity-50">
+        <%= render 'groups_list' %>
+      </turbo-frame>
     </div>
   <% end %>
-  <%= render 'organisations/shared/times_subnav',
-        active: :billings,
-        title: t('.title'),
-        title_action: title_action,
-        right_content: right_content %>
 
-  <div data-controller="query-toggle" class="time-filters">
-    <%= form_with url: organisation_time_session_groups_path(@current_organisation), method: :get,
-                  data: { turbo_frame: "time_session_groups_list_frame", controller: "auto-submit" } do |f| %>
-      <%= render 'organisations/time_session_groups/filter_line', f: f %>
+  <% if @viewport_mode == 'mobile' %>
+    <div class="list-page">
+      <%= render NeoMobileTicketViewComponent.new(
+        selected_item: @time_session_group,
+        back_url: organisation_time_session_groups_path(@current_organisation, billing_list_state),
+        back_label: t('views.organisations.time_session_groups.show_header.back_to_list')
+      ) do |mobile| %>
+        <% mobile.with_list do %>
+          <%= list %>
+        <% end %>
+        <% mobile.with_detail do %>
+          <%= render 'display' %>
+        <% end %>
+      <% end %>
+    </div>
+  <% else %>
+    <%= render NeoTwoColumnGridComponent.new(
+      selected_item: @time_session_group, context_type: :billings, lane: true,
+      css_classes: "#{@time_session_group ? 'show-content' : 'hide-content'} hide-panel",
+      additional_targets: { 'index-page-target' => 'layout' },
+      chrome_height: NeoTwoColumnGridComponent::LANE_CHROME_HEIGHT_PX
+    ) do |grid| %>
+      <% grid.with_list do %>
+        <%= list %>
+      <% end %>
+      <% grid.with_main_content do %>
+        <%= render 'display' %>
+      <% end %>
     <% end %>
-  </div>
+  <% end %>
 
-  <%# The result row: how much the filter answers. %>
-  <div class="mt-3.5 mb-3.5 flex items-center justify-between gap-4 flex-wrap">
-    <%= render 'organisations/time_session_groups/result_summary' %>
-  </div>
-
-  <!-- Groups List Container -->
-  <div>
-    <turbo-frame id="time_session_groups_list_frame" class="transition-opacity duration-200 aria-busy:opacity-50">
-      <%= render 'organisations/time_session_groups/groups_list' %>
-    </turbo-frame>
-  </div>
-
-  <%= render 'organisations/time_session_groups/billing_modal' %>
+  <%= render 'billing_modal' %>
 </div>

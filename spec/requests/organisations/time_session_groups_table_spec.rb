@@ -49,11 +49,8 @@ RSpec.describe 'Billings list: the table', type: :request do
 
   def doc = Nokogiri::HTML(response.body)
 
-  # The DESKTOP row: the mobile card links the same address earlier in the
-  # document, so "first link with this id" finds the card, whose ancestors hold
-  # no row. Filter by the row wrapper instead of by document order.
   def row_of(group)
-    doc.css(%(a[href$="#{group.id}"])).filter_map { |a| a.ancestors('div.group').first }.first
+    doc.at_css(%(tr:has(a[data-list-row-id-value="#{group.id}"])))
   end
 
   it 'stretches the name link across the whole row' do
@@ -106,7 +103,7 @@ RSpec.describe 'Billings list: the table', type: :request do
 
     get_list
 
-    footer = doc.css('.hidden.md\\:block > div').last
+    footer = doc.at_css('.billing-table tfoot')
     expect(footer.text).to include(I18n.t('views.organisations.time_session_groups.groups_list.visible_sum'))
     expect(footer.text).to include('3')
     expect(footer.text).to include('02:00')

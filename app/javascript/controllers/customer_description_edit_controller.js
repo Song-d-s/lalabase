@@ -16,6 +16,7 @@ import I18n from "i18n"
 //
 // Usage:
 //   <tr data-controller="customer-description-edit"
+//       data-customer-description-edit-url-value="<update-url>"
 //       data-customer-description-edit-session-id-value="<session-id>">
 //     <td>
 //       <div data-customer-description-edit-target="display">...</div>
@@ -42,7 +43,7 @@ export default class extends Controller {
 
   static values = {
     sessionId: String,  // Time session ID
-    groupId: String     // Time session group ID (from URL)
+    url: String         // Member route, also when the list is the current page
   }
 
   connect() {
@@ -57,15 +58,6 @@ export default class extends Controller {
     if (this.hasTextareaTarget) {
       this.textareaTarget.addEventListener('input', this.boundUpdateCharCount)
     }
-
-    // Get group ID from URL if not provided
-    if (!this.hasGroupIdValue) {
-      const pathParts = window.location.pathname.split('/')
-      const groupIndex = pathParts.indexOf('time_session_groups')
-      if (groupIndex !== -1 && pathParts[groupIndex + 1]) {
-        this.groupIdValue = pathParts[groupIndex + 1]
-      }
-    }
   }
 
   disconnect() {
@@ -75,6 +67,8 @@ export default class extends Controller {
 
     if (this.successTimer) clearTimeout(this.successTimer)
     if (this.errorTimer) clearTimeout(this.errorTimer)
+    this.successIndicator?.remove()
+    this.errorIndicator?.remove()
   }
 
   // Switch to edit mode
@@ -110,19 +104,13 @@ export default class extends Controller {
     // Get CSRF token
     const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
 
-    // Get organisation ID from URL
-    const orgId = this.getOrganisationId()
-
-    // Build URL for update endpoint
-    const url = `/org/${orgId}/time_session_groups/${this.groupIdValue}/update_customer_description`
-
     try {
       // Disable save button during request
       const saveButton = this.element.querySelector('[data-action*="save"]')
       saveButton.disabled = true
       saveButton.textContent = I18n.t('stimulus.customer_description.saving')
 
-      const response = await fetch(url, {
+      const response = await fetch(this.urlValue, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -141,6 +129,9 @@ export default class extends Controller {
         if (this.hasTextTarget) {
           this.textTarget.textContent = newDescription
         }
+
+        this.updateTotal(newDescription)
+        this.textareaTarget.defaultValue = newDescription
 
         // Switch back to display mode
         this.cancel()
@@ -201,12 +192,22 @@ export default class extends Controller {
     this.updateCharCount()
   }
 
+  // Update the visible total without reloading the other inline editors.
+  updateTotal(description) {
+    const total = this.element.closest(".billing-detail")?.querySelector("[data-description-count]")
+    if (!total) return
+    const delta = Number(Boolean(description)) - Number(Boolean(this.textareaTarget.defaultValue.trim()))
+    const count = Number(total.dataset.descriptionCount) + delta
+    total.dataset.descriptionCount = count
+    total.textContent = total.dataset.countTemplate.replace("{count}", count)
+  }
+
   // Update character counter
   updateCharCount() {
     if (!this.hasCharCountTarget) return
 
     const length = this.textareaTarget.value.length
-    this.charCountTarget.textContent = `${length} / 160 Zeichen`
+    this.charCountTarget.textContent = this.textareaTarget.dataset.countTemplate.replace("{count}", length)
 
     // Change color if over limit
     if (length > 160) {
@@ -228,6 +229,8 @@ export default class extends Controller {
 
     // Remove after 2 seconds
     if (this.successTimer) clearTimeout(this.successTimer)
+    this.successIndicator?.remove()
+    this.successIndicator = indicator
     this.successTimer = setTimeout(() => {
       indicator.remove()
       this.successTimer = null
@@ -244,19 +247,11 @@ export default class extends Controller {
 
     // Remove after 3 seconds
     if (this.errorTimer) clearTimeout(this.errorTimer)
+    this.errorIndicator?.remove()
+    this.errorIndicator = indicator
     this.errorTimer = setTimeout(() => {
       indicator.remove()
       this.errorTimer = null
     }, 3000)
-  }
-
-  // Get organisation ID from URL
-  getOrganisationId() {
-    const pathParts = window.location.pathname.split('/')
-    const orgIndex = pathParts.indexOf('org')
-    if (orgIndex !== -1 && pathParts[orgIndex + 1]) {
-      return pathParts[orgIndex + 1]
-    }
-    return null
   }
 }

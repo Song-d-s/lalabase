@@ -100,6 +100,10 @@ export default class extends Controller {
 
     if (outcome.kind === "turbo") return
 
+    // Frame restores bypass turbo:before-visit. Let an editor keep its draft
+    // before either a frame or a full page replaces it.
+    if (this.dispatch("before-restore").defaultPrevented) return
+
     if (outcome.kind === "page") {
       window.Turbo.visit(address.toString(), { action: "replace" })
       return

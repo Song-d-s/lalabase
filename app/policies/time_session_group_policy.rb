@@ -61,6 +61,12 @@ class TimeSessionGroupPolicy < ApplicationPolicy
     update?
   end
 
+  # Inline editing follows the same permission as generation. Once billed,
+  # the time entries are read-only.
+  def update_customer_description?
+    !record.billed? && generate_customer_descriptions?
+  end
+
   def export_customer_descriptions?
     # Anyone who can see the group can also export it
     show?

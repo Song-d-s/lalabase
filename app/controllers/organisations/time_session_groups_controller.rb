@@ -4,6 +4,14 @@ require 'csv'
 
 class Organisations::TimeSessionGroupsController < Organisations::BaseController
   include Pageable
+  include ViewportSwitchable
+
+  LIST_FRAME_ID = 'time_session_groups_list_frame'
+  DETAIL_FRAME_ID = 'billing_display_frame'
+  DETAIL_VIEWS = %w[chronological aggregated customer_export].freeze
+  LIST_PARAMS = %w[search project_id date_range start_date end_date billing_states billing_status page items].freeze
+
+  helper_method :billing_list_state
 
   # A Pundit denial on #entries must answer INSIDE the frame. The shared handler
   # redirects, and a redirect to a page without that frame leaves the reader
@@ -18,16 +26,19 @@ class Organisations::TimeSessionGroupsController < Organisations::BaseController
   end
 
   before_action :authenticate_user!
+  before_action :set_viewport_mode, only: :index
   before_action :set_time_session_group, only: %i[show edit update destroy entries chronological aggregated customer_export billing_status update_billing_status generate_customer_descriptions update_customer_description export_customer_descriptions]
   before_action :authorize_time_session_group, only: %i[show edit update destroy entries chronological aggregated customer_export generate_customer_descriptions update_customer_description export_customer_descriptions]
-  before_action :load_time_sessions, only: %i[show entries chronological aggregated customer_export]
+  before_action :load_time_sessions, only: :entries
 
   def index
     authorize TimeSessionGroup
+    base = policy_scope(TimeSessionGroup)
+    load_selected_billing(base) unless turbo_frame_request_id == LIST_FRAME_ID
+    return render partial: 'display' if turbo_frame_request_id == DETAIL_FRAME_ID
+
     resolve_billing_states
     resolve_billing_period
-
-    base = policy_scope(TimeSessionGroup)
     filters = {
       project_id: params[:project_id],
       start_date: @effective_start_date&.to_s,
@@ -54,7 +65,7 @@ class Organisations::TimeSessionGroupsController < Organisations::BaseController
 
   def show
     # Redirect to chronological view as default
-    redirect_to chronological_organisation_time_session_group_path(@current_organisation, @time_session_group)
+    redirect_to chronological_organisation_time_session_group_path(@current_organisation, @time_session_group, billing_list_state)
   end
 
   # What this billing already holds, as a fragment for the assignment panel's
@@ -72,18 +83,15 @@ class Organisations::TimeSessionGroupsController < Organisations::BaseController
   end
 
   def chronological
-    render :chronological
+    render_detail
   end
 
   def aggregated
-    # :ticket_number — a billing document reads in invoice order, not alphabetically.
-    @sessions_by_subject = TimeSession.group_by_subject(@time_sessions, order: :ticket_number)
-    render :aggregated
+    render_detail
   end
 
   def customer_export
-    @sessions_with_description = @time_sessions.where.not(customer_description: nil).count
-    render :customer_export
+    render_detail
   end
 
   def new
@@ -166,7 +174,7 @@ class Organisations::TimeSessionGroupsController < Organisations::BaseController
 
   def destroy
     @time_session_group.destroy
-    redirect_to organisation_time_session_groups_path(@current_organisation),
+    redirect_to organisation_time_session_groups_path(@current_organisation, billing_list_state),
                 notice: t('flash.time_session_groups.deleted')
   end
 
@@ -185,22 +193,18 @@ class Organisations::TimeSessionGroupsController < Organisations::BaseController
                else
                  build_flash_message(actor.outcome.results)
                end
-      redirect_to organisation_time_session_group_path(@current_organisation, @time_session_group),
-                  notice: notice
+      redirect_to descriptions_return_path, notice: notice
     else
-      redirect_to organisation_time_session_group_path(@current_organisation, @time_session_group),
-                  alert: generate_error_message(result)
+      redirect_to descriptions_return_path, alert: generate_error_message(result)
     end
   end
 
   # Update a single customer description (for inline editing)
   def update_customer_description
-    authorize @time_session_group, :generate_customer_descriptions?
-
     time_session_id = params[:time_session_id]
     new_description = params[:customer_description]
 
-    time_session = @time_session_group.time_sessions.find(time_session_id)
+    time_session = policy_scope(@time_session_group.time_sessions).find(time_session_id)
 
     if time_session.update(customer_description: new_description)
       render json: {
@@ -215,6 +219,8 @@ class Organisations::TimeSessionGroupsController < Organisations::BaseController
         errors: time_session.errors.full_messages
       }, status: :unprocessable_entity
     end
+  rescue ActiveRecord::RecordNotFound
+    head :not_found
   rescue StandardError => e
     Rails.logger.error("Failed to update customer description: #{e.message}")
     render json: {
@@ -274,6 +280,54 @@ class Organisations::TimeSessionGroupsController < Organisations::BaseController
   end
 
   private
+
+  # A Turbo method link submits its query as form fields. Carry only the
+  # list filters, whether arriving as query or body parameters.
+  def billing_list_state
+    @billing_list_state ||= params.slice(*LIST_PARAMS, :viewport)
+                                  .permit(*LIST_PARAMS.excluding('billing_states'), :viewport, billing_states: []).to_h
+  end
+
+  def descriptions_return_path
+    if params[:billing_view] == 'customer_export' && policy(TimeSessionGroup).index?
+      organisation_time_session_groups_path(@current_organisation,
+                                            billing_list_state.merge(time_session_group_id: @time_session_group.id, billing_view: 'customer_export'))
+    else
+      organisation_time_session_group_path(@current_organisation, @time_session_group, billing_list_state)
+    end
+  end
+
+  # A search or page turn can leave the open billing outside the visible rows.
+  # Resolve it against the same authorised scope, independently of the filters.
+  def load_selected_billing(scope)
+    id = params[:time_session_group_id]
+    return unless id.is_a?(String) && id.present?
+
+    @time_session_group = scope.find_by(id: id)
+    return unless @time_session_group
+
+    view = params[:billing_view].presence_in(DETAIL_VIEWS) || 'chronological'
+    authorize @time_session_group, "#{view}?"
+    prepare_detail(view)
+  end
+
+  def render_detail
+    prepare_detail(action_name)
+    return render partial: 'display' if turbo_frame_request_id == DETAIL_FRAME_ID
+
+    render :detail
+  end
+
+  def prepare_detail(view)
+    @billing_view = view
+    load_time_sessions
+    case view
+    when 'aggregated'
+      @sessions_by_subject = TimeSession.group_by_subject(@time_sessions, order: :ticket_number)
+    when 'customer_export'
+      @sessions_with_description = @time_sessions.count { |session| session.customer_description.present? }
+    end
+  end
 
   def set_time_session_group
     @time_session_group = TimeSessionGroup.find(params[:id])
