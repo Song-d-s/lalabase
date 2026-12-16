@@ -17,12 +17,12 @@ export default class extends Controller {
   }
 
   // A narrow split hides the list as soon as a row opens, so the row loses
-  // its focus to the page before the billing arrives. Take it over here.
-  // Only for a billing the frame fetched, never on a full page load.
+  // the reader's focus to the page before the billing arrives. The billing
+  // takes it over, only when the frame fetched it, never on a page load.
   get focusHiddenWithList() {
     if (document.activeElement && document.activeElement !== document.body) return false
-    if (!this.element.closest("turbo-frame")?.hasAttribute("src")) return false
-    return this.row?.checkVisibility({ visibilityProperty: true }) === false
+    if (!this.row || !this.element.closest("turbo-frame")?.hasAttribute("src")) return false
+    return getComputedStyle(this.row).visibility === "hidden"
   }
 
   rememberAddress() {
@@ -46,8 +46,7 @@ export default class extends Controller {
   }
 
   restoreFocus() {
-    const lost = !document.activeElement || document.activeElement === document.body
-    if (!lost && !this.element.contains(document.activeElement)) return
+    if (!this.element.contains(document.activeElement)) return
     const target = this.row || document.querySelector(".billing-list input[type=search]")
     target?.focus({ preventScroll: true })
   }
