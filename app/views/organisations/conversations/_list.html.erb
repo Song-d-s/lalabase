@@ -43,6 +43,7 @@
                    open: open == conversation %>
       <% end %>
     </ul>
+    <%= render 'shared/list_ruling' %>
     <%= render 'shared/pagination_nav_compact', pagy: pagy if pagy.count.positive? %>
   <% end %>
 </div>

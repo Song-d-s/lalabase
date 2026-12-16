@@ -44,6 +44,24 @@
   .section-label { @apply font-mono text-[11px] font-semibold uppercase tracking-[0.14em]; }
 }
 
+/* Keep the actions beside each other under the description when the four
+   columns no longer fit, including with the assistant open. */
+@layer components {
+  .roles-list { container-type: inline-size; }
+  .roles-list td:nth-child(-n+2) { overflow-wrap: anywhere; }
+  @container (max-width: 40rem) {
+    .roles-list table, .roles-list tbody { display: block; }
+    .roles-list thead { @apply sr-only; }
+    .roles-list tbody tr {
+      @apply flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-cream-200 py-3;
+      padding-inline: var(--row-inset);
+    }
+    .roles-list tbody tr td { height: auto; padding: 0; border: 0; }
+    .roles-list td:nth-child(-n+2) { flex-basis: 100%; }
+    .roles-list td:nth-child(2) { @apply text-muted; }
+  }
+}
+
 /* Verwaltung / Mitglieder: compact rows and a contextual membership lane. */
 @layer components {
   .members-toolbar { @apply flex flex-wrap items-center justify-between gap-4 mb-5; }
@@ -146,12 +164,12 @@
     .members-lane__body { flex: none; overflow: visible; }
   }
   @screen lg {
-    main:has(.members-lane) { @apply bg-surface; }
     main:has(.members-lane) > div { margin-bottom: 0; }
     /* Keep the header and results in column one across Turbo frame updates.
        Only the lane creates a second column, so closing it also removes the gap. */
     .members-page {
       display: grid;
+      flex-grow: 1;
       grid-template-columns: minmax(0, 1fr);
       grid-auto-columns: clamp(360px, 44%, 420px);
       grid-template-rows: auto 1fr;

@@ -48,6 +48,21 @@ RSpec.describe 'Management area on a phone', type: :system do
 
   def mobile_title = find('.mobile-header h1').text
 
+  it 'keeps the role description and actions in view without horizontal scrolling' do
+    role = ActsAsTenant.with_tenant(organisation) do
+      create(:role, organisation: organisation, title: 'Projektleitung', description: 'Verwaltet die Projekte des Teams.')
+    end
+    visit organisation_roles_path(organisation)
+
+    list = find('#list-view')
+    row = list.find('tbody tr', text: role.title)
+    expect(row).to have_text(role.description)
+    expect(row).to have_css("a[href='#{edit_organisation_role_path(organisation, role)}']")
+    expect(row).to have_css("a[href='#{organisation_role_path(organisation, role)}']")
+    expect(list.evaluate_script('this.scrollWidth - this.clientWidth')).to eq(0)
+    expect(page.evaluate_script('document.documentElement.scrollWidth')).to be <= 390
+  end
+
   describe 'the "Mehr" page' do
     it 'lists the sections of the management area and leads into them' do
       visit organisation_mobile_more_path(organisation)

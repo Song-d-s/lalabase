@@ -148,17 +148,18 @@ module ColumnHeads
 end
 
 RSpec.describe 'column head guard' do
-  # Discover list pages from their header slot. Admin matrices, widgets
-  # and tables inside a detail lane have different layout needs.
+  # Management lists use the shared settings header without a list tab slot.
+  # The roles page also contains a separate permission matrix.
   it 'uses the common spacing and dividers for full-page list tables' do
     templates = ColumnHeads.files.grep(%r{\Aapp/views/(?:organisations/[^/]+|all_\w+)/[^/]+\.html\.erb\z})
-    lists = templates.select { |path| ColumnHeads.read(path).match?(/\.with_(?:list_tabs|filter_bar)\b/) }
+    lists = templates.select { |path| ColumnHeads.read(path).match?(%r{\.with_(?:list_tabs|filter_bar)\b|shared/list_ruling\b}) }
     directories = lists.map { |path| File.dirname(path) }.uniq
     tables = templates.select { |path| directories.include?(File.dirname(path)) }
                       .grep(%r{/(?:index|_list|_(?:\w+_)?(?:results|table))\.html\.erb\z})
     found = tables.filter_map do |path|
       # A space, not nothing: removing a comment could join its neighbours into a new one.
       source = ColumnHeads.read(path).gsub(/<%#.*?%>|<!--.*?-->/m, ' ')
+      source.gsub!(%r{<table\b.*?</table>}m) { |table| table.include?('data-matrix-head') ? ' ' : table }
       next unless source.match?(/<table\b/)
 
       source.scan(/<(?:table|thead|tbody|tr|th)\b/) do |tag|
@@ -166,10 +167,11 @@ RSpec.describe 'column head guard' do
         expect(words).to include('list-table'), path if tag == '<table'
         expect(words.grep(/\A(?:divide-y|border|py-|pt-|pb-|p-\d)/)).to be_empty, path
       end
-      File.basename(path)
+      path.delete_prefix('app/views/').delete_prefix('organisations/')
     end
-    expect(found).to include('_tickets_results.html.erb', '_knowledge_results.html.erb', '_meetings_table.html.erb',
-                             '_list.html.erb', '_archived_table.html.erb', '_results.html.erb')
+    expect(found).to include('tickets/_tickets_results.html.erb', 'knowledge/_knowledge_results.html.erb',
+                             'meetings/_meetings_table.html.erb', 'projects/_list.html.erb', 'projects/_archived_table.html.erb',
+                             'all_people/_results.html.erb', 'memberships/index.html.erb', 'roles/index.html.erb', 'tags/index.html.erb')
   end
 
   describe 'A: the head cells of a table' do

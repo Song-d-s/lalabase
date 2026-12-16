@@ -42,6 +42,7 @@
                    viewport_mode: viewport_mode, open: open == row.id, organisation: row.organisation %>
       <% end %>
     </ul>
+    <%= render 'shared/list_ruling' %>
     <%= render 'shared/pagination_nav_compact', pagy: conversations.page if conversations.page.count.positive? %>
   <% end %>
 </div>
