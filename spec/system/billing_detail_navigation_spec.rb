@@ -123,6 +123,19 @@ RSpec.describe 'Billing detail navigation', type: :system do
     expect(page).to have_field('search', with: 'Buchhaltung')
   end
 
+  # Below 56rem the open billing covers the list, and the hidden row loses its
+  # focus to the page before the billing arrives.
+  it 'keeps keyboard focus when the narrow split covers the list' do
+    page.current_window.resize_to(1100, 800)
+    visit organisation_time_session_groups_path(organisation)
+    wait_for_stimulus(rows, 'list-row')
+    find(rows, text: may.name).send_keys(:enter)
+    expect(page).to have_css('#billing-title:focus', text: may.name)
+    expect(page).to have_no_css('.billing-list')
+    find('#billing-title').send_keys(:escape)
+    expect(page).to have_css("#{rows}:focus", text: may.name)
+  end
+
   it 'starts each billing at the top without moving the scrolled list' do
     page.current_window.resize_to(1400, 740)
     april = billing('Portal April')

@@ -16,7 +16,7 @@ require 'rails_helper'
 # * the list paginates via the shared Pageable chain (user preference, default 20)
 # * per-row aggregates (session count, minutes) come as grouped hashes, policy-scoped
 # * nothing from another tenant ever appears, in rows or in aggregates
-RSpec.describe 'Organisations::TimeSessionGroups index filters', type: :request do
+RSpec.describe 'Organisations::TimeSessionGroups index filters', :ci_guard, type: :request do
   let(:organisation) { create(:organisation) }
   let(:role) { create(:admin_role, organisation: organisation) }
   let(:user) { create(:user) }
