@@ -99,7 +99,6 @@ RSpec.describe 'locale date format guard' do
       'app/views/organisations/time_session_groups/billing_status.html.erb' => 1,
       'app/views/organisations/time_session_groups/chronological.html.erb' => 1,
       'app/views/organisations/time_session_groups/customer_export.html.erb' => 1,
-      'app/views/shared/ai/_quota_history.html.erb' => 1
     }
   end
 
