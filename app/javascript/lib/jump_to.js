@@ -19,9 +19,9 @@ export function coveredAbove(doc = document) {
 }
 
 // `behavior` as scrollIntoView takes it ("smooth"); left out, the browser's own.
-// `doc` is the target's document; a test hands in a fake one.
-export function jumpTo(target, { behavior, doc = target.ownerDocument } = {}) {
-  target.style.scrollMarginTop = `${coveredAbove(doc) + JUMP_GAP_PX}px`
+// A scroll area that starts below the mobile header needs no extra inset.
+export function jumpTo(target, { behavior, doc = target.ownerDocument, inset = coveredAbove(doc) } = {}) {
+  target.style.scrollMarginTop = `${inset + JUMP_GAP_PX}px`
   target.scrollIntoView(behavior ? { block: "start", behavior } : { block: "start" })
   // Focusable for this jump only: left in place, the target would take the focus of
   // every click inside it (Safari does not focus links on click). Only a tabindex set

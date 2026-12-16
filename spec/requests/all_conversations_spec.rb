@@ -455,8 +455,7 @@ RSpec.describe 'The conversations above the organisations', :ci_guard, type: :re
       expect(response).to have_http_status(:ok)
       expect(response.body).not_to include('<html')
       expect(lane.at_css('.inbox-lane-head__project').text.strip).to eq('Suedhang AG')
-      expect(lane.at_css('a.inbox-lane-actions__open')['href']).to eq(organisation_conversation_path(south, south_one))
-      expect(lane.at_css('a.inbox-lane-actions__open')['target']).to eq('_top')
+      expect(lane.at_css("a[href='#{organisation_conversation_path(south, south_one)}']")).to be_nil
       expect(lane.at_css('turbo-frame#ticket_display_frame')['src'])
         .to eq(organisation_conversation_path(south, south_one, frame: 'content', frame_id: 'ticket_display_frame'))
       expect(lane.at_css('[data-lane-close]')).to be_present

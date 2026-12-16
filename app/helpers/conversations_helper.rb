@@ -213,7 +213,7 @@ module ConversationsHelper
       index_page_selected_row_selector_value: '.selected-row[data-conversation-open]',
       index_page_skip_if_content_visible_value: 'true',
       index_url: conversation_list_path,
-      lane_params: lane_params_json(selection: [LIST_LANE_PARAM], form: %w[new])
+      lane_params: lane_params_json(selection: [LIST_LANE_PARAM], preview: [PEOPLE_PARAM], form: %w[new])
     )
   end
 

@@ -81,9 +81,9 @@ RSpec.describe 'Translating a message somebody else wrote', type: :system do
   # A text of the page. It has to exist: a missing translation is a text as well.
   def sentence(key, **options) = I18n.t(key, **options, raise: true)
 
-  def open_conversation(reader = ben)
+  def open_conversation(reader = ben, **query)
     sign_in reader
-    visit organisation_conversation_path(organisation, conversation)
+    visit organisation_conversation_path(organisation, conversation, **query)
     expect(page).to have_css("#conversation_post_#{first_post.id}")
     wait_for_translate_link
   end
@@ -92,7 +92,7 @@ RSpec.describe 'Translating a message somebody else wrote', type: :system do
   # that shows it at the message the pointer is on.
   def wait_for_translate_link
     wait_for_stimulus('[data-controller~="conversation-translate"]', 'conversation-translate')
-    wait_for_stimulus('[data-controller~="hover-reveal"]', 'hover-reveal')
+    wait_for_stimulus('.conversation-history', 'hover-reveal')
   end
 
   # The pointer on a message, as a reader's is before they click its link. From
@@ -303,8 +303,10 @@ RSpec.describe 'Translating a message somebody else wrote', type: :system do
     end
   end
 
-  it 'restores an actionable button in a Turbo history snapshot' do
-    open_conversation
+  # The desktop list opts out of Turbo snapshots. The phone page uses them.
+  it 'restores an actionable button in a Turbo history snapshot on a phone' do
+    page.driver.browser.manage.window.resize_to(800, 900)
+    open_conversation(viewport: 'mobile')
     point_at
     page.execute_script(<<~JS)
       const realFetch = window.fetch
@@ -324,7 +326,7 @@ RSpec.describe 'Translating a message somebody else wrote', type: :system do
     expect(waiting).to have_css('i.bi-arrow-repeat')
     expect(waiting).to have_no_css('i.bi-translate')
     expect(waiting.text).to eq('')
-    page.execute_script('window.Turbo.visit(arguments[0])', organisation_conversations_path(organisation))
+    page.execute_script('window.Turbo.visit(arguments[0])', organisation_conversations_path(organisation, viewport: 'mobile'))
     expect(page).to have_current_path(organisation_conversations_path(organisation), ignore_query: true)
     expect(page).to have_no_css('[data-review-snapshot]')
     page.go_back
@@ -468,7 +470,7 @@ RSpec.describe 'Translating a message somebody else wrote', type: :system do
 
     # A finger has no hover: nothing is hidden where nothing can point.
     it 'shows the link without a pointer on the message' do
-      open_conversation
+      open_conversation(viewport: 'mobile')
 
       expect(page.evaluate_script("matchMedia('(hover: hover) and (pointer: fine)').matches")).to be(false)
       expect(post_element).to have_button(translate)
@@ -478,7 +480,7 @@ RSpec.describe 'Translating a message somebody else wrote', type: :system do
 
   it 'works in a narrow window' do
     page.driver.browser.manage.window.resize_to(390, 844)
-    open_conversation
+    open_conversation(viewport: 'mobile')
     point_at
 
     within(post_element) do

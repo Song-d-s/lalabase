@@ -78,7 +78,7 @@ RSpec.describe 'Files sent with a message', type: :system do
   def open_conversation(**query)
     sign_in ada
     visit organisation_conversation_path(north, conversation, **query)
-    expect(page).to have_css('turbo-cable-stream-source[connected]', visible: :all)
+    expect(page).to have_css('[data-controller~="conversation-live"] turbo-cable-stream-source[connected]', visible: :all)
     wait_for_stimulus('#conversation_composer form', 'message-files')
   end
 

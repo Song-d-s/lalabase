@@ -152,7 +152,7 @@ RSpec.describe 'Inviting an address into a conversation', :ci_guard, type: :requ
             # Started at one moment: the conversation is the one the answer names.
             conversation = in_org { Conversation.find(response.location[%r{/conversations/([^/?]+)}, 1]) }
             location = response.location.sub(conversation.id, ':id')
-            get organisation_conversation_path(organisation, conversation)
+            get organisation_conversation_path(organisation, conversation, frame: 'content')
             line = page.at_css('[data-conversation-waiting] li').text.squish.sub(email, ':address')
             expect(participants_of(conversation)).to eq([ben.id])
             expect(invitations_of(email).size).to eq(1)
@@ -195,7 +195,7 @@ RSpec.describe 'Inviting an address into a conversation', :ci_guard, type: :requ
 
       freeze_time do
         start
-        get organisation_conversation_path(organisation, started)
+        get organisation_conversation_path(organisation, started, frame: 'content')
 
         expect(page.at_css('[data-conversation-waiting] li').text.squish)
           .to eq(I18n.t('views.organisations.conversations.invitations.waiting',
@@ -374,7 +374,7 @@ RSpec.describe 'Inviting an address into a conversation', :ci_guard, type: :requ
         valid_until = period_end(1.hour.ago + Invitation::VALIDITY)
 
         sign_in ben
-        get organisation_conversation_path(organisation, conversation)
+        get organisation_conversation_path(organisation, conversation, frame: 'content')
         expect(line.text.squish).to eq(I18n.t('views.organisations.conversations.invitations.waiting',
                                               address: address, until: valid_until))
         expect(line.at_css('form')).to be_nil
@@ -383,7 +383,7 @@ RSpec.describe 'Inviting an address into a conversation', :ci_guard, type: :requ
         Prosopite.pause do
           [gina, ada].each do |user|
             sign_in user
-            get organisation_conversation_path(organisation, conversation)
+            get organisation_conversation_path(organisation, conversation, frame: 'content')
             expect(line.text.squish).to eq(I18n.t('views.organisations.conversations.invitations.waiting_by',
                                                   name: 'Ben Leser', until: valid_until))
             expect(page.at_css('[data-conversation-waiting]').to_html).not_to include(address)
@@ -397,12 +397,12 @@ RSpec.describe 'Inviting an address into a conversation', :ci_guard, type: :requ
       text = I18n.t('views.organisations.conversations.invitations.expired', address: address)
 
       sign_in ben
-      get organisation_conversation_path(organisation, conversation)
+      get organisation_conversation_path(organisation, conversation, frame: 'content')
       expect(line.text.squish).to eq("#{text} #{I18n.t('views.organisations.conversations.invitations.resend')}")
       expect(line.at_css('form button').text.squish).to eq(I18n.t('views.organisations.conversations.invitations.resend'))
 
       sign_in gina
-      get organisation_conversation_path(organisation, conversation)
+      get organisation_conversation_path(organisation, conversation, frame: 'content')
       expect(line.text.squish).to eq(I18n.t('views.organisations.conversations.invitations.expired_by', name: 'Ben Leser'))
       expect(line.at_css('form')).to be_nil
     end
@@ -412,7 +412,7 @@ RSpec.describe 'Inviting an address into a conversation', :ci_guard, type: :requ
       invitation.update_column(:accepted_at, Time.current)
       sign_in ben
 
-      get organisation_conversation_path(organisation, conversation)
+      get organisation_conversation_path(organisation, conversation, frame: 'content')
 
       expect(page.at_css('[data-conversation-waiting]')).to be_nil
     end
@@ -425,7 +425,7 @@ RSpec.describe 'Inviting an address into a conversation', :ci_guard, type: :requ
       sign_in ben
 
       start(invite_emails: %w[zora@example.com amir@example.com])
-      get organisation_conversation_path(organisation, started)
+      get organisation_conversation_path(organisation, started, frame: 'content')
 
       lines = page.css('[data-conversation-waiting] li').map { |each| each.text.squish }
       expect(lines.map { |each| each[/\S+@example\.com/] }).to eq(%w[amir@example.com zora@example.com])
@@ -521,7 +521,7 @@ RSpec.describe 'Inviting an address into a conversation', :ci_guard, type: :requ
         resend(conversation, invitation)
         answered = page.at_css("turbo-frame#waiting_conversation_#{conversation.id} li").text.squish
 
-        get organisation_conversation_path(organisation, conversation)
+        get organisation_conversation_path(organisation, conversation, frame: 'content')
         expect(answered).to eq(page.at_css('[data-conversation-waiting] li').text.squish)
         expect(answered).to end_with(I18n.l(Invitation::VALIDITY.from_now.in_time_zone('Asia/Tokyo'), format: :short))
       end
@@ -580,7 +580,7 @@ RSpec.describe 'Inviting an address into a conversation', :ci_guard, type: :requ
         expect(in_org { [conversation.visible_to?(klara), elsewhere.visible_to?(klara)] }).to eq([true, false])
 
         sign_in ada
-        get organisation_conversation_path(organisation, elsewhere)
+        get organisation_conversation_path(organisation, elsewhere, frame: 'content')
         expect(page.at_css('[data-conversation-waiting] li').text.squish)
           .to eq("#{I18n.t('views.organisations.conversations.invitations.expired', address: address)} " \
                  "#{I18n.t('views.organisations.conversations.invitations.resend')}")
@@ -626,7 +626,7 @@ RSpec.describe 'Inviting an address into a conversation', :ci_guard, type: :requ
       conversation, invitation = waiting_conversation(sent_at: 4.days.ago, with: [dana], email: dana.email.upcase)
       sign_in dana
 
-      get organisation_conversation_path(organisation, conversation)
+      get organisation_conversation_path(organisation, conversation, frame: 'content')
       expect(page.at_css('[data-conversation-waiting] li').text.squish)
         .to eq(I18n.t('views.organisations.conversations.invitations.expired_by', name: 'Ben Leser'))
 

@@ -177,7 +177,7 @@ RSpec.describe 'The throttle buckets of a live load of a conversation', :ci_guar
       Prosopite.pause
       conversation
       sign_in ben
-      get organisation_conversation_path(organisation, conversation)
+      get organisation_conversation_path(organisation, conversation, frame: 'content')
       expect(response).to have_http_status(:ok)
     end
 
@@ -269,7 +269,7 @@ RSpec.describe 'The throttle buckets of a live load of a conversation', :ci_guar
       expect(counted.fetch('requests/ip')).to include(discriminator: '127.0.0.1', count: 1)
 
       sign_in ben
-      get organisation_conversation_path(organisation, conversation)
+      get organisation_conversation_path(organisation, conversation, frame: 'content')
       travel ben.timeout_in + 1.minute
       post "/org/#{organisation.id}/projects/#{SecureRandom.uuid}/meetings/detect_participants"
 

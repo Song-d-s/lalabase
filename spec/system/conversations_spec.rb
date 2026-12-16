@@ -101,11 +101,12 @@ RSpec.describe 'A conversation between two people', type: :system do
       expect(row).to have_text('Budget Nord')
       expect(row).to have_text('Ada Autorin: Guten Morgen Ben')
 
-      # The conversation's own page (on this wide window a click on the row opens it in
-      # the lane beside the list, "the list with its lane" below). Arriving there has
-      # read nothing yet; the page says what it showed once the message stood on screen.
+      # A direct link opens the same lane as a row. The page says what it
+      # showed once the message stood on screen.
       visit organisation_conversation_path(organisation, conversation)
-      expect(page).to have_current_path(organisation_conversation_path(organisation, conversation), ignore_query: true)
+      expect(page).to have_current_path(organisation_conversations_path(organisation, conversation: conversation.id))
+      expect(page).to have_css('#ticket_pane [data-lane-title]', text: 'Budget Nord')
+      expect(page).to have_css("#conversation_row_#{conversation.id} a.selected-row")
       expect(shown_texts).to eq(['Guten Morgen Ben'])
       expect(page).to have_css('[data-conversation-new-divider]')
       expect_said_shown(posts.first)
@@ -144,7 +145,7 @@ RSpec.describe 'A conversation between two people', type: :system do
     # nothing more, and the list shows him nothing.
     ConversationParticipant.where(conversation_id: conversation.id, user_id: ben.id).delete_all
     Capybara.using_session(:ben) do
-      reply_with('Noch schnell')
+      accept_confirm(I18n.t('views.organisations.notifications.pane.discard_draft')) { reply_with('Noch schnell') }
       expect(page).to have_no_css('#conversation_reply', wait: 10)
       expect(posts.map(&:plain_text_version)).to eq(['Guten Morgen Ben', 'Hallo Ada', 'Ada schreibt', 'Ben schreibt'])
 
@@ -214,11 +215,13 @@ RSpec.describe 'A conversation between two people', type: :system do
       JS
     end
 
-    # The live loads this page has finished, with the status of each answer.
+    # Only the conversation's timeline, not the list beside it or read receipts.
     def live_loads
       page.evaluate_script(<<~JS)
-        performance.getEntriesByType('resource').filter((entry) => entry.name.includes('live=1'))
-                   .map((entry) => entry.responseStatus)
+        performance.getEntriesByType('resource').filter((entry) => {
+          const url = new URL(entry.name)
+          return url.pathname.endsWith('/timeline') && url.searchParams.get('live') === '1'
+        }).map((entry) => entry.responseStatus)
       JS
     end
 
@@ -240,13 +243,59 @@ RSpec.describe 'A conversation between two people', type: :system do
       end
     end
 
-    it 'refreshes the audience and untitled conversation name while preserving the draft' do
+    # Measure before touching the field. WebDriver would scroll an off-screen
+    # control into view on click and hide the regression.
+    def expect_fixed_reply
+      wait_until_still('#conversation_reply')
+      at_top, at_bottom, distance, last_visible = page.evaluate_script(<<~JS)
+        (() => {
+          const first = document.querySelector('[data-conversation-name]')
+          const last = document.querySelector('#conversation_posts > :last-child')
+          const controls = ['#conversation_newer a', '#conversation_reply',
+                            '[data-neo-translate-target="trigger"]', '#conversation-composer-hint']
+          const positions = () => controls.map(selector => {
+            const element = document.querySelector(selector)
+            const box = element.getBoundingClientRect()
+            const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
+            return element.contains(hit) ? box.top : null
+          })
+          first.scrollIntoView({ block: 'start' })
+          const top = positions()
+          const start = first.getBoundingClientRect().top
+          last.scrollIntoView({ block: 'end' })
+          return [top, positions(), start - first.getBoundingClientRect().top,
+                  last.getBoundingClientRect().bottom <= top[0]]
+        })()
+      JS
+      expect(at_top).to all(be_a(Numeric))
+      expect(at_bottom).to eq(at_top)
+      expect(distance).to be > 100
+      expect(last_visible).to be(true)
+    end
+
+    it 'keeps the whole reply area in place while scrolling the lane' do
+      post_by(cleo, 'Eine lange Nachricht. ' * 200)
+      sign_in ben
+      visit organisation_conversations_path(organisation)
+      find("#conversation_row_#{started.id} a").click
+      expect_fixed_reply
+      page.scroll_to(find('[data-conversation-name]'), align: :top)
+      reply_with('Danke für die Nachricht')
+      expect(page).to have_css('#conversation_posts [data-conversation-post-body]', text: 'Danke für die Nachricht') { |body|
+        body.evaluate_script(<<~JS)
+          this.getBoundingClientRect().bottom <= document.getElementById('conversation_newer').getBoundingClientRect().top
+        JS
+      }
+    end
+
+    it 'refreshes the audience and untitled conversation name on a phone while preserving the draft' do
       started.update!(title: nil)
       guest = create(:user, first_name: 'Nina', last_name: 'Gast')
       invitation = create(:invitation, organisation: organisation, email: guest.email, conversation_only: true)
       create(:conversation_invitation, conversation: started, invitation: invitation)
       sign_in ben
-      visit organisation_conversation_path(organisation, started)
+      page.driver.browser.execute_cdp('Emulation.setDeviceMetricsOverride', width: 390, height: 844, deviceScaleFactor: 1, mobile: true)
+      visit organisation_conversation_path(organisation, started, viewport: 'mobile')
       wait_for_live_loads(1)
       expect(page).to have_no_css('[data-conversation-people]', text: 'Nina')
       find_by_id('conversation_reply').send_keys('Ein Entwurf')
@@ -258,13 +307,15 @@ RSpec.describe 'A conversation between two people', type: :system do
       expect(page).to have_css('[data-conversation-name]', text: 'Nina')
       expect(page).to have_css('[data-section-crumb]', text: 'Nina')
       expect(draft_state).to eq(['Ein Entwurf', true, 3, 3])
+    ensure
+      page.driver.browser.execute_cdp('Emulation.clearDeviceMetricsOverride')
     end
 
     it 'shows a new message without a click and keeps the draft and the caret' do
       sign_in ben
       visit organisation_conversation_path(organisation, started)
+      expect(page).to have_css('[data-controller~="conversation-live"] turbo-cable-stream-source[connected]', visible: :all)
       expect(shown_texts).to eq(['Guten Morgen'])
-      expect(page).to have_css('turbo-cable-stream-source[connected]', visible: :all)
 
       field = find_by_id('conversation_reply')
       field.send_keys('Ich schreibe gerade')
@@ -300,7 +351,7 @@ RSpec.describe 'A conversation between two people', type: :system do
       Array.new(14) { |index| post_by(cleo, "Ältere Nachricht #{index + 1}: #{'ein langer Satz ' * 40}") }
       sign_in ben
       visit organisation_conversation_path(organisation, started)
-      expect(page).to have_css('turbo-cable-stream-source[connected]', visible: :all)
+      expect(page).to have_css('[data-controller~="conversation-live"] turbo-cable-stream-source[connected]', visible: :all)
       page.scroll_to(find('[data-conversation-name]'), align: :top)
 
       first = post_by(ada, 'Erste neue Nachricht')
@@ -332,7 +383,7 @@ RSpec.describe 'A conversation between two people', type: :system do
       JS
       expect(read_mark_in(started, ben)).to be < first.position
 
-      page.scroll_to(find_by_id('conversation_reply'))
+      find('#conversation_live_notice a').click
       expect_said_shown(second)
       expect(page).to have_no_css('#conversation_live_notice a')
       expect(read_mark_in(started, ben)).to eq(second.position)
@@ -469,6 +520,7 @@ RSpec.describe 'A conversation between two people', type: :system do
       visit organisation_conversation_path(organisation, started, viewport: 'mobile')
       expect(page).to have_css('.mobile-bottom-bar')
       wait_for_live_loads(1)
+      expect_fixed_reply
       page.scroll_to(find('[data-conversation-name]'), align: :top)
 
       first = post_by(ada, 'Erste neue Nachricht')
@@ -531,7 +583,7 @@ RSpec.describe 'A conversation between two people', type: :system do
     it 'leaves the page of a member who was deactivated, and never shows them the next message' do
       sign_in ben
       visit organisation_conversation_path(organisation, started)
-      expect(page).to have_css('turbo-cable-stream-source[connected]', visible: :all)
+      expect(page).to have_css('[data-controller~="conversation-live"] turbo-cable-stream-source[connected]', visible: :all)
       expect(shown_texts).to eq(['Guten Morgen'])
 
       Membership.where(user_id: ben.id, organisation_id: organisation.id).update_all(active: false)
@@ -553,7 +605,7 @@ RSpec.describe 'A conversation between two people', type: :system do
     it 'leaves the page of somebody whose participation ended, and never shows them the next message' do
       sign_in ben
       visit organisation_conversation_path(organisation, started)
-      expect(page).to have_css('turbo-cable-stream-source[connected]', visible: :all)
+      expect(page).to have_css('[data-controller~="conversation-live"] turbo-cable-stream-source[connected]', visible: :all)
       expect(shown_texts).to eq(['Guten Morgen'])
 
       ConversationParticipant.where(conversation_id: started.id, user_id: ben.id).delete_all
@@ -570,6 +622,13 @@ RSpec.describe 'A conversation between two people', type: :system do
   # the phone shell, which names the page once, and a row and the "+" each lead
   # to a page of their own.
   describe 'the list on a phone' do
+    let!(:started) do
+      result = Actors::StartConversation.call(organisation: organisation, current_user: ada,
+                                              params: { title: 'Budget Nord', body: 'Guten Morgen Ben', recipient_ids: [ben.id] })
+      expect(result).to be_success
+      result.resource
+    end
+
     before do
       page.driver.browser.execute_cdp('Emulation.setDeviceMetricsOverride', width: 390, height: 844,
                                                                             deviceScaleFactor: 1, mobile: true)
@@ -581,11 +640,16 @@ RSpec.describe 'A conversation between two people', type: :system do
       page.driver.browser.execute_cdp('Emulation.setTouchEmulationEnabled', enabled: false)
     end
 
+    it 'opens a direct link without a viewport on the phone page' do
+      sign_in ben
+      visit organisation_conversation_path(organisation, started)
+
+      expect(page).to have_current_path(organisation_conversation_path(organisation, started, viewport: 'mobile'))
+      expect(page).to have_css('.conversation-page [data-conversation-name]', text: 'Budget Nord')
+      expect(page).to have_no_css('#ticket_pane', visible: :all)
+    end
+
     it 'is the list alone under the fixed head, and a row and the "+" lead to pages of their own' do
-      result = Actors::StartConversation.call(organisation: organisation, current_user: ada,
-                                              params: { title: 'Budget Nord', body: 'Guten Morgen Ben', recipient_ids: [ben.id] })
-      expect(result).to be_success
-      started = result.resource
       title = I18n.t('views.organisations.conversations.index.title')
       sign_in ben
 
@@ -652,6 +716,23 @@ RSpec.describe 'A conversation between two people', type: :system do
     def open_row(conversation)
       wait_for_stimulus("#{row(conversation)} a", 'list-row')
       find("#{row(conversation)} a").click
+    end
+
+    it 'opens a shared phone link on desktop and leaves the participants panel behind on close' do
+      first = start(ada, ben, title: 'Budget Nord', body: 'Guten Morgen Ben')
+      second = start(ada, ben, title: 'Zweite Sache', body: 'Noch etwas')
+      sign_in ben
+      visit organisation_conversation_path(organisation, first, viewport: 'mobile', people: 1)
+
+      expect(page).to have_current_path(list_path(conversation: first.id, people: 1))
+      expect(page).to have_css('#ticket_pane [data-conversation-people-panel]')
+      expect(page).to have_no_css('#ticket_pane a.inbox-lane-actions__open', visible: :all)
+      find('#ticket_pane [data-lane-close]').click
+      expect(page).to have_current_path(list_path)
+
+      open_row(second)
+      expect(page).to have_css(lane_title, text: 'Zweite Sache')
+      expect(page).to have_no_css('#ticket_pane [data-conversation-people-panel]')
     end
 
     it 'opens a conversation beside the list, and the row and the count at "Nachrichten" follow the read' do

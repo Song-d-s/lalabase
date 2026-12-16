@@ -406,7 +406,7 @@ RSpec.describe 'Translating a message of a conversation for its reader', :ci_gua
 
     def show(reader)
       sign_in reader
-      get organisation_conversation_path(organisation, conversation)
+      get organisation_conversation_path(organisation, conversation, frame: 'content')
       expect(response).to have_http_status(:ok)
       Nokogiri::HTML(response.body)
     end
@@ -441,8 +441,9 @@ RSpec.describe 'Translating a message of a conversation for its reader', :ci_gua
       expect(link['class']).not_to match(/transition/)
       row = link.ancestors('[data-hover-reveal-target="row"]').first
       expect(row['id']).to eq("conversation_post_#{post_id}")
-      owner = row.ancestors('[data-controller~="hover-reveal"]').first
-      expect(owner['data-controller'].split).to include('conversation-translate', 'hover-reveal')
+      history = row.ancestors('[data-controller~="hover-reveal"]').first
+      expect(history['class'].split).to include('conversation-history')
+      expect(history.ancestors('[data-controller~="conversation-translate"]')).to be_present
     end
 
     it 'comes with a place for the translation in the language of the reader, empty and hidden' do

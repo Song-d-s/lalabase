@@ -65,7 +65,7 @@ RSpec.describe 'A successor proposed for a conversation', type: :system do
   def open_conversation(user)
     sign_in user
     visit organisation_conversation_path(organisation, conversation)
-    expect(page).to have_css('turbo-cable-stream-source[connected]', visible: :all)
+    expect(page).to have_css('[data-controller~="conversation-live"] turbo-cable-stream-source[connected]', visible: :all)
     wait_for_stimulus('[data-controller~="conversation-head"]', 'conversation-head')
   end
 
@@ -116,7 +116,7 @@ RSpec.describe 'A successor proposed for a conversation', type: :system do
     expect(reply_field).not_to be_disabled
     reply_field.set('Jetzt geht es weiter')
     expect(reply_field.value).to eq('Jetzt geht es weiter')
-    expect(page).to have_current_path(organisation_conversation_path(organisation, conversation))
+    expect(page).to have_current_path(organisation_conversations_path(organisation, conversation: conversation.id))
 
     Capybara.using_session(:cleo) do
       open_conversation(cleo)

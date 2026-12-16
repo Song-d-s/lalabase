@@ -32,7 +32,10 @@ const ON_SCREEN = [{ isIntersecting: true, intersectionRatio: 1, intersectionRec
 const plain = (value) => JSON.parse(JSON.stringify(value))
 
 function post(position) {
-  return { dataset: { postId: `post-${position}`, position: String(position), conversationPost: "message" } }
+  return {
+    dataset: { postId: `post-${position}`, position: String(position), conversationPost: "message" },
+    getBoundingClientRect: () => ({ height: 40 })
+  }
 }
 
 const STREAM = "text/vnd.turbo-stream.html"
@@ -81,8 +84,13 @@ function fixture({ posts = [post(1)], read = "", answer = respond(), list = null
       return timer
     },
     clearTimeout(timer) { if (timer) timer.cancelled = true },
+    ResizeObserver: class {
+      constructor(callback) { this.callback = callback }
+      observe() {}
+      disconnect() {}
+    },
     IntersectionObserver: class {
-      constructor(callback) { this.callback = callback; this.watched = [] }
+      constructor(callback, { threshold }) { this.callback = callback; this.thresholds = [threshold]; this.watched = [] }
       observe(element) { this.watched.push(element) }
       disconnect() { this.watched = [] }
     },
@@ -95,6 +103,7 @@ function fixture({ posts = [post(1)], read = "", answer = respond(), list = null
   })
   const controller = new Controller()
   controller.postTargets = posts
+  controller.historyTarget = { clientHeight: 300 }
   controller.urlValue = "/org/o/conversations/c/read"
   controller.delayValue = 5000
   controller.readValue = read
@@ -104,6 +113,7 @@ function fixture({ posts = [post(1)], read = "", answer = respond(), list = null
     heardOn.push(target === document ? "document" : target === element ? "element" : target)
   }
   controller.connect()
+  controller.resizeObserver.callback()
   return {
     controller, requests, timers, said, heardOn, rendered, posts, element,
     // The newest post stands on screen, and the wait has passed.
@@ -216,6 +226,24 @@ test("says nothing for a post it said already, and nothing while the post is not
   below.controller.observed([{ isIntersecting: false, intersectionRatio: 0, intersectionRect: { height: 0 } }])
   assert.equal(below.timers.filter((each) => !each.cancelled).length, 0)
   assert.equal(below.requests.length, 0)
+})
+
+test("a tall post must fill half the scrollable history, excluding the reply area", async () => {
+  const f = fixture()
+  f.posts[0].getBoundingClientRect = () => ({ height: 2000 })
+  f.controller.resizeObserver.callback()
+  const visible = height => ({ isIntersecting: true, intersectionRatio: height / 2000, intersectionRect: { height } })
+
+  assert.deepEqual(f.controller.observer.thresholds, [150 / 2000])
+  f.controller.observed([visible(140)])
+  assert.equal(f.pending(), undefined)
+  f.controller.observed([visible(160)])
+  const timer = f.pending()
+  assert.ok(timer)
+  f.controller.observed([visible(200)])
+  assert.equal(f.pending(), timer, "scrolling within the visible post keeps the read timer")
+  await f.wait()
+  assert.equal(f.requests.length, 1)
 })
 
 test("a read the server refused is not remembered, so it is said again", async () => {

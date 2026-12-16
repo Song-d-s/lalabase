@@ -73,7 +73,7 @@ RSpec.describe 'Conversations in every organisation', :ci_guard, type: :request 
     expect(response).to have_http_status(:ok)
     expect(response.body).to include('Angebot Sommerfest')
 
-    get organisation_conversation_path(organisation, conversation)
+    get organisation_conversation_path(organisation, conversation, frame: 'content')
     expect(response).to have_http_status(:ok)
     expect(response.body).to include('Bitte einmal lesen.')
   end

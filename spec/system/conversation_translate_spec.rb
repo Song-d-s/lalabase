@@ -93,6 +93,21 @@ RSpec.describe 'Translating a message before it is sent', type: :system do
       expect(page).to have_css('#conversation_reply')
     end
 
+    it 'keeps the language menu above the reply controls when reopened with a long draft' do
+      page.driver.browser.manage.window.resize_to(1280, 620)
+      reply.set("Guten Morgen Ben\n" * 15)
+      trigger = find('[data-neo-translate-target="trigger"]')
+      2.times do
+        trigger.click
+        menu = find('#conversation_composer [role="menu"]')
+        button_top = trigger.evaluate_script('this.getBoundingClientRect().top')
+        top, bottom = menu.evaluate_script('((box) => [box.top, box.bottom])(this.getBoundingClientRect())')
+        expect(top).to be >= 0
+        expect(bottom).to be <= button_top
+        trigger.click
+      end
+    end
+
     it 'says where the text would go, translates in place, restores, and sends what stands in the field' do
       expect(translate_line).to have_text(AiCredential.provider_display_names.fetch('openai'))
 

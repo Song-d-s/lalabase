@@ -182,7 +182,7 @@ RSpec.describe 'The side of a guest', :ci_guard, type: :request do
       expect(row.find('.people-row__sub', match: :first)).to have_text(guest_mark('Gus Gast'))
       expect(row).to have_no_text(guest_mark('Ada Autorin'))
 
-      get organisation_conversation_path(organisation, conversation)
+      get organisation_conversation_path(organisation, conversation, frame: 'content')
       expect(doc.find('#conversation_audience')).to have_text(guest_mark('Gus Gast'))
       expect(doc.find('#conversation_audience')).to have_no_text(guest_mark('Ada Autorin'))
     end
@@ -200,7 +200,7 @@ RSpec.describe 'The side of a guest', :ci_guard, type: :request do
       cara = person('Cara', 'Kundin', in_org { create(:role, organisation: organisation, billable: false) })
       with_cara = start(title: 'Kundin', recipients: [cara, ben], body: 'Hallo.')
       sign_in ada
-      get organisation_conversation_path(organisation, with_cara)
+      get organisation_conversation_path(organisation, with_cara, frame: 'content')
 
       expect(doc.find('#conversation_audience')).to have_text(guest_mark('Cara Kundin'))
       expect(doc.find('#conversation_audience')).to have_no_text(guest_mark('Ben Leser'))

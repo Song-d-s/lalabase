@@ -373,7 +373,7 @@ RSpec.describe 'Files of a message sent from the web forms', :ci_guard, type: :r
     # policy lets an image come from blob:, and only an image: a script or a frame from
     # such an address would run what the person dropped on the page.
     it 'lets an image come from blob: on the page of a conversation, and nothing else' do
-      get organisation_conversation_path(organisation, conversation)
+      get organisation_conversation_path(organisation, conversation, viewport: 'mobile')
 
       expect(response).to have_http_status(:ok)
       policy = response.headers['Content-Security-Policy-Report-Only'] || response.headers['Content-Security-Policy']

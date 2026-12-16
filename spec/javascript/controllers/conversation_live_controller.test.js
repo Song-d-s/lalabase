@@ -613,7 +613,7 @@ test("a click on the line scrolls to the first new message, below the fixed head
 
   assert.equal(prevented, 1, "the link is not followed: no entry in the history, no hash")
   assert.deepEqual(plain(first.jumps), [{ block: "start" }])
-  assert.equal(first.style.scrollMarginTop, "96px", "the head's 88 px and a gap")
+  assert.equal(first.style.scrollMarginTop, "8px", "the history already starts below the mobile header")
   assert.deepEqual(plain(first.focused), [{ preventScroll: true }], "the keyboard goes on from the message")
   assert.equal(first.attributes.tabindex, "-1")
   first.onblur()
@@ -653,6 +653,7 @@ test("a post a live answer drew is marked as arrived by itself, and a post an an
   await f.answer(0, respond("two"))
 
   assert.deepEqual(f.list.children.map((item) => rules.arrivedByItself(item)), [false, true, true])
+  assert.ok(f.list.children.every(item => item.jumps.length === 0), "live messages leave the reader where they are")
 
   // Turbo renders the answer to a click on "load new" or to a reply.
   const event = { target: { getAttribute: (name) => ({ action: "append", targets: POSTS_TARGET })[name] }, detail: {} }
@@ -661,6 +662,7 @@ test("a post a live answer drew is marked as arrived by itself, and a post an an
 
   assert.deepEqual(f.shown(), ["1", "2", "3", "4"])
   assert.equal(rules.arrivedByItself(f.list.children[3]), false, "the reader asked for this one")
+  assert.deepEqual(plain(f.list.children[3].jumps), [{ block: "start" }])
 })
 
 // Finding (fourth review): a reply's answer stops after a page of posts. After

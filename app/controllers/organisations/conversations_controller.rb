@@ -89,6 +89,8 @@ module Organisations
 
     def show
       authorize @conversation
+      return redirect_to_list if @viewport_mode == 'desktop' && params[:frame] != 'content'
+
       @page = Conversations::Timeline.call(conversation: @conversation, user: current_user, files: true)
       set_conversation if @page.audience_changed?
       @read_position = @conversation.read_position_of(current_user)
@@ -313,15 +315,21 @@ module Organisations
       end
     end
 
-    # What the lane's frame asks for: the conversation, and in the handover list the
-    # conversation with its participants panel (people=1), where the person adds whom
-    # it is handed to.
+    # A bookmark or an HTML form's return address opens the same lane as a row click.
+    # Keep any notice from the form for the page the reader actually sees.
+    def redirect_to_list
+      query = { ConversationsHelper::LIST_LANE_PARAM => @conversation.id }
+      query[ConversationsHelper::ARCHIVED_PARAM] = ConversationsHelper::ARCHIVED_VALUE if @conversation.archived_by?(current_user)
+      flash.keep
+      redirect_to organisation_conversations_path(current_organisation, **query, **panel_query)
+    end
+
+    # A handover row or a direct link can ask for the participants panel.
     def lane_frame_path
-      return @lane_kind.frame_path unless ConversationsHelper.handover_list?(request)
+      return @lane_kind.frame_path if panel_query.empty?
 
       Inbox::ObjectFrame.full_path(@lane_kind.target, organisation: current_organisation.id, project: nil,
-                                                      frame: 'content', frame_id: Inbox::ObjectFrame::FRAME_ID,
-                                                      ConversationsHelper::PEOPLE_PARAM => ConversationsHelper::PEOPLE_VALUE)
+                                                      frame: 'content', frame_id: Inbox::ObjectFrame::FRAME_ID, **panel_query)
     end
 
     # people=1 (a row of the handover list leads there): the participants panel is
@@ -338,15 +346,13 @@ module Organisations
 
       case @pane_state
       when :kind
-        organisation_conversation_path(current_organisation, @lane_kind.target, viewport: 'mobile', **phone_panel)
+        organisation_conversation_path(current_organisation, @lane_kind.target, viewport: 'mobile', **panel_query)
       when :compose then new_organisation_conversation_path(current_organisation)
       end
     end
 
-    # From the handover list a phone opens the conversation with its participants
-    # panel, as the lane of the desk does (#lane_frame_path).
-    def phone_panel
-      return {} unless ConversationsHelper.handover_list?(request)
+    def panel_query
+      return {} unless ConversationsHelper.handover_list?(request) || params[:people] == ConversationsHelper::PEOPLE_VALUE
 
       { ConversationsHelper::PEOPLE_PARAM.to_sym => ConversationsHelper::PEOPLE_VALUE }
     end

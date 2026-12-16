@@ -89,6 +89,7 @@ RSpec.describe 'A successor proposed for a conversation', :ci_guard, type: :requ
 
   def page = Nokogiri::HTML(response.body)
   def show_path(**query) = organisation_conversation_path(organisation, conversation, **query)
+  def conversation_frame_path = show_path(frame: 'content')
   def notice(doc = page) = doc.at_css("turbo-frame#alone_conversation_#{conversation.id}")
   def proposal_row(doc = page) = notice(doc)&.at_css('[data-conversation-successor-proposal]')
   def view_token = page.at_css("[data-conversation-id='#{conversation.id}'][data-conversation-view]")['data-conversation-view']
@@ -124,7 +125,7 @@ RSpec.describe 'A successor proposed for a conversation', :ci_guard, type: :requ
   # Opens the conversation as `user` and sends a decision from that opening.
   def decide(decision, proposal, as: ada, headers: stream_headers)
     sign_in as
-    get show_path
+    get conversation_frame_path
     token = response.ok? ? view_token : SecureRandom.hex(16)
     patch public_send(:"#{decision}_organisation_conversation_successor_proposal_path", organisation, conversation, proposal),
           params: { conversation_view: token }, headers: headers
@@ -140,7 +141,7 @@ RSpec.describe 'A successor proposed for a conversation', :ci_guard, type: :requ
   end
 
   describe 'the row "Vorschlag"' do
-    { 'desk' => {}, 'phone' => { viewport: 'mobile' } }.each do |width, query|
+    { 'desk' => { frame: 'content' }, 'phone' => { viewport: 'mobile' } }.each do |width, query|
       it "stands in the notice at #{width} width, with the sentence, the mark and both decisions" do
         sign_in ada
         get show_path(**query)
@@ -178,7 +179,7 @@ RSpec.describe 'A successor proposed for a conversation', :ci_guard, type: :requ
     it 'words a proposal of the admin themselves as their wish to join' do
       proposal = propose(candidate: paula, proposer: paula)
       sign_in ada
-      get show_path
+      get conversation_frame_path
 
       line = I18n.t('views.organisations.conversations.alone.successor.self_proposed', proposer: name_of(paula))
       expect(drawn).to eq(expected_row(proposal, line))
@@ -188,7 +189,7 @@ RSpec.describe 'A successor proposed for a conversation', :ci_guard, type: :requ
       ada.update!(preferences: { 'name_display' => 'initial_last' })
       propose
       sign_in ada
-      get show_path
+      get conversation_frame_path
 
       expect(drawn[:sentence]).to eq(
         I18n.t('views.organisations.conversations.alone.successor.proposed',
@@ -201,19 +202,19 @@ RSpec.describe 'A successor proposed for a conversation', :ci_guard, type: :requ
       proposal = propose
       reactivate(ben)
       sign_in ada
-      get show_path
+      get conversation_frame_path
       expect(notice['data-alone-state']).to eq('open')
       expect(proposal_row).to be_nil
 
       deactivate(ben)
-      get show_path
+      get conversation_frame_path
       expect(drawn).to eq(expected_row(proposal))
     end
 
     it 'is not drawn while an invitation runs there' do
       proposal = propose
       sign_in ada
-      get show_path
+      get conversation_frame_path
       expect(drawn).to eq(expected_row(proposal))
 
       in_org do
@@ -222,7 +223,7 @@ RSpec.describe 'A successor proposed for a conversation', :ci_guard, type: :requ
         create(:conversation_invitation, conversation: Conversation.find(conversation.id), invitation: invitation,
                                          sent_at: 1.hour.ago, added_by: ada)
       end
-      get show_path
+      get conversation_frame_path
       expect(notice['data-alone-state']).to eq('open')
       expect(proposal_row).to be_nil
     end
@@ -237,11 +238,11 @@ RSpec.describe 'A successor proposed for a conversation', :ci_guard, type: :requ
       it "is not drawn for #{label}" do
         proposal = propose
         sign_in ada
-        get show_path
+        get conversation_frame_path
         expect(drawn).to eq(expected_row(proposal))
 
         change.call(self)
-        get show_path
+        get conversation_frame_path
 
         expect(notice['data-alone-state']).to eq('alone')
         expect(notice.at_css('[data-conversation-alone]')).to be_present
@@ -252,11 +253,11 @@ RSpec.describe 'A successor proposed for a conversation', :ci_guard, type: :requ
     it 'is not drawn for a proposal that was decided' do
       proposal = propose
       sign_in ada
-      get show_path
+      get conversation_frame_path
       expect(drawn).to eq(expected_row(proposal))
 
       in_org { ConversationSuccessorProposal.where(id: proposal.id).update_all(decision: 'declined') }
-      get show_path
+      get conversation_frame_path
       expect(proposal_row).to be_nil
     end
   end
@@ -282,7 +283,7 @@ RSpec.describe 'A successor proposed for a conversation', :ci_guard, type: :requ
       expect(answered_notice(token).at_css('turbo-frame')['data-alone-state']).to eq('open')
 
       sign_in cleo
-      get show_path
+      get conversation_frame_path
       expect(response).to have_http_status(:ok)
       expect(response.body).to include(first_text)
       expect(page.text).to include(
@@ -297,7 +298,7 @@ RSpec.describe 'A successor proposed for a conversation', :ci_guard, type: :requ
         decide(:accept, propose)
 
         sign_in ada
-        get show_path(locale: locale)
+        get show_path(frame: 'content', locale: locale)
         expect(page.css('#conversation_posts p.text-xs').map { |node| node.text.squish }).to include(line)
       end
     end
@@ -350,7 +351,7 @@ RSpec.describe 'A successor proposed for a conversation', :ci_guard, type: :requ
     it 'once somebody else reads again, beside a decision that gets through' do
       proposal = propose
       sign_in ada
-      get show_path
+      get conversation_frame_path
       expect(drawn).to eq(expected_row(proposal))
 
       reactivate(ben)
@@ -361,7 +362,7 @@ RSpec.describe 'A successor proposed for a conversation', :ci_guard, type: :requ
       expect(Conversations::LiveSignal).not_to have_received(:call)
     end
 
-    it 'without a script, with the reason on the conversation it leads back to' do
+    it 'keeps the reason for an HTML request through the redirect to the list' do
       proposal = propose
       reactivate(ben)
       decide(:accept, proposal, headers: {})
@@ -369,6 +370,8 @@ RSpec.describe 'A successor proposed for a conversation', :ci_guard, type: :requ
       expect(response).to have_http_status(:see_other)
       expect(response.location).to eq("http://www.example.com#{show_path}")
       expect(proposal_state(proposal)).to eq([nil, nil])
+      follow_redirect!
+      expect(response).to redirect_to(organisation_conversations_path(organisation, conversation: conversation.id))
       follow_redirect!
       expect(response).to have_http_status(:ok)
       expect(page.text).to include(I18n.t('services.actors.conversations.not_alone'))
@@ -428,7 +431,7 @@ RSpec.describe 'A successor proposed for a conversation', :ci_guard, type: :requ
       it "gets the 404 for #{label}, never a 403, beside the reader who gets the row" do
         proposal = propose
         sign_in ada
-        get show_path
+        get conversation_frame_path
         expect(drawn).to eq(expected_row(proposal))
 
         stranger = public_send(name)

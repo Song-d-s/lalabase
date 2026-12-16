@@ -63,7 +63,7 @@ RSpec.describe 'The line after sending a message', type: :system do
   def open_conversation(**options)
     sign_in ada
     visit organisation_conversation_path(organisation, conversation, **options)
-    expect(page).to have_css('turbo-cable-stream-source[connected]', visible: :all)
+    expect(page).to have_css('[data-controller~="conversation-live"] turbo-cable-stream-source[connected]', visible: :all)
   end
 
   def reply_with(text)

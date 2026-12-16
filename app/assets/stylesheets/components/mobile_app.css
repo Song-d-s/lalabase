@@ -1,5 +1,4 @@
-/* The row of the bottom bar, once: the bar reads it, and so does whatever has
-   to stand above the bar (the line "n new messages" of a conversation). */
+/* The height of the bottom bar's row, also used for scroll margins. */
 :root { --mobile-bar-row: 52px; }
 .mobile-page-head, .mobile-bottom-bar { display: none; }
 .mobile-search-field { display: flex; align-items: center; gap: 12px; border: 1px solid rgb(var(--cream-300)); border-radius: 10px; padding: 12px; margin: 12px 0; }
@@ -59,11 +58,6 @@
   .mobile-more-dot { position: absolute; top: 2px; right: -5px; }
   .mobile-bottom-actions { display: flex; height: var(--mobile-bar-row); padding: 4px 16px; gap: 12px; }
   .mobile-bottom-actions > :first-child { flex: 1; }
-  /* The line "n new messages" of an open conversation is pinned to the foot of
-     the window, and so is the bar, above everything else. Behind the bar
-     nobody saw the line and nobody could tap it: it stands above the bar's
-     row, its edge and the safe area, with the gap it keeps on a desk. */
-  .mobile-app #conversation_live_notice { bottom: calc(var(--mobile-bar-row) + 1px + env(safe-area-inset-bottom) + 0.5rem); }
   /* What a button opens scrolls into the picture (collapse_controller), and the
      picture ends at the bar, not at the window: the same sum. */
   .mobile-app [data-collapse-target="content"] { scroll-margin-bottom: calc(var(--mobile-bar-row) + 1px + env(safe-area-inset-bottom) + 0.5rem); }

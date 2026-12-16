@@ -164,7 +164,7 @@ test('does not ask about the visit a form sent from the lane proposes, and asks 
   assert.equal(loaded.asked.length, 1)
 })
 
-test('asks before a link leaves past Turbo (target="_top", the way to the full view)', () => {
+test('asks before a link leaves past Turbo (target="_top")', () => {
   const { controller, asked } = build({ drafts: ['Text'] })
   const full = click('a[target="_top"]')
   controller.guard(full)
@@ -279,6 +279,20 @@ test('asks before a link reloads the address (href="", the banner) or leaves pas
     assert.equal(asked.length, 1, selector)
     assert.equal(away.prevented, true, selector)
   }
+})
+
+test('keeps the draft for temporary Turbo forms that update the conversation in place', () => {
+  const { controller, asked, fields } = build({ drafts: ['Text'] })
+  for (const attrs of [{ 'data-turbo-stream': '' }, { method: 'delete' }]) {
+    const submission = event({ target: {
+      hidden: true, method: 'get', closest: () => null,
+      hasAttribute: (name) => name in attrs, getAttribute: (name) => attrs[name]
+    } })
+    controller.submit(submission)
+    assert.equal(submission.prevented, false)
+  }
+  assert.deepEqual(asked, [])
+  assert.equal(fields[0].value, 'Text')
 })
 
 test('asks before a form that Turbo does not send, whatever its method', () => {

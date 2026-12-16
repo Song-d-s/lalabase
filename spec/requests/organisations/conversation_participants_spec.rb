@@ -274,7 +274,7 @@ RSpec.describe 'The participants of a conversation', :ci_guard, type: :request d
       sign_in ben
       remove(gus.id)
 
-      get organisation_conversation_path(organisation, conversation)
+      get organisation_conversation_path(organisation, conversation, frame: 'content')
 
       expect(response).to have_http_status(:ok)
       entries = page.css('p.text-muted').map { |entry| entry.text.squish }

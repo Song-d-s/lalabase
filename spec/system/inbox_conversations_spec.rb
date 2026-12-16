@@ -260,7 +260,7 @@ RSpec.describe 'Conversations in the lane of the list of the conversations', :ci
     expect(ActsAsTenant.with_tenant(organisation) { ConversationPost.where(conversation_id: conversation.id).count }).to eq(1)
   end
 
-  it 'asks before Escape, the way to the full view or the close button drop a typed reply, and "yes" discards it' do
+  it 'asks before Escape or the close button drops a typed reply, and "yes" discards it' do
     first = start_conversation(author: ada, title: 'Messestand', body: 'Wer baut am Montag auf?', recipients: [ben])
     second = start_conversation(author: ada, title: 'Katalog', body: 'Die Druckdaten sind da.', recipients: [ben])
     login_as(ben, scope: :user)
@@ -275,12 +275,6 @@ RSpec.describe 'Conversations in the lane of the list of the conversations', :ci
     expect(page).to have_css("#{lane} [data-lane-title]", text: 'Messestand', visible: true)
     expect(find_by_id('conversation_reply').value).to eq('Ein halber Gedanke')
     expect(page).to have_current_path(list_path(conversation: first.id))
-
-    # The way to the full view leaves past Turbo (target="_top"): it asks, and "no" stays.
-    full_view = find('#ticket_pane a.inbox-lane-actions__open')
-    expect(dismiss_confirm { full_view.click }).to eq(question)
-    expect(page).to have_current_path(list_path(conversation: first.id))
-    expect(find_by_id('conversation_reply').value).to eq('Ein halber Gedanke')
 
     # The close button: "yes" shuts the lane and discards the text, so the next row asks nothing.
     expect(accept_confirm { find('#ticket_pane [data-lane-close]').click }).to eq(question)
@@ -407,7 +401,7 @@ RSpec.describe 'Conversations in the lane of the list of the conversations', :ci
 
     Capybara.using_session(:ada) do
       visit organisation_conversation_path(organisation, conversation)
-      expect(page).to have_css('turbo-cable-stream-source[connected]', visible: :all)
+      expect(page).to have_css('[data-controller~="conversation-live"] turbo-cable-stream-source[connected]', visible: :all)
       reply_with('Ich bringe den Akkuschrauber mit')
       expect(page).to have_css('#conversation_posts [data-conversation-post]', count: 2)
     end

@@ -6,10 +6,10 @@ import { MOBILE_BREAKPOINT } from "breakpoints"
 // Switches between mobile and desktop layout by reloading the page with the appropriate viewport param
 export default class extends Controller {
   static values = {
-    // Overridable per view via data-viewport-breakpoint-value, but no view does — they all
-    // wanted the default. Set the attribute only for a genuinely different boundary.
+    // Lists with a detail column can use a wider breakpoint than the mobile shell.
     breakpoint: { type: Number, default: MOBILE_BREAKPOINT },
     currentMode: { type: String, default: "desktop" },
+    initialOnly: Boolean,
     debounce: { type: Number, default: 200 }
   }
 
@@ -17,7 +17,7 @@ export default class extends Controller {
     this.handleResize = this.handleResize.bind(this)
     this.pending = null
     this.pendingTarget = null
-    window.addEventListener("resize", this.handleResize)
+    if (!this.initialOnlyValue) window.addEventListener("resize", this.handleResize)
     this._maybeSwitch()
   }
 
