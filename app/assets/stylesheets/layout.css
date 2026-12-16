@@ -44,6 +44,7 @@
        ticket list on a phone stays flush, there is less room. */
     --row-inset: 12px;
     --list-row-height: 3.5rem;
+    --list-guide-color: rgb(var(--cream-200) / 0.5);
   }
 
   /* Focus, app-wide (designer, 08.09.2026): the blue ring is replaced, never
@@ -159,6 +160,7 @@
      workbench in both, and the board's well keeps its own dark glaze on top.
      It used to be excluded ("its columns are cards ON the page ground"), a
      reason written for a page without a lane. */
+  main.management-page,
   main:has(.list-page),
   main:has(.layout) {
     background: rgb(var(--cream-50));
@@ -1103,7 +1105,8 @@
   }
 
   .people-columns,
-  .people-columns + .people-list > .people-row {
+  .people-columns + .people-list > .people-row,
+  [data-conversation-list] > li > .people-row {
     min-height: var(--list-row-height);
     padding-block: 0.5rem;
   }
@@ -1116,7 +1119,7 @@
 
   /* The short page keeps its ruling. Blank lines recede behind data. */
   .list-table > tbody > tr[data-ruled-line] > td {
-    border-bottom-color: rgb(var(--cream-200) / 0.5);
+    border-bottom-color: var(--list-guide-color);
   }
 
   /* Adjustments for the header area */
@@ -1609,10 +1612,48 @@ main:has(.layout) > div {
     border-left-color: transparent;
   }
 
-  /* Lists in normal document flow can be shorter than the window. The
-     mobile shell already fills it, including its own header and bottom bar. */
-  main:has(.list-page) {
+  /* Cover the bottom gutter too, including on a short management page.
+     The mobile shell already fills the window around its own header and bar. */
+  main.management-page,
+  main:has(.list-page, .layout) {
     min-height: 100vh;
+  }
+
+  /* Normal pages grow from main, split views from their scrollable column.
+     Give spare space to the ruling only after laying out the real rows,
+     invitations and pagination. A long list needs no additional scrolling. */
+  main:has(.list-ruling) {
+    display: flex;
+    flex-direction: column;
+  }
+  main:has(.list-ruling) > div {
+    width: 100%;
+    flex-grow: 1;
+    margin-bottom: 0;
+  }
+  .column.list > div:has(.list-ruling) {
+    min-height: 100%;
+  }
+  .column.list > div:has(.list-ruling),
+  .list-page:has(.list-ruling),
+  [data-controller~="conversation-list-live"]:has(.list-ruling),
+  div:has(> .list-ruling),
+  turbo-frame:has(> .list-ruling) {
+    display: flex;
+    flex-direction: column;
+    flex-grow: 1;
+  }
+  .people-list:has(+ .list-ruling),
+  .all-people-table:has(+ .list-ruling) {
+    margin-bottom: 0;
+  }
+  .list-ruling + .all-people-paging {
+    margin-top: 1.5rem;
+  }
+  .list-ruling {
+    flex-grow: 1;
+    background: linear-gradient(to top, var(--list-guide-color) 1px, transparent 1px)
+                0 0 / 100% var(--list-row-height);
   }
 }
 

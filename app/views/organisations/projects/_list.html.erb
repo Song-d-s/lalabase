@@ -29,6 +29,7 @@
 <turbo-frame id="<%= ProjectsListing::LIST_FRAME_ID %>" target="_top">
   <% if listing.archived_tab? && listing.archived_projects.any? %>
     <%= render 'organisations/projects/archived_table', projects: listing.archived_projects %>
+    <%= render 'shared/list_ruling' %>
   <% elsif listing.rows.any? %>
     <div class="overflow-x-auto">
       <table class="list-table projects-table" data-projects-table>
@@ -63,6 +64,7 @@
         </tbody>
       </table>
     </div>
+    <%= render 'shared/list_ruling' %>
   <% elsif (hits_tab = listing.other_tab_with_hits) %>
     <%# The search matches, only not in this tab (the search form keeps the tab):
         no "nothing matches", but where the hits are. %>

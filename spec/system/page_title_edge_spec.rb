@@ -21,7 +21,8 @@ RSpec.describe 'Page title edge', type: :system do
   let(:organisation) { create(:organisation) }
   let(:user) { create(:user) }
   let(:role) { create(:admin_role, organisation: organisation) }
-  let(:project) { ActsAsTenant.with_tenant(organisation) { create(:project, organisation: organisation) } }
+  # Without an accessible project the reference page redirects to the dashboard.
+  let!(:project) { ActsAsTenant.with_tenant(organisation) { create(:project, organisation: organisation) } }
 
   before do
     ActsAsTenant.with_tenant(organisation) do
@@ -35,13 +36,16 @@ RSpec.describe 'Page title edge', type: :system do
   # Title and first list edge relative to <main>, in whole pixels.
   def edges(path, list_selector)
     visit path
+    expect_landed_on(path)
     expect(page).to have_css('main h1')
     page.evaluate_script(<<~JS)
       (function () {
-        var main = document.querySelector('main').getBoundingClientRect();
+        var content = document.querySelector('main');
+        var main = content.getBoundingClientRect();
         var title = document.querySelector('main h1').getBoundingClientRect();
         var list = document.querySelector(#{list_selector.to_json});
-        return { title_left: Math.round(title.left - main.left),
+        return { surface: getComputedStyle(content).backgroundColor, fills_window: main.bottom >= innerHeight,
+                 title_left: Math.round(title.left - main.left),
                  title_top: Math.round(title.top - main.top),
                  list_left: list && Math.round(list.getBoundingClientRect().left - main.left) };
       })()
@@ -132,31 +136,17 @@ RSpec.describe 'Page title edge', type: :system do
     end
   end
 
-  # The management area has its own list in the sidebar since 2026-11-11 (the
-  # user's condition: the headings stand top and left where they stand
-  # everywhere). The sidebar keeps its width, so the title keeps its place.
-  it 'puts the title of the management sections where "Alle Meetings" puts it, beside their own sidebar' do
+  # The page surface used to match the sidebar until a member was opened.
+  it 'gives management the title position and full-height surface of "Alle Meetings"' do
+    organisation.update!(data_import_enabled: true)
     reference = edges(organisation_meetings_path(organisation), 'main h1')
+    expect(reference['fills_window']).to be(true)
+    expect(reference['surface']).not_to eq(find('#sidebar').evaluate_script('getComputedStyle(this).backgroundColor'))
 
     {
       'Allgemein' => organisation_settings_path(organisation),
       'Mitglieder' => organisation_memberships_path(organisation),
-      'Zugriffsübersicht' => organisation_access_matrix_index_path(organisation)
-    }.each do |name, path|
-      measured = edges(path, 'main h1')
-
-      expect(page).to have_css('#sidebar [data-management-nav]')
-      expect([measured['title_left'], measured['title_top']])
-        .to eq([reference['title_left'], reference['title_top']]), "title of #{name}: #{measured.inspect}"
-    end
-  end
-
-  # The other sections. Import shows only where it is switched on for the organisation.
-  it 'puts the title of Rollen und Rechte, its matrix, Tags, Darstellung and Import where "Alle Meetings" puts it' do
-    organisation.update!(data_import_enabled: true)
-    reference = edges(organisation_meetings_path(organisation), 'main h1')
-
-    {
+      'Zugriffsübersicht' => organisation_access_matrix_index_path(organisation),
       'Rollen und Rechte' => organisation_roles_path(organisation),
       'Rechte-Matrix' => organisation_roles_path(organisation, view: 'matrix'),
       'Tags' => organisation_tags_path(organisation),
@@ -166,8 +156,7 @@ RSpec.describe 'Page title edge', type: :system do
       measured = edges(path, 'main h1')
 
       expect(page).to have_css('#sidebar [data-management-nav]')
-      expect([measured['title_left'], measured['title_top']])
-        .to eq([reference['title_left'], reference['title_top']]), "title of #{name}: #{measured.inspect}"
+      expect(measured).to eq(reference), name
     end
   end
 
@@ -304,6 +293,7 @@ RSpec.describe 'Page title edge', type: :system do
   # margin with no bar under it, and the list's ink line sat right under the
   # organisation's name; with the bar the list's own ink line would double the divider.
   it 'puts the bar of Nachrichten right under its title box, and its divider above the rows' do
+    join_organisation(user, create(:organisation), admin: true)
     other = create(:user)
     ActsAsTenant.with_tenant(organisation) do
       create(:membership, user: other, organisation: organisation, role: role, active: true)
@@ -326,6 +316,11 @@ RSpec.describe 'Page title edge', type: :system do
     JS
 
     expect(measured).to eq('bar' => 0, 'list' => 0, 'line' => '0px'), "Nachrichten under its title box: #{measured.inspect}"
+    expect_list_ruling('[data-conversation-row]:last-child .people-row')
+
+    visit all_conversations_path
+    expect_landed_on(all_conversations_path)
+    expect_list_ruling('[data-conversation-row]:last-child .people-row')
   end
 
   # A file name may have no break point at all, and the crumb shows it twice:
@@ -417,6 +412,91 @@ RSpec.describe 'Page title edge', type: :system do
     page.driver.browser.execute_cdp('Emulation.clearDeviceMetricsOverride')
   end
 
+  # The guide lines are the row divider at half opacity (--list-guide-color).
+  def guide_colour(divider) = "rgba(#{divider[/rgb\((.*)\)/, 1]}, 0.5)"
+
+  # Compare the decoration with the last real row, including when a message
+  # wraps or the members list ends with pending invitations.
+  def expect_list_ruling(last_row = 'main .list-table tbody tr:last-child, main .people-columns + ul > li:last-child')
+    ruling = find('main .list-ruling[aria-hidden="true"]')
+    measured = page.evaluate_script(<<~JS, find(last_row), ruling)
+      ((row, ruling) => {
+        const last = row.getBoundingClientRect();
+        const box = ruling.getBoundingClientRect();
+        const style = getComputedStyle(ruling);
+        const pager = document.querySelector('main .pagination-container-compact, main .all-people-paging');
+        const column = ruling.closest('.column.list') || document.documentElement;
+        return {
+          edges: [box.top - last.bottom, box.left - last.left, box.right - last.right],
+          height: box.height, size: style.backgroundSize, lines: style.backgroundImage,
+          divider: getComputedStyle(row.querySelector('td') || row).borderBottomColor,
+          gap: (pager ? pager.getBoundingClientRect().top : innerHeight) - box.bottom,
+          scroll: column.scrollHeight - column.clientHeight
+        };
+      })(arguments[0], arguments[1])
+    JS
+    expect(measured).to include('edges' => [0, 0, 0], 'size' => '100% 56px', 'scroll' => 0), page.current_path
+    expect(measured['height']).to be >= 56
+    expect(measured['gap']).to be_between(0, 55)
+    expect(measured['lines']).to include("#{guide_colour(measured['divider'])} 1px")
+  end
+
+  it 'fills the space below role, tag and archived project tables with the same ruling' do
+    ActsAsTenant.with_tenant(organisation) do
+      create(:tag, organisation: organisation)
+      project.archive!(user)
+    end
+    [organisation_roles_path(organisation), organisation_tags_path(organisation), organisation_projects_path(organisation, show: 'archived')].each do |path|
+      visit path
+      expect_landed_on(path)
+      expect(find('main .list-table thead tr').rect.height).to eq(56)
+      expect(first('main .list-table tbody tr', minimum: 1).rect.height).to eq(56)
+      expect_list_ruling
+    end
+  end
+
+  # A long description takes the spare width of the table, never the letters of the name.
+  # A long name of several words wraps between them and keeps the table inside its column.
+  it 'keeps a role name on one line beside a long description' do
+    role = ActsAsTenant.with_tenant(organisation) do
+      create(:role, organisation: organisation, title: 'Externe Projektleitung für Kundenprojekte der Region Süd und Partneragenturen')
+      create(:role, organisation: organisation, title: 'Projektleitung', description: 'Verwaltet Projekte und Teams. ' * 30)
+    end
+    page.current_window.resize_to(1100, 800)
+    visit organisation_roles_path(organisation)
+    expect_landed_on(organisation_roles_path(organisation))
+
+    name = find('#list-view tbody td:first-child div', exact_text: role.title)
+    expect(name.rect.height).to be < 2 * name.evaluate_script('parseFloat(getComputedStyle(this).lineHeight)')
+    expect(find('#list-view').evaluate_script('this.scrollWidth - this.clientWidth')).to eq(0)
+  end
+
+  it 'keeps invitations above the ruling when the membership lane opens and the window resizes' do
+    ActsAsTenant.with_tenant(organisation) { create(:invitation, organisation: organisation, inviter: user, sent_at: Time.current) }
+    visit organisation_memberships_path(organisation)
+    expect_list_ruling('.members-invitation-row:last-child')
+    find('.members-row [data-member-link]').click
+    expect(page).to have_css('.members-lane')
+    page.current_window.resize_to(1200, 940)
+    expect_list_ruling('.members-invitation-row:last-child')
+  end
+
+  it 'gives the space back to long lists and to the empty state when filtering people' do
+    ActsAsTenant.with_tenant(organisation) do
+      create_list(:person, 10, organisation: organisation)
+      create(:person, organisation: organisation, name: 'Berta Muster')
+    end
+    visit organisation_people_path(organisation)
+    expect(find('main .list-ruling', visible: :all).rect.height).to eq(0)
+    find('.people-tools button[data-fb-search-open-button]').click
+    find('#people-search').send_keys('Berta')
+    expect(page).to have_css('[data-people-row]', count: 1)
+    expect_list_ruling
+    find('#people-search').send_keys('xyz')
+    expect(page).to have_css('.people-empty')
+    expect(page).to have_no_css('main .list-ruling', visible: :all)
+  end
+
   # Measure the rendered words as well as their cells. The people directory
   # has linked list rows and all the other lists have table cells.
   def list_geometry
@@ -475,10 +555,12 @@ RSpec.describe 'Page title edge', type: :system do
       expect(measured['header']).to start_with('1px solid ')
       expect(measured['divider']).to start_with('1px solid ')
       expect(measured['header']).not_to eq(measured['divider'])
-      next unless ruled.include?(path)
+      unless ruled.include?(path)
+        expect_list_ruling
+        next
+      end
 
-      colour = measured['divider'][/rgb\((.*)\)/, 1]
-      expect(guide).to eq(["1px solid rgba(#{colour}, 0.5)", 56, 0]), path
+      expect(guide).to eq(["1px solid #{guide_colour(measured['divider'])}", 56, 0]), path
     end
   end
 end

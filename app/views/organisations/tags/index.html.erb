@@ -14,7 +14,7 @@
     the lazy form resolves to `organisations.tags.index`, while these strings live
     under `views.organisations.*`, and would render "translation missing" without
     failing anything. %>
-<div>
+<div class="list-page">
   <%= render 'organisations/shared/settings_subnav', active: :tags, badge: @tag_count %>
 
   <% if @tag_count.zero? %>
@@ -38,36 +38,36 @@
       </div>
 
       <% if @tags.any? %>
-        <table class="min-w-full border-collapse" data-tag-list>
+        <table class="list-table w-full" data-tag-list>
           <thead>
             <tr>
-              <th scope="col" class="column-head px-4 py-4 first:ps-0 last:pe-0 text-start border-b border-ink" aria-sort="<%= tag_list_aria_sort('name') %>">
+              <th scope="col" class="column-head px-[var(--row-inset)] text-start" aria-sort="<%= tag_list_aria_sort('name') %>">
                 <%= tag_list_sort_link('name', t('views.organisations.tags.index.columns.name')) %>
               </th>
               <% Tag::USAGE_COLUMNS.each_value do |column| %>
-                <th scope="col" class="column-head hidden md:table-cell px-4 py-4 text-end border-b border-ink">
+                <th scope="col" class="column-head hidden md:table-cell px-[var(--row-inset)] text-end">
                   <%= t("views.organisations.tags.index.columns.#{column}") %>
                 </th>
               <% end %>
-              <th scope="col" class="column-head px-4 py-4 text-end border-b border-ink" aria-sort="<%= tag_list_aria_sort('uses') %>">
+              <th scope="col" class="column-head px-[var(--row-inset)] text-end" aria-sort="<%= tag_list_aria_sort('uses') %>">
                 <%= tag_list_sort_link('uses', t('views.organisations.tags.index.columns.uses_count')) %>
               </th>
-              <th scope="col" class="column-head w-10 px-4 py-4 first:ps-0 last:pe-0 border-b border-ink">
+              <th scope="col" class="column-head w-10 px-[var(--row-inset)]">
                 <span class="sr-only"><%= t('views.organisations.tags.index.columns.actions') %></span>
               </th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-cream-200">
+          <tbody>
             <% @tags.each do |tag| %>
               <tr id="<%= dom_id(tag) %>">
-                <td class="px-4 py-3 first:ps-0 last:pe-0">
+                <td class="px-[var(--row-inset)]">
                   <span class="text-sm font-medium text-heading [overflow-wrap:anywhere]"><%= tag.name %></span>
                 </td>
                 <% Tag::USAGE_COLUMNS.each_value do |column| %>
-                  <td class="hidden md:table-cell px-4 py-3 text-end text-sm tabular-nums text-cream-600"><%= tag.public_send(column) %></td>
+                  <td class="hidden md:table-cell px-[var(--row-inset)] text-end text-sm tabular-nums text-cream-600"><%= tag.public_send(column) %></td>
                 <% end %>
-                <td class="px-4 py-3 text-end text-sm font-medium tabular-nums text-heading"><%= tag.uses_count %></td>
-                <td class="px-4 py-3 first:ps-0 last:pe-0 text-end">
+                <td class="px-[var(--row-inset)] text-end text-sm font-medium tabular-nums text-heading"><%= tag.uses_count %></td>
+                <td class="px-[var(--row-inset)] text-end">
                   <details class="more-menu inline-block text-start" data-controller="details-autoclose">
                     <summary class="more-menu__trigger" title="<%= t('views.organisations.tags.index.actions_for', name: tag.name) %>"
                              aria-label="<%= t('views.organisations.tags.index.actions_for', name: tag.name) %>"><i class="bi bi-three-dots" aria-hidden="true"></i></summary>
@@ -87,6 +87,7 @@
             <% end %>
           </tbody>
         </table>
+        <%= render 'shared/list_ruling' %>
       <% else %>
         <p class="text-sm text-muted" role="status">
           <%= t('views.organisations.tags.index.no_hits', query: list_query) %>

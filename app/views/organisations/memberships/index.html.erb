@@ -101,7 +101,8 @@
     <% if @memberships.empty? %>
       <p class="py-6 text-sm text-muted"><%= t('member_management.empty') %></p>
     <% end %>
-    <% if can_manage_members && @invitations.any? %><%= render 'invitations' %><% end %>
+    <%= render 'invitations' if show_invitations %>
+    <%= render 'shared/list_ruling' if @memberships.any? || show_invitations %>
   </div>
   <% if @activity_history %>
     <%= render 'activity_lane', membership: @membership, history: @activity_history %>

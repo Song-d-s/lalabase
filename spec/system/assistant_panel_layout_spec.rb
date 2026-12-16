@@ -64,7 +64,7 @@ RSpec.describe 'Assistant panel layout (with stylesheets)', type: :system do
     page.evaluate_script("JSON.parse(JSON.stringify(document.querySelector('#{selector}').getBoundingClientRect()))")
   end
 
-  # <main> carries `transition-all duration-500`, so measuring right after the
+  # The margin of <main> animates for 500 ms, so measuring right after the
   # click catches the geometry mid-flight (a first version of this spec read
   # 542px on its way from 256 to 636 and failed on a layout that was correct).
   # Poll like Capybara does instead of asserting on one snapshot.

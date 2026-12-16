@@ -52,6 +52,7 @@
         <% end %>
       </tbody>
     </table>
+    <%= render 'shared/list_ruling' %>
     <% if people.pages > 1 %>
       <nav class="all-people-paging" aria-label="<%= t('views.all_people.paging.label') %>">
         <% if people.page > 1 %>
