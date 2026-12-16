@@ -1,19 +1,18 @@
 # frozen_string_literal: true
 
-# Shared permission-sync step: for each (category, action) in the permitted permissions hash
-# ({ category => { action => '1' | '0' } }), upsert the role's Permission with
-# allowed = (value == '1').
-#
-# Extracted from the permission loop in Organisations::RolesController#update (used there via
-# Actors::SaveRole). The caller owns the transaction (BaseActor) and the whitelisting
-# (permission_params) — only already-permitted categories/actions reach here.
+# Apply only submitted changes. An explicit '0' revokes a grant. A missing
+# checkbox (for example a locked right) leaves the stored permission alone.
 class RolePermissionSync
   def self.call(role:, permissions:)
+    stored = role.permissions.index_by { |permission| [permission.category, permission.action] }
     permissions.each do |category, actions|
-      actions.each do |action, allowed|
-        permission = role.permissions.find_or_initialize_by(category: category, action: action)
-        permission.allowed = (allowed == '1')
-        permission.save!
+      actions.each do |action, value|
+        permission = stored[[category.to_s, action.to_s]]
+        allowed = value == '1'
+        next if (permission&.allowed || false) == allowed
+
+        permission ||= role.permissions.build(category: category, action: action)
+        permission.update!(allowed: allowed)
       end
     end
     role
