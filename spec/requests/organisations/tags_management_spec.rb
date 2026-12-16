@@ -141,28 +141,49 @@ RSpec.describe 'Organisations::Tags, the management section', :ci_guard, type: :
       expect(row.css('td').map { |cell| cell.text.squish }.first(6)).to eq(%w[kunde-a 2 1 1 1 5])
     end
 
-    it 'shows a tag nothing carries with 0, and offers rename, merge and delete in its menu' do
+    it 'links the entire row through its name and offers the actions in the editor' do
       unused = tag!('vergessen')
       tag!('kunde-a')
+      state = { q: 'verg', sort: 'uses', direction: 'desc', items: 10 }
+      get organisation_tags_path(organisation, state)
 
-      get organisation_tags_path(organisation)
+      row = page_of(response).at_css("tr#tag_#{unused.id}")
+      expect(row.css('td').map { |cell| cell.text.squish }).to eq(%w[vergessen 0 0 0 0 0])
+      expect(row.css('a').pluck('href')).to eq([edit_organisation_tag_path(organisation, unused, state)])
+      expect(row.at_css('details, form')).to be_nil
 
-      row = page_of(response).at_css("tr##{ActionView::RecordIdentifier.dom_id(unused)}")
-      expect(row.css('td')[5].text.squish).to eq('0')
-      expect(row.css('.more-menu__items a').pluck('href'))
-        .to eq([edit_organisation_tag_path(organisation, unused), new_merge_organisation_tag_path(organisation, unused)])
-      delete_form = row.at_css(".more-menu__items form[action='#{organisation_tag_path(organisation, unused)}']")
+      get row.at_css('a')['href'], headers: { 'Turbo-Frame' => row.at_css('a')['data-turbo-frame'] }
+
+      editor = page_of(response).at_css('turbo-frame#tag_editor')
+      expect(editor.at_css('#tag-name')['value']).to eq('vergessen')
+      expect(editor.css('nav a').pluck('href')).to include(new_merge_organisation_tag_path(organisation, unused, state))
+      delete_form = editor.at_css('form[data-turbo-confirm]')
+      expect(delete_form['action']).to eq(organisation_tag_path(organisation, unused, state))
       expect(delete_form['data-turbo-confirm']).to eq(I18n.t('views.organisations.tags.index.confirm_delete', name: 'vergessen', count: 0))
     end
 
-    it 'names the uses in the question before deleting' do
+    it 'omits merge for the only tag and names its uses in the delete question' do
       tag = tag!('kunde-a')
       3.times { ticket_with(tag) }
 
-      get organisation_tags_path(organisation)
+      get edit_organisation_tag_path(organisation, tag), headers: { 'Turbo-Frame' => 'tag_editor' }
 
-      expect(page_of(response).at_css('.more-menu__items form')['data-turbo-confirm'])
+      editor = page_of(response).at_css('turbo-frame#tag_editor')
+      expect(editor.at_css("a[href='#{new_merge_organisation_tag_path(organisation, tag)}']")).to be_nil
+      expect(editor.at_css('form[data-turbo-confirm]')['data-turbo-confirm'])
         .to eq(I18n.t('views.organisations.tags.index.confirm_delete', name: 'kunde-a', count: 3))
+    end
+
+    it 'keeps the filtered order and page size after deletion empties the last page' do
+      %w[kunde-a kunde-b intern].each { |name| tag!(name) }
+      tag = tag!('kunde-c')
+      state = { q: 'kunde', sort: 'name', direction: 'asc', page: 2, items: 2 }
+
+      delete organisation_tag_path(organisation, tag, state.merge(target_id: tag.id))
+
+      expect(response).to redirect_to(organisation_tags_path(organisation, state))
+      follow_redirect!
+      expect(page_of(response).css('[data-tag-list] tbody a').map(&:text)).to eq(%w[kunde-a kunde-b])
     end
 
     it 'narrows the rows to the search' do
