@@ -34,10 +34,16 @@
 <%= render 'organisations/shared/settings_subnav', active: :members, badge: tag.span(@member_count, id: 'members_count'),
                                                    tabs: members_section_tabs(@current_organisation), tab_active: :members,
                                                    right_content: head_tools, title_action: invite.presence %>
-<%= turbo_frame_tag 'members_workspace', data: { controller: 'membership-workspace', action: 'click->membership-workspace#navigate keydown.esc->membership-workspace#closePanel click@document->membership-workspace#closeOutside popstate@window->membership-workspace#restore' } do %>
+<% workspace_actions = %w[click->membership-workspace#navigate keydown.esc->membership-workspace#closePanel
+                          keydown.space->membership-workspace#openWithSpace
+                          submit->membership-workspace#guardSubmit:capture turbo:submit-start->membership-workspace#saving
+                          turbo:submit-end->membership-workspace#finished
+                          turbo:before-visit@document->membership-workspace#guardVisit beforeunload@window->membership-workspace#guardUnload
+                          popstate@window->membership-workspace#restore:capture] %>
+<%= turbo_frame_tag 'members_workspace', data: { controller: 'membership-workspace', action: workspace_actions.join(' ') } do %>
   <%# The head stays outside this frame; mutations still refresh its total. %>
   <%= turbo_stream.update 'members_count', @member_count if turbo_frame_request? %>
-  <div class="members-results" data-membership-workspace-target="layout" data-membership-workspace-url="<%= membership_list_path %>">
+  <div id="members-list" class="members-results" tabindex="-1" data-membership-workspace-target="layout" data-membership-workspace-url="<%= membership_list_path %>">
     <%# What stays above the list: the way to the pending invitations and, from twelve
         members on, the search. Neither, no row. %>
     <% show_search = @member_count >= 12 || params[:q].present? %>
@@ -56,8 +62,9 @@
         <div class="members-tools">
           <% if show_search %>
             <%= form_with url: organisation_memberships_path(@current_organisation), method: :get, class: 'members-search', data: { action: 'submit->membership-workspace#search' } do |form| %>
-              <% membership_list_params.except(:q).each do |key, value| %><%= hidden_field_tag key, value, id: nil %><% end %>
-              <%= form.search_field :q, value: params[:q], placeholder: t('member_management.search'), 'aria-label': t('member_management.search'), class: 'members-search-input' %>
+              <%# A new search starts a new selection. Never show an open person beside unrelated results. %>
+              <% membership_list_params.slice(:sort, :direction).each do |key, value| %><%= hidden_field_tag key, value, id: nil %><% end %>
+              <%= form.search_field :q, id: 'members-search', value: params[:q], placeholder: t('member_management.search'), 'aria-label': t('member_management.search'), class: 'members-search-input' %>
               <button type="submit" class="members-more" title="<%= t('member_management.search') %>" aria-label="<%= t('member_management.search') %>"><i class="bi bi-search" aria-hidden="true"></i></button>
             <% end %>
           <% end %>
@@ -69,18 +76,20 @@
       <% if flash[:notice].present? || flash[:alert].present? %><p class="mb-3 text-sm text-muted" role="status"><%= flash[:alert] || flash[:notice] %></p><% end %>
       <% if flash[:warning].present? %><p class="mb-3 text-sm text-muted" role="status"><%= flash[:warning] %></p><% end %>
     <% end %>
-    <%= messages if @membership.nil? || @activity_history %>
-    <table class="members-table">
+    <%= messages unless @selected_invitation || (@membership && !@activity_history) %>
+    <table class="list-table members-table">
       <thead><tr>
-        <% %w[name role since].each do |column| %>
-          <th scope="col" class="column-head members-col-<%= column %>" aria-sort="<%= (params[:sort].presence || 'name') == column ? (params[:direction] == 'desc' ? 'descending' : 'ascending') : 'none' %>">
-            <%= link_to membership_sort_path(column) do %>
-              <%= t("member_management.#{column}") %><% if (params[:sort].presence || 'name') == column %> <span aria-hidden="true"><%= params[:direction] == 'desc' ? '↓' : '↑' %></span><% end %>
-            <% end %>
-          </th>
-        <% end %>
-        <% if can_manage_members %>
-          <th scope="col" class="column-head members-col-actions"><span class="sr-only"><%= t('member_management.actions') %></span></th>
+        <% %w[name role access since].each do |column| %>
+          <% if column == 'access' %>
+            <th scope="col" class="column-head members-col-access"><%= t('member_management.access') %></th>
+          <% else %>
+            <% sorted = (params[:sort].presence || 'name') == column %>
+            <th scope="col" class="column-head members-col-<%= column %>" aria-sort="<%= sorted ? (params[:direction] == 'desc' ? 'descending' : 'ascending') : 'none' %>">
+              <%= link_to membership_sort_path(column) do %>
+                <%= t("member_management.#{column}") %><% if sorted %> <span aria-hidden="true"><%= params[:direction] == 'desc' ? '↓' : '↑' %></span><% end %>
+              <% end %>
+            </th>
+          <% end %>
         <% end %>
       </tr></thead>
       <tbody>
@@ -96,6 +105,8 @@
   </div>
   <% if @activity_history %>
     <%= render 'activity_lane', membership: @membership, history: @activity_history %>
+  <% elsif @selected_invitation %>
+    <%= render 'invitation_panel', invitation: @selected_invitation, messages: messages %>
   <% elsif @membership %>
     <%= render 'panel', membership: @membership, messages: messages %>
   <% end %>

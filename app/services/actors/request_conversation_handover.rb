@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # Asks a member to hand over their conversations before they leave ("Um Übergabe
-# bitten" in the "···" of a member on the members page): one row in the member's
+# bitten" in the membership): one row in the member's
 # inbox, written as the two direct notifiers write theirs (no activity, no fanout).
 #
 # What the row is has one owner, Conversations::HandoverRequest: a system message
@@ -80,14 +80,8 @@ module Actors
         priority: PRIORITY_NORMAL, score: Notifications::ScoreCalculator::DEFAULT_EVENT_SCORE,
         group_key: "#{Conversations::HandoverRequest::ACTION}:#{organisation.id}", group_count: 1,
         first_event_at: now, happened_at: now, last_event_at: Notifications::RowEvents.arrival(at: now),
-        payload: { 'action' => Conversations::HandoverRequest::ACTION }, dedupe_fingerprint: fingerprint }
-    end
-
-    def fingerprint
-      @fingerprint ||= Digest::SHA256.hexdigest(
-        [Conversations::HandoverRequest::ACTION, organisation.id, current_user.id, @membership.user_id,
-         Date.current.iso8601].join(':')
-      )
+        payload: { 'action' => Conversations::HandoverRequest::ACTION },
+        dedupe_fingerprint: Conversations::HandoverRequest.fingerprint(membership: @membership, current_user: current_user) }
     end
 
     def refuse!

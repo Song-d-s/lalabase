@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Organisations
-  # "Um Übergabe bitten" in the "···" of a member on the members page: an account
+  # "Um Übergabe bitten" in the membership detail: an account
   # admin asks an active member to hand over their conversations before they leave
   # (Actors::RequestConversationHandover, one row in the member's inbox).
   #
@@ -12,7 +12,7 @@ module Organisations
   # page); a membership of another organisation is not found.
   class ConversationHandoverRequestsController < BaseController
     # What the members list keeps in its address (Organisations::MembershipsHelper#membership_list_params).
-    LIST_STATE = %w[q sort direction membership_id].freeze
+    LIST_STATE = [*MembershipsHelper::LIST_KEYS, :membership_id, *MembershipsHelper::HISTORY_KEYS].map(&:to_s).freeze
 
     def create
       membership = policy_scope(Membership).find(params[:membership_id])
@@ -34,12 +34,11 @@ module Organisations
 
     private
 
-    # The members list as it stood (the entry carries it in its form,
-    # membership_list_params): its search, its order and an open panel, as after a
-    # change of a member. Read from the body: in `params` the path's :membership_id,
-    # the member asked, hides the open panel's. Text values only.
+    # Old clients omit the panel id. Only reopen the member actually asked,
+    # and keep that person's activity filters across the request.
     def list_state
-      request.request_parameters.slice(*LIST_STATE).select { |_key, value| value.is_a?(String) }.symbolize_keys
+      state = request.request_parameters.slice(*LIST_STATE).select { |_key, value| value.is_a?(String) }.symbolize_keys
+      state[:membership_id] == params[:membership_id] ? state : state.slice(*MembershipsHelper::LIST_KEYS)
     end
   end
 end

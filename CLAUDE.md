@@ -825,12 +825,15 @@ guard stood before the first reader did.
 * **Handover** (since 2026-12-09): before a member leaves, the conversations in which they would
   leave at most one person behind are handed over by the member, never read by an admin. No admin
   learns which conversations those are, or how many.
-  * **The sentence**: the question before "remove"
-    (`ConversationsHelper#member_remove_question`) and the hint under "Aktiv / Gesperrt" of the
-    panel say "Bitte <name> vorher, die eigenen Unterhaltungen zu übergeben.": for every member
-    alike, without a number, so it tells nothing about the member (not in the admin's own panel:
-    it would ask them to ask themselves).
-  * **"Um Übergabe bitten"**, the first entry of a member's "···" (`MembershipPolicy#request_handover?`:
+  * **The sentence**: the part "Unterhaltungen" of the membership detail
+    (`organisations/memberships/_panel`) and the question before "remove" of an active member
+    (`ConversationsHelper#member_remove_question`) say "<name> kann eigene Unterhaltungen nur mit
+    aktivem Zugang übergeben.": for every active member alike, without a number, so it tells
+    nothing about the member (not in the admin's own panel: it would ask them to ask themselves).
+    Of a request the detail shows only that this admin sent one today
+    (`Conversations::HandoverRequest.requested_today?`, the writer's fingerprint), never whether
+    it was read or the handover done.
+  * **"Um Übergabe bitten …"**, in that part of the membership detail, behind a question (`MembershipPolicy#request_handover?`:
     an account admin, another person, an active membership). `POST
     /org/:id/memberships/:membership_id/handover_request`
     (`Organisations::ConversationHandoverRequestsController`) runs

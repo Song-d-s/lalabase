@@ -48,51 +48,57 @@
 @layer components {
   .members-toolbar { @apply flex flex-wrap items-center justify-between gap-4 mb-5; }
   .members-tools { @apply flex flex-wrap items-center gap-4; }
-  .members-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
-  /* The type is the column head's, on each cell (.column-head, F43). */
-  .members-table th { @apply border-b border-ink pb-3 text-left; }
-  .members-table td { padding: 12px 0; @apply border-b border-cream-200; }
-  .members-table td:first-child { padding-right: 16px; }
-  /* The row inset (layout.css, --row-inset), heads included. */
-  .members-table tr > :is(th, td):first-child { padding-inline-start: var(--row-inset); }
-  .members-table tr > :is(th, td):last-child { padding-inline-end: var(--row-inset); }
-  .members-col-role { width: 164px; padding-right: 16px !important; }
-  .members-col-since { width: 98px; padding-right: 16px !important; }
+  .members-results { container-type: inline-size; }
+  .members-table { width: 100%; table-layout: fixed; }
+  .members-table th { text-align: start; }
+  .members-table tr > :is(th, td):first-child { padding-inline: var(--row-inset) 1rem; }
+  .members-col-role { width: 26%; padding-inline-end: 1rem; overflow-wrap: anywhere; }
+  .members-col-access { width: 18%; }
+  .members-col-since { width: 110px; padding-inline-end: var(--row-inset); }
   td.members-col-since { @apply font-mono text-xs text-muted whitespace-nowrap; }
-  .members-col-actions { width: 28px; }
-  @media (hover: hover) and (pointer: fine) { .members-row:hover, .members-invitation-row:hover { @apply bg-cream-200/70; } }
-  .members-row[data-action] { cursor: pointer; }
+  .members-access-compact, .members-row-arrow { display: none; }
+  :is(.members-row, .members-invitation-row)[data-action] { cursor: pointer; }
+  @media (hover: hover) and (pointer: fine) {
+    :is(.members-row, .members-invitation-row)[data-action]:hover { @apply bg-cream-200/70; }
+    :is(.members-row, .members-invitation-row):hover a.members-name { text-decoration: underline; }
+  }
   .members-name { @apply text-sm font-medium text-heading; }
-  .members-state { @apply inline-flex shrink-0 items-center gap-1 text-[11px] text-muted; }
-  .members-status-dot { width: 5px; height: 5px; @apply rounded-full bg-cream-500; }
+  .members-state { @apply shrink-0 text-[11px] text-muted; }
   .members-presence { background: #6E9A3E; @apply absolute -bottom-0.5 -end-0.5 w-2 h-2 rounded-full border border-cream-50; }
   .members-more { @apply inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded text-cream-500 hover:bg-cream-200; }
   .members-danger { color: #B63426; }
-  .members-role-select { @apply w-full cursor-pointer rounded border-0 bg-transparent py-1 pl-1 pr-6 text-[13px] text-heading hover:bg-cream-200; background-size: 12px; background-position: right 4px center; }
-  .members-invitation-row { @apply flex items-center gap-4 border-b border-cream-200 py-3; }
-  .members-invitation-row .more-menu { margin-inline-start: auto; }
-  .members-setting { @apply grid grid-cols-[1fr_60%] items-center gap-3 py-3; }
-  .members-setting + .members-setting { @apply border-t border-divider; }
-  .members-setting label { @apply flex items-center gap-2 text-[13px] text-muted; }
-  .members-setting form { min-width: 0; }
+  .members-invitation-row {
+    @apply flex items-center gap-4 border-b border-cream-200 py-2;
+    min-height: var(--list-row-height);
+    padding-inline: var(--row-inset);
+  }
+  .members-setting { @apply grid grid-cols-[minmax(0,1fr)_60%] items-center gap-3 py-4; }
+  .members-setting label { @apply text-sm font-semibold text-heading; }
   .members-search { @apply flex items-center rounded-lg border border-cream-400; }
   .members-search-input { @apply w-32 rounded-lg border-0 bg-transparent px-2 py-1 text-sm; }
   #members_workspace :is(a, button, select, input, summary):focus-visible { outline: 2px solid rgb(var(--ink)); outline-offset: 3px; }
   .members-row:focus-within, .members-invitation-row:focus-within { @apply bg-cream-200/70; }
   .members-row--selected, .members-row--selected:focus-within { @apply bg-cream-200; }
-  @media (hover: hover) and (pointer: fine) { .members-row--selected:hover { background-color: rgb(var(--selected-row-hover)); } }
+  @media (hover: hover) and (pointer: fine) {
+    :is(.members-row, .members-invitation-row).members-row--selected[data-action]:hover { background-color: rgb(var(--selected-row-hover)); }
+  }
   .dark .members-danger { color: var(--wash-danger-text); }
 
-  /* Membership and activity share a full-height lane. Only the body scrolls. */
+  /* Membership and activity share a fixed identity and navigation while the log scrolls. */
   .members-lane {
-    @apply fixed inset-x-0 bottom-0 z-mobile-nav flex min-w-0 flex-col border-t border-ink bg-surface-shell p-4 text-body;
-    max-height: 85dvh;
+    @apply fixed inset-0 z-mobile-nav flex min-w-0 flex-col bg-surface-shell p-4 text-body;
+    overflow-wrap: anywhere;
+    padding-top: max(1rem, env(safe-area-inset-top));
     padding-bottom: max(1rem, env(safe-area-inset-bottom));
   }
   .members-lane:focus { outline: none; }
+  .members-lane__head { @apply flex shrink-0 items-start gap-3; }
+  .members-invitation-panel .members-lane__head { @apply border-b border-edge pb-4; }
+  .members-lane__tabs { @apply flex shrink-0 flex-wrap gap-x-5 border-b border-edge; }
+  .members-lane__tabs a { @apply -mb-px flex min-h-11 items-center border-b-2 border-transparent text-sm font-medium text-muted hover:text-heading; }
+  .members-lane__tabs [aria-current] { @apply border-ink font-bold text-heading; }
   .members-lane__body {
-    @apply -mr-3 min-h-0 overflow-y-auto overscroll-contain pr-3;
-    overflow-wrap: anywhere;
+    @apply -me-3 min-h-0 flex-1 overflow-y-auto overscroll-contain pe-3;
     scrollbar-width: thin;
     scrollbar-color: rgb(var(--cream-400)) transparent;
   }
@@ -104,9 +110,40 @@
   @media (hover: hover) and (pointer: fine) { .members-activity__tool summary:hover { @apply text-heading; } }
   #members_workspace .members-lane__body :is(summary, select, input, a, button):focus-visible { outline-offset: -2px; }
   .dark .members-activity input[type="date"] { color-scheme: dark; }
-  @media (max-width: 1023px) and (prefers-reduced-motion: no-preference) {
-    @keyframes member-sheet-in { from { transform: translateY(24px); opacity: 0; } }
-    .members-lane--enter { animation: member-sheet-in 200ms ease-out; }
+  @container (max-width: 40rem) {
+    .members-col-since { display: none; }
+    .members-col-role { width: 30%; }
+    .members-col-access { width: 21%; }
+    .members-identity { flex-wrap: wrap; }
+    .members-invitation-row { flex-wrap: wrap; gap: 4px 12px; }
+    .members-invitation-row > a { flex-basis: 100%; }
+  }
+  @container (max-width: 32rem) {
+    .members-col-access { display: none; }
+    .members-col-role { width: 39%; padding-inline-end: var(--row-inset); position: relative; }
+    .members-access-compact { display: block; }
+    .members-toolbar, .members-tools { gap: 12px; }
+  }
+  @media (max-width: 1023px) {
+    html:has(.members-lane) { overflow: hidden; }
+    .members-page:has(.members-lane) > .page-header,
+    #members_workspace:has(.members-lane) .members-results { visibility: hidden; }
+    #members_workspace { display: block; padding-bottom: 80px; }
+    .members-lane .members-setting select { font-size: 16px; }
+    .members-panel .members-setting { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+    .members-lane__body button { min-height: 40px; }
+    @container (max-width: 32rem) {
+      .members-row[data-action] .members-col-role > span { display: block; padding-inline-end: 1rem; }
+      .members-row-arrow {
+        @apply absolute top-1/2 block -translate-y-1/2 text-xs text-muted;
+        inset-inline-end: var(--row-inset);
+      }
+    }
+  }
+  /* In landscape or at high zoom, let the identity and footer scroll too. */
+  @media (max-height: 480px) {
+    .members-lane { overflow-y: auto; overscroll-behavior: contain; }
+    .members-lane__body { flex: none; overflow: visible; }
   }
   @screen lg {
     main:has(.members-lane) { @apply bg-surface; }
@@ -123,33 +160,19 @@
     #members_workspace { display: contents; }
     /* Placed, not auto-placed: the <turbo-stream> a frame response opens with
        stays for one painted frame and must not take the results' cell. */
-    .members-results { container-type: inline-size; grid-column: 1; grid-row: 2; }
+    .members-results { grid-column: 1; grid-row: 2; }
     .members-lane {
-      @apply sticky inset-auto top-0 z-auto self-start -mt-4 max-h-none border-l border-t-0 border-divider bg-surface-raised p-6;
+      @apply sticky inset-auto top-0 z-auto self-start -mt-4 border-s border-divider bg-surface-raised px-6 pb-6 pt-4;
       grid-column: 2;
       grid-row: 1 / -1;
       /* Match the top edge and bottom gutter of layout--lane, also for an empty log. */
       height: max(200px, calc(100dvh - var(--members-lane-top, 0px) - 1.5rem));
     }
-    .members-lane__body { flex: 1; }
+    /* Match the page tabs at 116px, allowing longer identities to wrap. */
+    .members-lane__head { min-height: 57px; }
     @media (prefers-reduced-motion: no-preference) {
       .members-lane--enter { animation: fadeSlideInRight 200ms ease-out; }
     }
-    @container (max-width: 520px) {
-      .members-results .members-col-since { display: none; }
-      .members-results .members-col-role { width: 140px; padding-right: 6px !important; }
-      .members-results .members-identity { flex-wrap: wrap; }
-      .members-results .members-invitation-row { flex-wrap: wrap; gap: 8px; }
-    }
-  }
-  @media (max-width: 639px) {
-    #members_workspace { display: block; padding-bottom: 80px; }
-    .members-col-since { display: none; }
-    .members-col-role { width: 140px; padding-right: 6px !important; }
-    .members-identity { flex-wrap: wrap; }
-    .members-toolbar, .members-tools { gap: 12px; }
-    .members-invitation-row { flex-wrap: wrap; gap: 8px; }
-    .members-invitation-row > span:first-child { flex-basis: 100%; }
   }
 }
 

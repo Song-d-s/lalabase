@@ -2073,9 +2073,7 @@ de:
         title: Mitglied einladen
     memberships:
       activity_lane:
-        title: Aktivitäten
         close: Aktivitäten schließen
-        since: "seit %{date}"
         empty: Noch keine Aktivitäten
         no_matches: Keine Aktivitäten für diese Filter
         overview: Statistik

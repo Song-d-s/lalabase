@@ -788,9 +788,10 @@ RSpec.describe 'Inviting an address into a conversation', :ci_guard, type: :requ
     _conversation, invitation = waiting_conversation(sent_at: 4.days.ago)
     sign_in ada
 
-    get organisation_memberships_path(organisation)
-    row = page.css('.members-invitation-row').find { |each| each.text.include?(address) }
-    expect(row.css('form').pluck('action')).not_to include(resend_organisation_invitation_path(organisation, invitation))
+    get organisation_memberships_path(organisation, invitation_id: invitation.id)
+    panel = page.at_css('.members-invitation-panel')
+    expect(panel.text).to include(address)
+    expect(panel.css('form').pluck('action')).not_to include(resend_organisation_invitation_path(organisation, invitation))
 
     post resend_organisation_invitation_path(organisation, invitation)
     expect(invitation.reload.sent_at).to be < Invitation::VALIDITY.ago

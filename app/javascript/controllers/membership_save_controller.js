@@ -1,27 +1,36 @@
 import { Controller } from "@hotwired/stimulus"
 
-// Turbo replaces both selects and the status with the server's answer.
-// Without JavaScript the forms have explicit submit buttons, so omit the hint.
+// The list always shows the confirmed role. Only "Apply role" submits a draft.
 export default class extends Controller {
-  static targets = ["status"]
-  static values = { hint: String, saving: String, unconfirmed: String }
+  static targets = ["status", "role", "summary", "description", "adminWarning", "pending"]
+  static values = { saving: String, unconfirmed: String }
 
-  connect() {
-    if (this.statusTarget.getAttribute("role") === "alert") return
-
-    if (this.statusTarget.textContent.trim()) {
-      this.timer = setTimeout(() => this.showHint(), 3000)
-    } else {
-      this.showHint()
-    }
+  roleChanged() {
+    this.statusTarget.hidden = true
+    this.renderRole()
   }
 
-  disconnect() {
-    clearTimeout(this.timer)
+  renderRole() {
+    const role = this.roleTarget
+    const option = role.selectedOptions[0]
+    const pending = role.value !== role.dataset.previousValue
+
+    this.descriptionTarget.textContent = option.dataset.description || ""
+    this.summaryTarget.textContent = pending ? option.dataset.change : ""
+    this.adminWarningTarget.hidden = !pending || option.dataset.admin !== "true"
+    for (const section of this.pendingTargets) section.hidden = !pending
+  }
+
+  reset() {
+    // The browser restores the selected option after dispatching reset.
+    requestAnimationFrame(() => {
+      if (!this.element.isConnected) return
+      this.renderRole()
+      this.roleTarget.focus({ preventScroll: true })
+    })
   }
 
   saving() {
-    clearTimeout(this.timer)
     this.element.disabled = true
     this.show(this.savingValue, "arrow-repeat inline-block motion-safe:animate-spin")
   }
@@ -30,21 +39,18 @@ export default class extends Controller {
     // Successful saves and validation errors both render a fresh lane.
     if (detail.success || detail.fetchResponse?.statusCode === 422) return
 
-    target.reset()
     this.element.disabled = false
     this.show(this.unconfirmedValue, "exclamation-triangle", true)
-    if (document.activeElement === document.body) target.querySelector("select").focus()
-  }
-
-  showHint() {
-    this.show(this.hintValue, "cloud-arrow-up")
+    if (target === this.roleTarget.form) target.reset()
+    else target.querySelector("button")?.focus({ preventScroll: true })
   }
 
   show(message, iconName, failed = false) {
     const icon = document.createElement("i")
-    icon.className = "bi bi-" + iconName
+    icon.className = "me-1 bi bi-" + iconName
     icon.setAttribute("aria-hidden", "true")
     const status = this.statusTarget
+    status.hidden = false
     status.setAttribute("role", failed ? "alert" : "status")
     status.classList.toggle("members-danger", failed)
     status.classList.toggle("text-muted", !failed)

@@ -30,19 +30,22 @@ RSpec.describe 'Membership management', :ci_guard, type: :request do
     Nokogiri::HTML(response.body).at_css('#members_workspace')
   end
 
-  it 'renders compact rows, local dates and a copy action without embedding the token anywhere' do
+  it 'renders a single destination per member and no controls that can change the list' do
     get organisation_memberships_path(organisation)
 
     expect(response).to have_http_status(:ok)
     expect(response.body).not_to include(invitation.token, 'tr[data-href]')
-    expect(workspace.css('thead th').map(&:text).join).not_to include('Aktiv')
+    expect(workspace.css('thead th').map { |header| header.text.squish }).to eq(['Name ↑', 'Rolle', 'Zugang', 'Seit'])
     expect(workspace.at_css("#membership_#{membership.id} time").text).to eq(I18n.l(membership.created_at.to_date))
     # The invite is the head's "+" since 2026-11-11, outside the workspace frame.
     invite = Nokogiri::HTML(response.body).css("a[href='#{new_organisation_invitation_path(organisation)}'][title='#{I18n.t('member_management.invite')}']")
     expect(invite.size).to eq(1)
     expect(workspace.at_css("#membership_#{admin_membership.id}").text).to include('du')
-    expect(workspace.at_css("#membership_#{admin_membership.id} .more-menu__danger")).to be_nil
-    expect(workspace.at_css("#membership_#{membership.id} .more-menu__danger").text).to eq('Aus Organisation entfernen')
+    expect(workspace.css('.members-row form, .members-row select, .members-row details, .members-row button')).to be_empty
+    row = workspace.at_css("#membership_#{membership.id}")
+    expect(row.css('a').pluck('href')).to eq([organisation_memberships_path(organisation, membership_id: membership.id)])
+    expect(row.at_css('.members-col-role').text).to include(role.title)
+    expect(row.at_css('.members-col-access').text).to include('aktiv')
     expect(workspace.css('input[type="search"]')).to be_empty
   end
 
@@ -51,14 +54,14 @@ RSpec.describe 'Membership management', :ci_guard, type: :request do
   # the address into none of them (InvitationPolicy#resend?).
   it 'shows the effective fallback and offers neither the link nor a resend for conversation invitations' do
     private_invitation = create(:invitation, organisation: organisation, conversation_only: true)
-    get organisation_memberships_path(organisation)
+    get organisation_memberships_path(organisation, invitation_id: private_invitation.id)
 
-    blank_option = ->(record) { workspace.at_css("#invitation_#{record.id}_role option[value='']").text }
-    expect(blank_option.call(invitation)).to eq(I18n.t('member_management.default_role'))
-    expect(blank_option.call(private_invitation)).to eq(I18n.t('organisations.roles.index.role_labels.guest'))
+    panel = workspace.at_css('.members-invitation-panel')
+    expect(panel.at_css('select[name="invitation[role_id]"] option[value=""]').text).to eq(I18n.t('organisations.roles.index.role_labels.guest'))
     expect(response.body).not_to include(copy_link_organisation_invitation_path(organisation, private_invitation))
     expect(response.body).not_to include(resend_organisation_invitation_path(organisation, private_invitation))
-    expect(response.body).to include(resend_organisation_invitation_path(organisation, invitation))
+    expect(panel.text).to include(I18n.t('member_management.withdraw'))
+    expect(workspace.at_css('.members-row--selected').text).to include(I18n.t('organisations.roles.index.role_labels.guest'))
   end
 
   it 'shows a read-only list without invitation controls or role dropdowns for non-admins' do
@@ -66,9 +69,17 @@ RSpec.describe 'Membership management', :ci_guard, type: :request do
     get organisation_memberships_path(organisation)
 
     expect(response).to have_http_status(:ok)
-    expect(workspace.css('select, .more-menu, #pending-invitations')).to be_empty
+    expect(workspace.css('select, .more-menu, #pending-invitations, [data-member-link], .members-row[data-action]')).to be_empty
     expect(Nokogiri::HTML(response.body).css("a[href='#{new_organisation_invitation_path(organisation)}']")).to be_empty
     expect(response.body).not_to include(invitation.email, invitation.token)
+  end
+
+  it 'only accepts one id for a membership or invitation detail' do
+    get organisation_memberships_path(organisation, membership_id: [membership.id])
+    expect(response).to have_http_status(:bad_request)
+    sign_in admin
+    get organisation_memberships_path(organisation, invitation_id: [invitation.id])
+    expect(response).to have_http_status(:bad_request)
   end
 
   it 'opens the selected membership beside the list and redirects legacy edit links there' do
@@ -82,8 +93,103 @@ RSpec.describe 'Membership management', :ci_guard, type: :request do
     expect(panel.text).to include(member.email)
     expect(panel.text).not_to include('Fertig', 'Änderungen greifen sofort.')
     expect(panel.css('footer')).to be_empty
-    expect(panel.css('select[aria-describedby~="membership-save-status"]').size).to eq(2)
+    expect(panel.css('select[aria-describedby~="membership-save-status"]').size).to eq(1)
+    expect(panel.css('select option').pluck('value')).to contain_exactly('', role.id, admin_membership.role_id)
+    expect(panel.at_css('#membership-tab[aria-current="page"]').text).to eq('Mitgliedschaft')
+    expect(panel.at_css('#membership_access_toggle').text).to include('Zugang sperren')
+    expect(panel.at_css('button.members-danger').text).to include('Aus Organisation entfernen')
     expect(panel.at_css('header a')['aria-label']).to eq('Mitgliedschaft schließen')
+  end
+
+  it 'warns about restoring administrative access before unblocking an admin' do
+    membership.update!(active: false, role: admin_membership.role)
+    get organisation_memberships_path(organisation, membership_id: membership.id)
+    question = workspace.at_css('#membership_access_toggle').ancestors('form').first['data-turbo-confirm']
+    expect(question).to include(member.full_name, I18n.t('organisations.memberships.index.role_labels.account_admin'), I18n.t('member_management.grant_admin'))
+  end
+
+  # One question per state of access, each naming what follows; the toggle always
+  # sends the opposite of the saved state.
+  describe 'the question before a change of access' do
+    def toggle(target)
+      get organisation_memberships_path(organisation, membership_id: target.id)
+      workspace.at_css('#membership_access_toggle').ancestors('form').first
+    end
+
+    def question(target) = toggle(target)['data-turbo-confirm']
+    def sent_state(target) = toggle(target).at_css('input[name="membership[active]"]')['value']
+    def details = { name: member.full_name, organisation: organisation.name }
+
+    it 'asks to block an active member and adds, after a request of today, that it confirms no handover' do
+      expect(question(membership)).to eq(I18n.t('member_management.confirm_block', **details))
+      expect(sent_state(membership)).to eq('false')
+
+      post organisation_membership_handover_request_path(organisation, membership)
+      expect(question(membership))
+        .to eq("#{I18n.t('member_management.confirm_block', **details)} #{I18n.t('member_management.handover_unconfirmed')}")
+    end
+
+    it 'asks an admin who blocks themselves in the words for oneself' do
+      create(:membership, organisation: organisation, user: create(:user), role: admin_membership.role)
+
+      expect(question(admin_membership))
+        .to eq(I18n.t('member_management.confirm_block_self', name: admin.full_name, organisation: organisation.name))
+    end
+
+    it 'names the role that comes back with access, and says when there is none' do
+      membership.update!(active: false, role: create(:role, organisation: organisation, title: 'Redaktion'))
+      expect(question(membership)).to eq(I18n.t('member_management.confirm_unblock', **details, role: 'Redaktion'))
+      expect(sent_state(membership)).to eq('true')
+
+      membership.update_column(:role_id, nil)
+      expect(question(membership)).to eq(I18n.t('member_management.confirm_unblock_without_role', **details))
+    end
+  end
+
+  it 'describes each role choice before it is applied, from the role the member holds' do
+    role.update!(description: 'Bearbeitet Tickets der Projekte.')
+    get organisation_memberships_path(organisation, membership_id: membership.id)
+
+    options = workspace.css('.members-panel select[name="membership[role_id]"] option').index_by { |option| option['value'] }
+    admin_title = I18n.t('organisations.memberships.index.role_labels.account_admin')
+    expect(options[''].to_h.slice('data-change', 'data-admin'))
+      .to eq('data-change' => I18n.t('member_management.role_removal', name: member.full_name, previous: role.title))
+    expect(options[admin_membership.role_id].to_h.slice('data-change', 'data-admin'))
+      .to eq('data-change' => I18n.t('member_management.role_change', name: member.full_name, previous: role.title, role: admin_title),
+             'data-admin' => 'true')
+    expect(options[role.id].to_h.slice('data-admin', 'data-description', 'selected'))
+      .to eq('data-admin' => 'false', 'data-description' => 'Bearbeitet Tickets der Projekte.', 'selected' => 'selected')
+  end
+
+  it 'answers a removal with the list as it stood, and keeps the member open when the removal fails' do
+    order = { q: 'Anna', sort: 'role', direction: 'desc' }
+    delete organisation_membership_path(organisation, membership), params: order.merge(membership_id: membership.id, status: 'failed')
+
+    expect(response).to have_http_status(:see_other)
+    expect(response).to redirect_to(organisation_memberships_path(organisation, **order))
+    expect(Membership.exists?(membership.id)).to be(false)
+
+    other = create(:membership, organisation: organisation, user: create(:user), role: role)
+    allow_any_instance_of(RemoveMembershipService).to receive_messages(call: false, errors: ['Kaputt-Gnu'])
+    delete organisation_membership_path(organisation, other), params: order
+
+    expect(response).to have_http_status(:see_other)
+    expect(response).to redirect_to(organisation_memberships_path(organisation, **order, membership_id: other.id))
+    expect(flash[:alert]).to include('Kaputt-Gnu')
+    expect(other.reload).to be_persisted
+  end
+
+  it 'explains the last admin restriction and hides removal and handover for oneself' do
+    get organisation_memberships_path(organisation, membership_id: admin_membership.id)
+    panel = workspace.at_css('.members-panel')
+    expect(panel.text).to include(I18n.t('member_management.last_admin'))
+    expect(panel.css('select[disabled], #membership_access_toggle[disabled]').size).to eq(2)
+    expect(panel.css('button.members-danger, [data-handover-first]')).to be_empty
+    create(:membership, organisation: organisation, user: create(:user), role: admin_membership.role)
+    get organisation_memberships_path(organisation, membership_id: admin_membership.id)
+    panel = workspace.at_css('.members-panel')
+    expect(panel.text).to include(I18n.t('member_management.lose_admin'))
+    expect(panel.css('select[disabled], #membership_access_toggle[disabled], button.members-danger, [data-handover-first]')).to be_empty
   end
 
   describe 'activity lane' do
@@ -96,17 +202,25 @@ RSpec.describe 'Membership management', :ci_guard, type: :request do
     it 'keeps list state when opening, sorting and closing, and switches cleanly to the role panel' do
       order = { q: 'Anna', sort: 'role', direction: 'desc' }
       get organisation_memberships_path(organisation, **order, membership_id: membership.id)
-      link = workspace.css('.members-row .more-menu a').find { |a| a.text == 'Aktivität ansehen' }
+      link = workspace.at_css('#activity-tab')
       expect(link['href']).to eq(organisation_memberships_path(organisation, **order, user_id: member.id))
       expect(link['data-turbo-frame']).not_to eq('_top')
 
-      get link['href'], params: { status: 'failed' }, headers: { 'Turbo-Frame' => 'members_workspace' }
+      get link['href'], params: { status: 'failed', items: 10 }, headers: { 'Turbo-Frame' => 'members_workspace' }
       expect(workspace.at_css('.members-row--selected')['id']).to eq("membership_#{membership.id}")
       expect(workspace.css('.members-panel')).to be_empty
       expect(lane.at_css('header a')['href']).to eq(organisation_memberships_path(organisation, **order))
       expect(lane.text).to include('Keine Aktivitäten für diese Filter')
       expect(workspace.at_css('.members-col-name a')['href']).to include('sort=name', "user_id=#{member.id}", 'status=failed')
-      expect(workspace.css('.members-row .more-menu a').last['href']).to eq(organisation_memberships_path(organisation, **order, membership_id: membership.id))
+      expect(lane.at_css('#membership-tab')['href']).to eq(organisation_memberships_path(organisation, **order, membership_id: membership.id, status: 'failed', items: 10))
+    end
+
+    it 'keeps the activity tab but drops the previous history when comparing people' do
+      get organisation_memberships_path(organisation, sort: 'role', user_id: member.id, status: 'failed', page: 2)
+
+      expect(workspace.at_css('.members-row--selected a')['href']).to eq(organisation_memberships_path(organisation, sort: 'role'))
+      expect(workspace.at_css("#membership_#{admin_membership.id} a")['href']).to eq(organisation_memberships_path(organisation, sort: 'role', user_id: admin.id))
+      expect(workspace.at_css('#activity-tab[aria-current="page"]')).to be_present
     end
 
     it 'shows only this organisation and member, including a blocked member, on an old link' do
@@ -181,7 +295,7 @@ RSpec.describe 'Membership management', :ci_guard, type: :request do
 
       expect(lane.css('ol li').size).to eq(1)
       expect(lane.at_css('ol li').text).to include('Fehlgeschlagene Anmeldung')
-      expect(lane.at_css('header h2 span').text).to eq('1')
+      expect(lane.at_css('#activity-tab span').text).to eq('1')
       expect(lane.css('dl').first.css('dd').first.text).to eq('3')
     end
 
@@ -278,7 +392,7 @@ RSpec.describe 'Membership management', :ci_guard, type: :request do
     expect(response).to have_http_status(:unprocessable_content)
     expect(workspace.at_css('#membership-save-status[role="alert"]').text).to include('Nicht gespeichert.', 'mindestens einen aktiven Admin')
     expect(workspace.at_css('.members-panel select[name="membership[role_id]"] option[selected]')['value']).to eq(admin_membership.role_id)
-    expect(workspace.at_css('#membership_access option[selected]')['value']).to eq('true')
+    expect(workspace.at_css('#membership_access').text).to eq('aktiv')
   end
 
   it 'updates database roles including memberships without an old role' do
@@ -300,7 +414,7 @@ RSpec.describe 'Membership management', :ci_guard, type: :request do
     expect(response).to have_http_status(:unprocessable_content)
     expect(workspace.at_css('.members-panel [role="alert"]')).to be_present
     expect(workspace.css('.members-panel select option').map(&:text)).to include(role.title)
-    expect(workspace.at_css('#membership_access option[selected]')['value']).to eq('true')
+    expect(workspace.at_css('#membership_access').text).to eq('aktiv')
     expect(membership.reload).to be_active
   end
 
@@ -334,36 +448,65 @@ RSpec.describe 'Membership management', :ci_guard, type: :request do
     expect(workspace.css('input[type="search"]').size).to eq(1)
   end
 
-  describe 'the role and the language of a pending invitation' do
-    # address => the entry its select shows
-    def chosen(field)
-      workspace.css('#pending-invitations li').to_h do |row|
-        select = row.at_css("select[name='invitation[#{field}]']")
-        [row.at_css('span').text.squish, select.css('option[selected]').map { |option| option.text.squish }]
+  describe 'pending invitations' do
+    def panel = workspace.at_css('.members-invitation-panel')
+
+    it 'does not open a pending invitation for a non-admin' do
+      sign_in member
+      get organisation_memberships_path(organisation, invitation_id: invitation.id)
+
+      expect(response).to have_http_status(:not_found)
+      expect(response.body).not_to include(invitation.email, invitation.token)
+    end
+
+    it 'does not open an invitation from another organisation' do
+      foreign = ActsAsTenant.without_tenant { create(:invitation, organisation: create(:organisation)) }
+      get organisation_memberships_path(organisation, invitation_id: foreign.id)
+
+      expect(response).to have_http_status(:not_found)
+      expect(response.body).not_to include(foreign.email, foreign.token)
+    end
+
+    it 'does not open an invitation after acceptance' do
+      invitation.update!(accepted_at: Time.current)
+      get organisation_memberships_path(organisation, invitation_id: invitation.id)
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it 'lists the role and language as text and opens only the selected invitation' do
+      english = create(:invitation, organisation: organisation, inviter: admin, email: 'english@example.com',
+                                    role: role, locale: 'en', sent_at: 2.days.ago)
+      order = { sort: 'role', direction: 'desc' }
+      get organisation_memberships_path(organisation, **order, membership_id: membership.id)
+
+      rows = workspace.css('#pending-invitations li')
+      expect(rows.css('form, select, details, button')).to be_empty
+      expect(rows.first.text).to include(invitation.email, 'Standardrolle', '–')
+      expect(rows.last.text).to include(english.email, role.title, 'English')
+      link = rows.last.at_css('[data-member-link]')
+      expect(link['href']).to eq(organisation_memberships_path(organisation, **order, invitation_id: english.id))
+
+      get link['href']
+      expect(workspace.css('.members-row--selected a').map(&:text)).to eq([english.email])
+      expect(workspace.css('.members-panel, .members-activity')).to be_empty
+      expect(panel.at_css('.members-lane__tabs')).to be_nil
+      expect(panel.text).to include(english.email)
+      expect(panel.css('select option[selected]').map(&:text)).to eq([role.title, 'English'])
+      expect(panel.at_css('input[name="invitation[original_role_id]"]')['value']).to eq(role.id)
+      expect(panel.at_css('input[name="invitation[original_locale]"]')['value']).to eq('en')
+      expect(panel.css("select[name='invitation[locale]'] option").pluck('value')).to eq(%w[de en])
+      expect(workspace.at_css('.members-row--selected a')['href']).to eq(organisation_memberships_path(organisation, **order))
+    end
+
+    it 'shows no language when none was chosen or the language is no longer available' do
+      [nil, 'fr'].each do |locale|
+        invitation.update_column(:locale, locale)
+        get organisation_memberships_path(organisation, invitation_id: invitation.id)
+
+        expect(panel.at_css("select[name='invitation[locale]'] option[selected]").text).to eq('–')
+        expect(workspace.at_css('.members-row--selected').text).to include('–')
       end
-    end
-
-    it 'shows the role an invitation names, and "default role" for one that names none' do
-      create(:invitation, organisation: organisation, inviter: admin, email: 'lead@example.com', role: role,
-                          sent_at: 2.days.ago)
-
-      get organisation_memberships_path(organisation)
-
-      expect(chosen(:role_id)).to eq('invitee@example.com' => ['Standardrolle'], 'lead@example.com' => ['Standard-Benutzer'])
-    end
-
-    it 'shows the language of an invitation by its own name, and none for one without a language' do
-      create(:invitation, organisation: organisation, inviter: admin, email: 'english@example.com', locale: 'en',
-                          sent_at: 2.days.ago)
-      create(:invitation, organisation: organisation, inviter: admin, email: 'unknown@example.com', sent_at: 2.days.ago)
-        .update_column(:locale, 'fr')
-
-      get organisation_memberships_path(organisation)
-
-      expect(chosen(:locale)).to eq('invitee@example.com' => ['–'], 'english@example.com' => ['English'],
-                                    'unknown@example.com' => ['–'])
-      row = workspace.css('#pending-invitations li').find { |item| item.text.include?('english@example.com') }
-      expect(row.css("select[name='invitation[locale]'] option").map { |option| option['value'] }).to eq(%w[de en])
     end
 
     it 'reads the roles of all invitations at once' do
@@ -383,71 +526,68 @@ RSpec.describe 'Membership management', :ci_guard, type: :request do
       expect(with_three).to eq(with_one)
     end
 
-    # Each select is a form of its own that sends one field to the invitation, named
-    # for a screen reader by the address it belongs to. None stands inside the menu
-    # or inside another form: the menu's entries are forms as well.
-    it 'gives every invitation a role select and a language select, each a form of its own' do
-      get organisation_memberships_path(organisation)
+    it 'saves both fields explicitly and keeps all other actions outside the form' do
+      get organisation_memberships_path(organisation, invitation_id: invitation.id)
 
-      row = workspace.at_css('#pending-invitations li')
-      forms = row.css('form').select { |form| form.at_css('select') }
-      expect(forms.map { |form| form['action'] }).to eq([organisation_invitation_path(organisation, invitation)] * 2)
-      expect(forms.map { |form| form.at_css('input[name="_method"]')['value'] }).to eq(%w[patch patch])
-      expect(forms.map { |form| form.css('select').map { |select| select['name'] } })
-        .to eq([['invitation[role_id]'], ['invitation[locale]']])
-      expect(row.css('select').map { |select| select['aria-label'] })
-        .to eq([I18n.t('member_management.invitation_role_for', email: 'invitee@example.com'),
-                I18n.t('member_management.invitation_language_for', email: 'invitee@example.com')])
-      expect(row.css('select').map { |select| select['id'] })
-        .to eq(["invitation_#{invitation.id}_role", "invitation_#{invitation.id}_locale"])
-      expect(row.css('form form, details select')).to be_empty
-      # Without scripts nothing sends a select by itself: each form has its button.
-      expect(forms.map { |form| form.css('noscript button[type="submit"]').map { |button| button.text.squish } })
-        .to eq([[I18n.t('member_management.apply')]] * 2)
-      # The raw markup, too: a parser moves a nested form out, and it would pass above.
-      markup = response.body[%r{<li class="members-invitation-row">.*?</li>}m]
-      expect(markup.scan(%r{<form|</form>})).to eq(['<form', '</form>'] * markup.scan('<form').size)
+      form = panel.at_css('form[data-membership-draft]')
+      expect(form['action']).to eq(organisation_invitation_path(organisation, invitation))
+      expect(form.at_css('input[name="_method"]')['value']).to eq('patch')
+      expect(form.css('select').pluck('name')).to eq(['invitation[role_id]', 'invitation[locale]'])
+      expect(form.css('label').pluck('for')).to eq(form.css('select').pluck('id'))
+      expect(form.css('label').map(&:text)).to eq(%w[Rolle Sprache])
+      expect(form.at_css("select[name='invitation[role_id]'] option[selected]").text).to eq('Standardrolle')
+      expect(form.at_css('button[type="submit"]').text.squish).to eq('Speichern')
+      expect(form.at_css('button[type="reset"]').text.squish).to eq('Abbrechen')
+      expect(form.css('form, [data-url]')).to be_empty
+      expect(panel.at_css('[data-url]')['data-url']).to eq(copy_link_organisation_invitation_path(organisation, invitation))
+      expect(panel.css('form[data-turbo-confirm]').pluck('action')).to contain_exactly(
+        resend_organisation_invitation_path(organisation, invitation), organisation_invitation_path(organisation, invitation)
+      )
+      expect(response.body).not_to include(invitation.token)
     end
 
-    it 'keeps the state of the list in both forms' do
-      get organisation_memberships_path(organisation, sort: 'role', direction: 'desc')
+    it 'keeps list state and selection on save and resend but closes the invitation on withdrawal' do
+      order = { q: 'Anna', sort: 'role', direction: 'desc' }
+      selection = order.merge(invitation_id: invitation.id)
+      path = organisation_memberships_path(organisation, **selection)
+      get path
+      panel.css('form').each do |form|
+        fields = form.css('input[type="hidden"]').to_h { |input| [input['name'], input['value']] }
+        expect(fields).to include(order.stringify_keys)
+        expect(fields['invitation_id']).to eq(fields['_method'] == 'delete' ? nil : invitation.id)
+      end
 
-      forms = workspace.css('#pending-invitations li form').select { |form| form.at_css('select') }
-      expect(forms.map { |form| form.css('input[type="hidden"][name="sort"], input[type="hidden"][name="direction"]').map { |input| input['value'] } })
-        .to eq([%w[role desc]] * 2)
+      patch organisation_invitation_path(organisation, invitation),
+            params: selection.merge(invitation: { role_id: role.id, locale: 'en' })
+      expect(response).to redirect_to(path)
+      expect(invitation.reload).to have_attributes(role_id: role.id, locale: 'en')
+      expect(ActiveJob::Base.queue_adapter.enqueued_jobs).to be_empty
+
+      post resend_organisation_invitation_path(organisation, invitation), params: selection
+      expect(response).to redirect_to(path)
+
+      delete organisation_invitation_path(organisation, invitation), params: order
+      expect(response).to redirect_to(organisation_memberships_path(organisation, **order))
     end
 
-    # A role an invitation cannot carry stays in the select, disabled and marked, and
-    # the sentence that says why stands once under the list, tied to every role select.
-    it 'shows a role with administration power disabled, with the sentence once under the list' do
-      create(:invitation, organisation: organisation, inviter: admin, email: 'lead@example.com', sent_at: 2.days.ago)
+    it 'explains the disabled administration role once at the role field' do
+      get organisation_memberships_path(organisation, invitation_id: invitation.id)
 
-      get organisation_memberships_path(organisation)
-
-      list = workspace.at_css('#pending-invitations')
-      disabled = list.css("select[name='invitation[role_id]']").map { |select| select.css('option[disabled]').map { |option| option.text.squish } }
-      expect(disabled).to eq([['Account-Admin (nicht per Einladung)']] * 2)
-      sentences = list.css('#invitation-role-refused')
-      expect(sentences.map { |sentence| sentence.text.squish }).to eq([I18n.t('member_management.invitation_role_refused')])
-      expect(list.css("select[name='invitation[role_id]']").map { |select| select['aria-describedby'] })
-        .to eq(%w[invitation-role-refused invitation-role-refused])
-      expect(list.css("select[name='invitation[locale]']").map { |select| select['aria-describedby'] }).to eq([nil, nil])
+      select = panel.at_css("select[name='invitation[role_id]']")
+      expect(select.css('option[disabled]').map(&:text)).to eq(['Account-Admin (nicht per Einladung)'])
+      expect(select['aria-describedby']).to eq('invitation-role-refused')
+      expect(workspace.css('#invitation-role-refused').map { |note| note.text.squish })
+        .to eq([I18n.t('member_management.invitation_role_refused')])
+      expect(panel.at_css("select[name='invitation[locale]']")['aria-describedby']).to be_nil
     end
-  end
 
-  describe 'the pending invitations of an organisation without a role of administration power in sight' do
-    # The admin role itself is such a role, so the sentence is there whenever an admin
-    # looks. Without any refused role the list has no sentence and no pointer to one.
-    it 'has no sentence under the list' do
+    it 'omits the explanation when all roles can be granted' do
       allow_any_instance_of(Role).to receive(:grantable_by_invitation?).and_return(true)
+      get organisation_memberships_path(organisation, invitation_id: invitation.id)
 
-      get organisation_memberships_path(organisation)
-
-      list = workspace.at_css('#pending-invitations')
-      expect(list.css('select[name="invitation[role_id]"]').size).to eq(1)
-      expect(list.at_css('#invitation-role-refused')).to be_nil
-      expect(list.at_css('select[name="invitation[role_id]"]')['aria-describedby']).to be_nil
-      expect(list.css('option[disabled]')).to be_empty
+      expect(panel.at_css('#invitation-role-refused')).to be_nil
+      expect(panel.at_css('select[name="invitation[role_id]"]')['aria-describedby']).to be_nil
+      expect(panel.css('option[disabled]')).to be_empty
     end
   end
 

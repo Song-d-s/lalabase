@@ -9,10 +9,16 @@ class Organisations::MembershipsController < Organisations::BaseController
     authorize Membership
     load_members
     return load_activity_history if params[:user_id].present?
-    return if params[:membership_id].blank?
 
-    @membership = policy_scope(Membership).find(params[:membership_id])
-    authorize @membership, :edit?
+    if params[:membership_id].present?
+      @membership = policy_scope(Membership).find(params.expect(:membership_id))
+      authorize @membership, :edit?
+      load_roles
+    elsif params[:invitation_id].present?
+      @selected_invitation = @invitations.find(params.expect(:invitation_id))
+      authorize @selected_invitation, :update?
+      load_roles(with_permissions: true)
+    end
   end
 
   def edit
@@ -103,25 +109,26 @@ class Organisations::MembershipsController < Organisations::BaseController
 
       notice += " #{t('flash.memberships.deletion_recommended')}" if target_user.deletion_recommended?
 
-      redirect_to organisation_memberships_path(current_organisation), notice: notice
+      redirect_to helpers.membership_panel_path, status: :see_other, notice: notice
     else
-      redirect_to organisation_memberships_path(current_organisation),
-                  alert: t('flash.memberships.remove_error', error: service.errors.join(', '))
+      alert = t('flash.memberships.remove_error', error: service.errors.join(', '))
+      redirect_to helpers.membership_panel_path(membership_id: @membership.id), status: :see_other, alert: alert
     end
   end
 
   private
 
   def saved_message(attributes)
-    return t('member_management.autosave.role_saved') unless attributes.key?(:active)
+    return t('member_management.save.role_saved') unless attributes.key?(:active)
 
-    @membership.active? ? t('member_management.autosave.activated') : t('member_management.autosave.blocked')
+    @membership.active? ? t('member_management.save.activated') : t('member_management.save.blocked')
   end
 
   def render_update_failure
-    # There is no draft in the lane. Keep the errors, but show the values still in effect.
+    # Keep errors alongside the values still in effect.
     @membership.restore_attributes
     load_members
+    load_roles
     render :index, status: :unprocessable_content
   end
 
@@ -135,13 +142,17 @@ class Organisations::MembershipsController < Organisations::BaseController
     @pagy, @activities = paginate(@activity_history.results, count: @activity_history.filtered? ? nil : @activity_history.total)
   end
 
+  # Only the invitation detail reads the rights of each role
+  # (Role#grantable_by_invitation?); the membership detail reads titles.
+  def load_roles(with_permissions: false)
+    roles = policy_scope(Role).order(:title)
+    @roles = (with_permissions ? roles.includes(:permissions) : roles).to_a
+  end
+
   def load_members
     @memberships = policy_scope(Membership).includes(:role, user: { avatar_attachment: :blob }).to_a
     @member_count = @memberships.size
     @invitations = policy_scope(Invitation).pending.includes(:role, :organisation).order(sent_at: :desc)
-    # With their rights: the role selects of the pending invitations ask each role
-    # whether an invitation may carry it (Role#grantable_by_invitation?).
-    @roles = policy_scope(Role).includes(:permissions).order(:title).to_a if current_user.account_admin_in?(current_organisation)
     query = params[:q].to_s.strip.downcase
     # The shown email only (User::EmailDisplay): a hidden login address is neither matched nor sorted by.
     @memberships.select! { |member| [member.user.full_name, member.user.shown_email].any? { |value| value.to_s.downcase.include?(query) } } if query.present?

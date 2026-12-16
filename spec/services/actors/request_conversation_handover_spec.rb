@@ -106,6 +106,42 @@ RSpec.describe Actors::RequestConversationHandover, :ci_guard do
     expect(rows.map(&:actor_id)).to eq([ada.id, eva.id, ada.id])
   end
 
+  it 'shows a request only for the admin, recipient and day of the written row' do
+    requested = lambda do |by, member|
+      in_org { Conversations::HandoverRequest.requested_today?(membership: membership_of(member), current_user: by) }
+    end
+
+    freeze_time do
+      expect(requested.call(ada, ben)).to be(false)
+      expect(request).to be_success
+      expect(requested.call(ada, ben)).to be(true)
+      expect(requested.call(eva, ben)).to be(false)
+      expect(requested.call(ada, eva)).to be(false)
+    end
+    travel_to(1.day.from_now) { expect(requested.call(ada, ben)).to be(false) }
+  end
+
+  # The same admin and member in two organisations: a request is the organisation's
+  # own, in the key of the row (its unique index spans organisations) and in what the
+  # membership shows.
+  it 'keeps the request of one organisation out of another' do
+    other = create(:organisation)
+    ActsAsTenant.with_tenant(other) do
+      create(:membership, user: ada, organisation: other, role: create(:admin_role, organisation: other))
+      create(:membership, user: ben, organisation: other, role: create(:role, organisation: other))
+    end
+    ben_there = ActsAsTenant.with_tenant(other) { Membership.find_by!(user_id: ben.id, organisation_id: other.id) }
+    requested_there = -> { ActsAsTenant.with_tenant(other) { Conversations::HandoverRequest.requested_today?(membership: ben_there, current_user: ada) } }
+
+    expect(request).to be_success
+    expect(requested_there.call).to be(false)
+
+    expect(described_class.call(membership: ben_there, current_user: ada)).to be_success
+    expect(requested_there.call).to be(true)
+    expect(ActsAsTenant.without_tenant { Notification.where(notifiable_type: 'Organisation', recipient_id: ben.id).distinct.pluck(:organisation_id) })
+      .to contain_exactly(organisation.id, other.id)
+  end
+
   # The day of the fingerprint is the date of the application (Date.current).
   it 'counts the day by the date of the application, not by 24 hours' do
     travel_to(Time.zone.parse('2026-12-09 23:50')) { request }

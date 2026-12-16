@@ -7,6 +7,8 @@ export default class extends Controller {
   // Waiting for that event can overwrite the next click's URL and focus.
   layoutTargetConnected(layout) {
     const url = new URL(layout.dataset.membershipWorkspaceUrl, window.location.href)
+    this.renderedURL = url
+    this.savingForm = null
     if (!this.listPath) {
       // Old activity bookmarks also render the member list.
       this.listPath = url.pathname
@@ -14,7 +16,7 @@ export default class extends Controller {
       return
     }
 
-    history.replaceState({ membershipWorkspace: true }, "", url)
+    history.replaceState(history.state, "", url)
     this.restoreFocus()
   }
 
@@ -39,72 +41,165 @@ export default class extends Controller {
     const url = new URL(link.href)
     if (url.origin !== window.location.origin || url.pathname !== this.listPath || url.hash) return
     event.preventDefault()
+    if (!this.canLeave()) return
+
     this.focusId = link.dataset.returnFocus
-    this.openingPanel = !this.hasPanelTarget && (url.searchParams.has("user_id") || url.searchParams.has("membership_id"))
-    // detail is 0 for Enter on a link and for the row's own synthetic click (see openRow).
-    this.openedByPointer = this.openedByPointer || event.detail > 0
+    if (link.matches('[data-member-link][aria-current="true"], .members-lane__tabs a')) this.focusId = link.id
+    this.openingPanel = !this.hasPanelTarget && ["user_id", "membership_id", "invitation_id"].some(key => url.searchParams.has(key))
+    this.openedByPointer = event.detail > 0 || this.rowClick
     this.visit(url)
   }
 
   search(event) {
     event.preventDefault()
+    this.focusId = event.target.querySelector('input[type="search"]')?.id
     const url = new URL(event.target.action)
     url.search = new URLSearchParams(new FormData(event.target)).toString()
     this.visit(url)
   }
 
+  // One history entry for the open detail. Back leaves the comparison and
+  // returns to the list even after switching people, tabs or activity pages.
   visit(url) {
-    if (url.href !== window.location.href) history.pushState({ membershipWorkspace: true }, "", url.href)
-    this.restore()
+    // Closing an unchanged list takes us back to its existing entry. This
+    // also makes Forward reopen the last member and tab we were looking at.
+    if (this.hasPanelTarget && url.href === this.openedFrom) {
+      history.back()
+      return
+    }
+    if (this.openingPanel) this.openedFrom = window.location.href
+    if (url.href !== window.location.href) {
+      // Keep Turbo's restoration identifier so Back from another page
+      // can load this address even when the workspace is no longer mounted.
+      if (this.hasPanelTarget) history.replaceState(history.state, "", url)
+      else window.Turbo.session.history.push(url)
+    }
+    this.loadFrame()
   }
 
-  restore() {
-    if (window.location.pathname !== this.listPath) return
+  restore(event) {
+    const leave = this.canLeave()
+    if (leave && window.location.pathname !== this.listPath) return
+
+    // Turbo may already have started restoring the page on popstate.
+    // Let only the workspace render a change within this list.
+    const visit = window.Turbo.navigator.currentVisit
+    if (visit?.action === "restore") {
+      // cancel() stops rendering, but only a completed Drive visit would
+      // clear the page's busy state. The frame manages its own indicator.
+      visit.cancel()
+      visit.adapter.hideVisitProgressBar()
+      document.documentElement.removeAttribute("aria-busy")
+      document.documentElement.removeAttribute("data-turbo-visit-direction")
+    }
+    event.stopImmediatePropagation()
+    if (!leave) {
+      // popstate fires after the browser moved. Preserve the declined
+      // destination on the stack so Back can be tried again.
+      window.Turbo.session.history.push(this.renderedURL)
+      return
+    }
+    this.focusId = this.hasCloseTarget ? this.closeTarget.dataset.returnFocus : null
+    this.openedFrom = this.hasPanelTarget ? null : this.renderedURL.href
+    this.loadFrame()
+  }
+
+  loadFrame() {
     if (this.element.src === window.location.href) this.element.reload()
     else this.element.src = window.location.href
   }
 
   restoreFocus() {
-    // Focus stays inside the workspace, so Escape still closes the panel. Opened by
-    // the keyboard, it lands on the close button. Opened by the mouse, it lands on the
-    // panel itself: a script focus on the button after a click on the row (nothing
-    // focused before) matches :focus-visible and drew the keyboard ring around the cross.
+    const root = this.hasPanelTarget ? this.panelTarget : this.layoutTarget
     const control = this.focusId && document.getElementById(this.focusId)
-    if (control) control.focus({ preventScroll: true })
+    if (control && root.contains(control)) control.focus({ preventScroll: true })
     else if (this.openedByPointer && this.hasPanelTarget) this.panelTarget.focus({ preventScroll: true })
-    else if (this.hasCloseTarget) this.closeTarget.focus({ preventScroll: true })
+    else if (this.hasCloseTarget) this.visibleClose?.focus({ preventScroll: true })
+    else if (this.focusId) this.layoutTarget.focus({ preventScroll: true })
     this.focusId = null
     this.openedByPointer = false
+  }
+
+  get visibleClose() {
+    return this.closeTargets.find(link => link.getClientRects().length)
+  }
+
+  openWithSpace(event) {
+    if (!event.target.matches("[data-member-link]")) return
+    event.preventDefault()
+    event.target.click()
+  }
+
+  switchTab(event) {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    const links = Array.from(event.currentTarget.querySelectorAll("a"))
+    const index = links.indexOf(event.target)
+    if (index < 0) return
+    const next = { ArrowRight: (index + 1) % links.length, ArrowLeft: index - 1, Home: 0, End: -1 }[event.key]
+    if (next === undefined) return
+    event.preventDefault()
+    if (links.at(next) !== event.target) links.at(next).click()
   }
 
   openRow(event) {
     if (event.target.closest("a, button, select, form, details") || window.getSelection()?.toString()) return
     const link = event.currentTarget.querySelector("[data-member-link]")
     if (!link) return
-    this.openedByPointer = true
+    this.rowClick = true
     link.click()
+    this.rowClick = false
   }
 
-  changeRole(event) {
-    const select = event.target
-    if (select.value === "__manage__") {
-      select.value = select.dataset.previousValue
-      window.Turbo.visit(select.dataset.rolesUrl)
-      return
+  get draft() {
+    const form = this.element.querySelector("form[data-membership-draft]")
+    if (!form || form === this.savingForm) return
+    const fields = form.querySelectorAll("select[data-previous-value]")
+    if (Array.from(fields).some(field => field.value !== field.dataset.previousValue)) return form
+  }
+
+  canLeave() {
+    const form = this.draft
+    if (!form) return true
+    if (!window.confirm(form.dataset.discardConfirm)) return false
+    form.reset()
+    return true
+  }
+
+  guardVisit(event) {
+    if (!this.canLeave()) event.preventDefault()
+  }
+
+  guardUnload(event) {
+    if (!this.draft) return
+    event.preventDefault()
+    event.returnValue = true
+  }
+
+  guardSubmit(event) {
+    if (event.target.hasAttribute("data-membership-draft") || this.canLeave()) return
+    event.preventDefault()
+    event.stopImmediatePropagation()
+  }
+
+  saving({ target }) {
+    this.savingForm = target
+    this.focusId = target.querySelector("select, button")?.id
+    if (target.querySelector('input[name="_method"][value="delete"]')) {
+      const selected = this.layoutTarget.querySelector(".members-row--selected")
+      const neighbor = selected?.nextElementSibling || selected?.previousElementSibling
+      this.focusId = neighbor?.querySelector("[data-member-link]")?.id || "members-list"
     }
-    this.submit(event)
   }
 
-  submit(event) {
-    this.focusId = event.target.id
-    event.target.form.requestSubmit()
+  finished({ target, detail }) {
+    // A failed request can leave the same form in the DOM. Guard the next
+    // choice even if the previous one never received a server response.
+    if (this.savingForm === target && !detail.success) this.savingForm = null
   }
 
-  // Escape owner (lib/escape_owner.js): the lane behind stays open while this is true.
-  // Its Escape is bound inside the workspace: an open menu, else the open panel.
+  // The activity filter and statistics take Escape before the surrounding detail.
   ownsEscape() {
-    return this.element.contains(document.activeElement) &&
-      (this.hasCloseTarget || Boolean(this.element.querySelector("details[open]")))
+    return this.element.contains(document.activeElement) && this.hasCloseTarget
   }
 
   closeMenu(event) {
@@ -114,15 +209,9 @@ export default class extends Controller {
     event.currentTarget.querySelector("summary").focus()
   }
 
-  closeOutside(event) {
-    this.element.querySelectorAll("details.more-menu[open]").forEach(menu => {
-      if (!menu.contains(event.target)) menu.open = false
-    })
-  }
-
   closePanel(event) {
     if (event.target.closest("select, details[open]")) return
-    if (this.hasCloseTarget) this.closeTarget.click()
+    this.visibleClose?.click()
   }
 
   async copyLink(event) {
