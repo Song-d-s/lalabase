@@ -189,6 +189,7 @@ else
   pin 'controllers/auto_dismiss_controller', to: 'controllers/auto_dismiss_controller.js'
   pin 'controllers/auto_submit_controller', to: 'controllers/auto_submit_controller.js'
   pin 'controllers/avatar_fallback_controller', to: 'controllers/avatar_fallback_controller.js'
+  pin 'controllers/billing_accounts_controller', to: 'controllers/billing_accounts_controller.js'
   pin 'controllers/billing_detail_controller', to: 'controllers/billing_detail_controller.js'
   pin 'controllers/billing_form_controller', to: 'controllers/billing_form_controller.js'
   pin 'controllers/billing_modal_controller', to: 'controllers/billing_modal_controller.js'

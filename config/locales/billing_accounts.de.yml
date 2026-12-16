@@ -32,26 +32,29 @@ de:
           one: 1 Person
           other: '%{count} Personen'
         incomplete: Rechnungsdaten unvollständig
+        incomplete_short: Unvollständig
+        complete: Vollständig
+        owner_only: Nur für Inhaber
+        net: '%{amount} netto · %{interval}'
         state:
           undecided: Abrechnung noch nicht vereinbart
           no_seats: Niemand wird berechnet
           price_pending: Preis noch offen
       index:
         title: Rechnungskonten
-        intro: Ein Rechnungskonto bündelt eine oder mehrere Organisationen und bekommt
-          eine Rechnung.
+        account: Konto
+        people: Personen
         empty: Du bist für kein Rechnungskonto verantwortlich.
       show:
-        title: Rechnung
-        subtitle: Die unten genannten Organisationen werden über dieses Konto gemeinsam
-          abgerechnet.
+        close: Kontodetails schließen
         claim_title: Für dieses Rechnungskonto ist noch niemand verantwortlich
         claim_hint: Wenn du es übernimmst, kannst du Rechnungsanschrift und Steuerdaten
           pflegen. An deinen Rechten in der Organisation ändert das nichts.
         claim_button: Rechnungskonto übernehmen
         cost_heading: Kosten
-        cost_intro: Der Preis richtet sich danach, wie viele Personen einen eigenen Zugang
-          haben. Kundenzugänge zählen nicht mit.
+        counting: Wie zählen wir die Personen?
+        cost_intro: Jede Person mit einem kostenpflichtigen Zugang zählt pro Rechnungskonto nur einmal,
+          auch wenn sie in mehreren Organisationen arbeitet. Kundenzugänge zählen nicht mit.
         no_seats: Aktuell wird niemand berechnet.
         not_billed: Für dieses Konto ist noch keine Abrechnung vereinbart. Solange das so
           ist, stellen wir nichts in Rechnung. Wir melden uns, bevor sich daran etwas ändert.
@@ -60,9 +63,7 @@ de:
             abgerechnet wird.
           other: Für %{count} Personen liegt noch kein Preis vor. Wir klären das mit dir,
             bevor abgerechnet wird.
-        seats_row:
-          one: 1 Person
-          other: '%{count} Personen'
+        subtotal: Zwischensumme
         discount_row: Rabatt %{percent} %
         total_row: Summe netto
         billing_interval:
@@ -78,31 +79,28 @@ de:
         preview_disclaimer: 'Die Vorschau zeigt, was die heutige Zahl an Personen kostet.
           Sie ist keine Vorhersage der nächsten Rechnung: Fällt ein Zugang weg, wirkt das
           erst zum Ende des laufenden Zeitraums.'
-        organisations_heading: Organisationen in diesem Rechnungskonto
-        organisations_intro: Diese Organisationen werden gemeinsam abgerechnet. Wer in
-          mehreren davon arbeitet, zählt nur einmal.
+        organisations_heading:
+          one: Organisation
+          other: Organisationen
         details_heading: Rechnungsdaten
-        details_intro: Anschrift, Steuerdaten und die Adresse, an die wir die Rechnung
-          schicken.
         details_edit: Bearbeiten
-        incomplete_badge: Rechnungsdaten unvollständig
-        incomplete_hint: Solange Angaben fehlen, können wir keine Rechnung ausstellen.
-          Ergänze sie über „Bearbeiten“.
+        complete_details: Rechnungsdaten ergänzen
+        incomplete_hint: Für die Rechnung fehlen noch die Anschrift und die Rechnungs-E-Mail.
+        missing: 'Bitte ergänze noch %{fields}.'
         app_seats_heading: Mobile App
         app_seats_link: App-Plätze verwalten
         app_seats_summary: "App-Plätze: %{count}, %{period}."
         app_seats_summary_without_contract: "Zurzeit sind keine App-Plätze gebucht. Noch vergeben: %{taken}."
       app_seats:
         title: App-Plätze
-        back: Zurück zum Rechnungskonto
-        intro: Dieses Konto hat Plätze für die mobile App gebucht. Ein Platz schaltet in der App die
-          Aufnahme und das Schreiben in Tickets frei. Mitteilungen, Nachrichten und das Lesen von Tickets
-          gehen ohne Platz. Hier legst du fest, wer einen Platz bekommt. Einen Platz kann bekommen, wer in
-          einer Organisation dieses Kontos ein bezahlter Nutzer ist.
-        intro_admin: Dieses Konto hat Plätze für die mobile App gebucht. Ein Platz schaltet in der App die
-          Aufnahme und das Schreiben in Tickets frei. Mitteilungen, Nachrichten und das Lesen von Tickets
-          gehen ohne Platz. Hier legst du fest, wer aus deinen Organisationen einen Platz bekommt. Einen
-          Platz kann bekommen, wer dort aktives Mitglied und in diesem Konto ein bezahlter Nutzer ist.
+        person: Person
+        autosave: Setze oder entferne das Häkchen. Jede Änderung wird sofort gespeichert.
+        explainer: Was ermöglicht ein App-Platz?
+        features: Mit einem Platz kannst du in der App aufnehmen und in Tickets schreiben.
+          Mitteilungen, Nachrichten und das Lesen von Tickets sind auch ohne Platz verfügbar.
+        intro: Einen Platz kann bekommen, wer in einer Organisation dieses Kontos ein bezahlter Nutzer ist.
+        intro_admin: Du legst fest, wer aus deinen Organisationen einen Platz bekommt. Die Person
+          muss dort aktives Mitglied und in diesem Konto ein bezahlter Nutzer sein.
         count: "%{taken} von %{booked} vergeben"
         taken_without_contract:
           one: 1 Platz ist noch vergeben.
@@ -121,7 +119,7 @@ de:
         over_limit: "Vergeben: %{taken}. Gebucht: %{booked}. Einen neuen Platz kannst du erst wieder
           geben, wenn weniger als %{booked} vergeben sind. Wer einen Platz hat, kann weiter aufnehmen und in
           Tickets schreiben."
-        empty: Es gibt noch niemanden, dem du einen Platz geben kannst.
+        empty: Du kannst hier zurzeit keine App-Plätze vergeben oder freigeben.
         release_note: "Nimmst du jemandem den Platz weg, kann diese Person in der App noch bis zu %{days} Tage
           aufnehmen und in Tickets schreiben, weil die App auch ohne Netz funktioniert. Mit Netz endet es
           meist früher."
@@ -137,13 +135,10 @@ de:
           not_paid_here: "Kein bezahlter Nutzer deiner Organisationen mehr. Der Platz bleibt belegt, bis du ihn freigibst."
       edit:
         title: Rechnungsdaten bearbeiten
-        back: Zurück zum Rechnungskonto
-        heading: Rechnungsdaten
-        intro: Diese Angaben stehen später auf deiner Rechnung. Du kannst sie jederzeit
-          ändern oder vollständig entfernen.
-        errors_title:
-          one: '%{count} Fehler verhindert das Speichern'
-          other: '%{count} Fehler verhindern das Speichern'
+        tax_heading: Steuerdaten
+        delivery_heading: Rechnungsversand
+        discard: Ungespeicherte Änderungen an den Rechnungsdaten verwerfen?
+        errors_title: Die Rechnungsdaten konnten nicht gespeichert werden. Bitte prüfe die markierten Felder.
         billing_name_hint: Der Name, auf den die Rechnung ausgestellt wird.
         billing_addressee_hint: Optional, zum Beispiel eine Abteilung oder ein Name für
           die Zustellung.

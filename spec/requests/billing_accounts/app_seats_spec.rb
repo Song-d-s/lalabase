@@ -388,12 +388,26 @@ RSpec.describe 'BillingAccounts::AppSeats', :app_seats, :ci_guard, type: :reques
       expect(roster_text).not_to include('von 0 vergeben')
     end
 
-    it 'releases a seat' do
+    it 'leaves the expired list with a notice when Turbo releases its last seat' do
       expect { delete billing_account_app_seat_path(account, ada.id), headers: turbo }
         .to change(AppSeat, :count).by(-1).and change(AppSeats::Event, :count).by(1)
 
-      expect(response).to have_http_status(:ok)
+      expect(response).to have_http_status(:see_other)
+      expect(response).to redirect_to(billing_account_path(account))
+      expect(flash[:notice]).to eq(I18n.t('controllers.billing_accounts.app_seats.released_without_contract',
+                                          name: 'Ada Alpha', locale: :de))
+    end
+
+    it 'keeps the Turbo list while an expired seat is still taken' do
+      give_seat(account, bela, by: owner)
+
+      delete billing_account_app_seat_path(account, ada.id), headers: turbo
+
+      expect(response.media_type).to eq('text/vnd.turbo-stream.html')
+      expect(response.body).to include('Der App-Platz von Ada Alpha ist frei.', '1 Platz ist noch vergeben.')
       expect(response.body).not_to include('noch bis zu 7 Tage')
+      expect(row_of_stream(bela)).to be_present
+      expect(row_of_stream(ada)).to be_nil
     end
 
     it 'gives no seat' do
@@ -460,12 +474,39 @@ RSpec.describe 'BillingAccounts::AppSeats', :app_seats, :ci_guard, type: :reques
     end
   end
 
+  it 'shows the number of seats without prompting for a checkbox when nobody is listed' do
+    organisation
+    book_seats(account, seats: 2)
+    sign_in owner
+
+    get seats_page
+
+    expect(roster_text).to include('0 von 2 vergeben', I18n.t('views.billing_accounts.app_seats.empty', locale: :de))
+    expect(roster_text).not_to include(I18n.t('views.billing_accounts.app_seats.autosave', locale: :de))
+    expect(Nokogiri::HTML(response.body).css('#app_seats_roster .list-table')).to be_empty
+  end
+
   describe 'what the page says' do
     let!(:ada) { paid_member(organisation, user: person_named('Ada', 'Alpha')) }
     let!(:bela) { paid_member(organisation, user: person_named('Bela', 'Beta')) }
     let!(:cleo) { paid_member(organisation, user: person_named('Cleo', 'Gamma')) }
 
     before { sign_in owner }
+
+    it 'names the account as the way back and explains the immediate seat changes' do
+      book_seats(account, seats: 2)
+
+      get seats_page
+
+      page = Nokogiri::HTML(response.body)
+      expect(page.at_css('main h1').text.squish).to eq('Rechnungskonten')
+      back = page.at_css('[data-section-crumb] a')
+      expect(back.text).to include(account.name)
+      expect(back['href']).to eq(billing_account_path(account))
+      expect(page.at_css('[data-section-crumb] [aria-current="page"]').text).to eq('App-Plätze')
+      expect(roster_text).to include('Jede Änderung wird sofort gespeichert.')
+      expect(page.css('#app_seats_roster .list-table th.column-head').map(&:text)).to eq(%w[Person App-Platz])
+    end
 
     it 'counts the seats in German and in English' do
       book_seats(account, seats: 3)
@@ -765,7 +806,7 @@ RSpec.describe 'BillingAccounts::AppSeats', :app_seats, :ci_guard, type: :reques
       post seats_page, params: { user_id: ada.id }, headers: turbo
 
       fragment = Nokogiri::HTML.fragment(response.body[%r{<template>(.*)</template>}m, 1])
-      expect(fragment.css('[autofocus]').map { |node| node.ancestors('li').first['id'] }).to eq(["app_seat_person_#{ada.id}"])
+      expect(fragment.css('[autofocus]').map { |node| node.ancestors('tr').first['id'] }).to eq(["app_seat_person_#{ada.id}"])
     end
 
     # Turbo focuses the first `[autofocus]` it can focus; a disabled box is

@@ -22,6 +22,7 @@
  *= require components/column_picker
  *= require components/neo_checkbox
  *= require components/page_outline
+ *= require components/billing_accounts
  *= require components/ticket_meeting_panel
  *= require components/transcript_correction
  *= require components/sidebar_nav

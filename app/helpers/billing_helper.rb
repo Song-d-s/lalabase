@@ -9,8 +9,9 @@ module BillingHelper
   # needed by the text rows, the country select and the subdivision select, and
   # a fourth hand-copied variant is how a form starts looking assembled from
   # parts.
-  INPUT_CLASSES = 'w-full h-10 px-4 rounded border border-cream-300 focus:outline-none ' \
-                  'focus:border-ink focus:ring-1 focus:ring-ink transition-all bg-surface-raised'
+  INPUT_CLASSES = 'block w-full rounded border border-cream-300 bg-surface-raised px-3 py-2 text-base sm:text-sm ' \
+                  'text-body aria-[invalid=true]:border-red-700 focus:outline-none focus:border-ink ' \
+                  'focus:ring-1 focus:ring-ink'
 
   def billing_input_classes
     INPUT_CLASSES
