@@ -89,7 +89,6 @@ RSpec.describe 'locale date format guard' do
       'app/views/organisations/codebase_import_files/rollback.html.erb' => 1,
       'app/views/organisations/codebase_import_files/select_project.html.erb' => 1,
       'app/views/organisations/codebase_import_files/show.html.erb' => 4,
-      'app/views/organisations/project_repositories/index_runs.html.erb' => 1,
       'app/views/organisations/time_session_groups/_activities.html.erb' => 1,
       'app/views/organisations/time_session_groups/_groups_list.html.erb' => 3,
       'app/views/organisations/time_session_groups/_header.html.erb' => 3,
