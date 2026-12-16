@@ -91,6 +91,10 @@ starts (`db:prepare lalabase:data_backfills`). Without Docker, run
   is sent. Without JavaScript a save over 116 MB ends on a page that says the request is too
   large. Files that are stored already stay as they are, larger ones too. The codebase
   import, pictures inside a text and profile pictures keep the limits they had.
+- The page of the app seats says more plainly what happens when a seat is taken away: the
+  person can go on for up to 7 days, because the app also works without a network, and with
+  a network it usually ends sooner. It also says that a seat and a subscription of one's own
+  from Apple are paid for twice, and that only that person can cancel the subscription.
 
 ### Fixed
 
