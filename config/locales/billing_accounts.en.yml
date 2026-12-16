@@ -107,10 +107,12 @@ en:
         over_limit: "Assigned: %{taken}. Booked: %{booked}. You can give a new seat only once fewer
           than %{booked} are assigned. Everybody who has a seat can still write in tickets and record."
         empty: There is nobody yet you could give a seat.
-        release_note: "After a seat is released, that person can go on writing in tickets and recording in the app for up to %{days} more days."
-        apple_note: Somebody who has a subscription of their own from Apple sees in the app that
-          their plan at Lalabase already covers writing in tickets and recording, and can cancel that
-          subscription there.
+        release_note: "When you take a seat away, that person can go on writing in tickets and recording in the
+          app for up to %{days} more days, because the app also works without a network. With a network it
+          usually ends sooner."
+        apple_note: If somebody with a seat also has a subscription of their own from Apple, it is paid for
+          twice. The app points this out. Only that person can cancel the subscription, in their Apple
+          account.
         row:
           seat: App seat
           seat_for: "App seat for %{name}"

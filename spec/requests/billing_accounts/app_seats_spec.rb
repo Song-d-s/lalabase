@@ -487,6 +487,15 @@ RSpec.describe 'BillingAccounts::AppSeats', :app_seats, :ci_guard, type: :reques
       expect(roster_text).to include("bis #{I18n.l(contract.last_day, format: :long, locale: :de)}")
     end
 
+    it 'says what taking a seat away means, and who can cancel a subscription from Apple' do
+      book_seats(account, seats: 1)
+
+      get seats_page
+
+      expect(roster_text).to include('noch bis zu 7 Tage', 'Mit Netz endet es meist früher.')
+      expect(roster_text).to include('Kündigen kann das Abo nur die Person selbst')
+    end
+
     it 'names the first day of a contract that has not started, and seats can be given already' do
       contract = create(:app_seat_contract, :upcoming, account: account, seats: 2)
 
