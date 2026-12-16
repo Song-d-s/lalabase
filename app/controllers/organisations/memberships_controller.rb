@@ -17,7 +17,7 @@ class Organisations::MembershipsController < Organisations::BaseController
     elsif params[:invitation_id].present?
       @selected_invitation = @invitations.find(params.expect(:invitation_id))
       authorize @selected_invitation, :update?
-      load_roles
+      load_roles(with_permissions: true)
     end
   end
 
@@ -142,8 +142,11 @@ class Organisations::MembershipsController < Organisations::BaseController
     @pagy, @activities = paginate(@activity_history.results, count: @activity_history.filtered? ? nil : @activity_history.total)
   end
 
-  def load_roles
-    @roles = policy_scope(Role).includes(:permissions).order(:title).to_a
+  # Only the invitation detail reads the rights of each role
+  # (Role#grantable_by_invitation?); the membership detail reads titles.
+  def load_roles(with_permissions: false)
+    roles = policy_scope(Role).order(:title)
+    @roles = (with_permissions ? roles.includes(:permissions) : roles).to_a
   end
 
   def load_members

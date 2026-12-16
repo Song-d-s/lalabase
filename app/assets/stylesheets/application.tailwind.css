@@ -103,7 +103,6 @@
   .members-lane__tabs [aria-current] { @apply border-ink font-bold text-heading; }
   .members-lane__body {
     @apply -me-3 min-h-0 flex-1 overflow-y-auto overscroll-contain pe-3;
-    overflow-wrap: anywhere;
     scrollbar-width: thin;
     scrollbar-color: rgb(var(--cream-400)) transparent;
   }

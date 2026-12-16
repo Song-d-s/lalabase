@@ -1993,9 +1993,7 @@ en:
         title: Invite Member
     memberships:
       activity_lane:
-        title: Activities
         close: Close activities
-        since: "since %{date}"
         empty: No activities yet
         no_matches: No activities match these filters
         overview: Statistics

@@ -2,6 +2,11 @@
 
 module Organisations
   module MembershipsHelper
+    # What the members list keeps in its address, and what travels only with
+    # the history of one person (also read by ConversationHandoverRequestsController).
+    LIST_KEYS = %i[q sort direction].freeze
+    HISTORY_KEYS = [:page, :items, *MembershipActivityQuery::FILTERS].freeze
+
     def membership_role_name(role)
       return t('member_management.no_role') unless role
 
@@ -67,9 +72,9 @@ module Organisations
         # Existing activity bookmarks use user_id. Keep exactly one selection
         # and carry history filters only between views of the same person.
         selection = %i[user_id membership_id invitation_id].find { |key| params[key].present? }
-        keys = %i[q sort direction]
+        keys = [*LIST_KEYS]
         keys << selection if selection
-        keys.push(:page, :items, *MembershipActivityQuery::FILTERS) if %i[user_id membership_id].include?(selection)
+        keys.push(*HISTORY_KEYS) if %i[user_id membership_id].include?(selection)
         params.permit(*keys).to_h.symbolize_keys.compact_blank
       end
     end
@@ -89,7 +94,7 @@ module Organisations
 
     # Close or change person. Only the list's own state survives.
     def membership_panel_path(**selection)
-      organisation_memberships_path(current_organisation, **membership_list_params.slice(:q, :sort, :direction), **selection)
+      organisation_memberships_path(current_organisation, **membership_list_params.slice(*LIST_KEYS), **selection)
     end
 
     def membership_sort_path(column)

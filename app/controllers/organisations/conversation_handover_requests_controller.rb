@@ -12,7 +12,7 @@ module Organisations
   # page); a membership of another organisation is not found.
   class ConversationHandoverRequestsController < BaseController
     # What the members list keeps in its address (Organisations::MembershipsHelper#membership_list_params).
-    LIST_STATE = %w[q sort direction membership_id page items].concat(MembershipActivityQuery::FILTERS.map(&:to_s)).freeze
+    LIST_STATE = [*MembershipsHelper::LIST_KEYS, :membership_id, *MembershipsHelper::HISTORY_KEYS].map(&:to_s).freeze
 
     def create
       membership = policy_scope(Membership).find(params[:membership_id])
@@ -38,7 +38,7 @@ module Organisations
     # and keep that person's activity filters across the request.
     def list_state
       state = request.request_parameters.slice(*LIST_STATE).select { |_key, value| value.is_a?(String) }.symbolize_keys
-      state[:membership_id] == params[:membership_id] ? state : state.slice(:q, :sort, :direction)
+      state[:membership_id] == params[:membership_id] ? state : state.slice(*MembershipsHelper::LIST_KEYS)
     end
   end
 end
