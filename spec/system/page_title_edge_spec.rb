@@ -412,6 +412,9 @@ RSpec.describe 'Page title edge', type: :system do
     page.driver.browser.execute_cdp('Emulation.clearDeviceMetricsOverride')
   end
 
+  # The guide lines are the row divider at half opacity (--list-guide-color).
+  def guide_colour(divider) = "rgba(#{divider[/rgb\((.*)\)/, 1]}, 0.5)"
+
   # Compare the decoration with the last real row, including when a message
   # wraps or the members list ends with pending invitations.
   def expect_list_ruling(last_row = 'main .list-table tbody tr:last-child, main .people-columns + ul > li:last-child')
@@ -435,8 +438,7 @@ RSpec.describe 'Page title edge', type: :system do
     expect(measured).to include('edges' => [0, 0, 0], 'size' => '100% 56px', 'scroll' => 0), page.current_path
     expect(measured['height']).to be >= 56
     expect(measured['gap']).to be_between(0, 55)
-    colour = measured['divider'][/rgb\((.*)\)/, 1]
-    expect(measured['lines']).to include("rgba(#{colour}, 0.5) 1px")
+    expect(measured['lines']).to include("#{guide_colour(measured['divider'])} 1px")
   end
 
   it 'fills the space below role, tag and archived project tables with the same ruling' do
@@ -542,8 +544,7 @@ RSpec.describe 'Page title edge', type: :system do
         next
       end
 
-      colour = measured['divider'][/rgb\((.*)\)/, 1]
-      expect(guide).to eq(["1px solid rgba(#{colour}, 0.5)", 56, 0]), path
+      expect(guide).to eq(["1px solid #{guide_colour(measured['divider'])}", 56, 0]), path
     end
   end
 end

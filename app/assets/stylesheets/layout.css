@@ -1637,12 +1637,14 @@ main:has(.layout) > div {
   .column.list > div:has(.list-ruling),
   .list-page:has(.list-ruling),
   [data-controller~="conversation-list-live"]:has(.list-ruling),
-  :is(div, turbo-frame):has(> .list-ruling) {
+  div:has(> .list-ruling),
+  turbo-frame:has(> .list-ruling) {
     display: flex;
     flex-direction: column;
     flex-grow: 1;
   }
-  :is(.people-list, .all-people-table):has(+ .list-ruling) {
+  .people-list:has(+ .list-ruling),
+  .all-people-table:has(+ .list-ruling) {
     margin-bottom: 0;
   }
   .list-ruling + .all-people-paging {
