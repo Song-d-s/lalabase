@@ -456,15 +456,19 @@ RSpec.describe 'Page title edge', type: :system do
   end
 
   # A long description takes the spare width of the table, never the letters of the name.
+  # A long name of several words wraps between them and keeps the table inside its column.
   it 'keeps a role name on one line beside a long description' do
     role = ActsAsTenant.with_tenant(organisation) do
+      create(:role, organisation: organisation, title: 'Externe Projektleitung für Kundenprojekte der Region Süd und Partneragenturen')
       create(:role, organisation: organisation, title: 'Projektleitung', description: 'Verwaltet Projekte und Teams. ' * 30)
     end
+    page.current_window.resize_to(1100, 800)
     visit organisation_roles_path(organisation)
     expect_landed_on(organisation_roles_path(organisation))
 
-    name = find('#list-view tbody tr', text: role.title).find('td:first-child div')
+    name = find('#list-view tbody td:first-child div', exact_text: role.title)
     expect(name.rect.height).to be < 2 * name.evaluate_script('parseFloat(getComputedStyle(this).lineHeight)')
+    expect(find('#list-view').evaluate_script('this.scrollWidth - this.clientWidth')).to eq(0)
   end
 
   it 'keeps invitations above the ruling when the membership lane opens and the window resizes' do
