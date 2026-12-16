@@ -74,7 +74,6 @@ RSpec.describe 'locale date format guard' do
   # count when a file moves to l() with a named format, delete the line at zero.
   let(:legacy) do
     {
-      'app/components/dashboard/recent_notes_component.html.erb' => 1,
       'app/components/dashboard/recent_tickets_component.html.erb' => 3,
       'app/components/dashboard/smart_folder_tickets_component.html.erb' => 1,
       'app/components/dashboard/time_tracking_component.html.erb' => 2,
@@ -90,7 +89,6 @@ RSpec.describe 'locale date format guard' do
       'app/views/organisations/codebase_import_files/rollback.html.erb' => 1,
       'app/views/organisations/codebase_import_files/select_project.html.erb' => 1,
       'app/views/organisations/codebase_import_files/show.html.erb' => 4,
-      'app/views/organisations/notes/_note_show.html.erb' => 1,
       'app/views/organisations/project_repositories/index_runs.html.erb' => 1,
       'app/views/organisations/time_session_groups/_activities.html.erb' => 1,
       'app/views/organisations/time_session_groups/_groups_list.html.erb' => 3,
