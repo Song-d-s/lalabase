@@ -42,7 +42,7 @@ RSpec.describe 'Membership management browser interactions', type: :system do
     end
   end
 
-  it 'fills the width of the tabs and keeps the remove action on one line' do
+  it 'fills the width of the tabs and opens the membership from the read-only role column' do
     page.current_window.resize_to(1760, 1000)
     visit organisation_memberships_path(@organisation)
     wait_for_stimulus('#members_workspace', 'membership-workspace')
@@ -51,15 +51,28 @@ RSpec.describe 'Membership management browser interactions', type: :system do
     expect(right_edge.call('.members-toolbar')).to eq(tabs)
     expect(right_edge.call('.members-table')).to eq(tabs)
 
-    within("#membership_#{@membership.id}") do
-      find('summary').click
-      remove = find_button('Aus Organisation entfernen', exact: true)
-      expect(remove.rect.height).to eq(find_link('Aktivität ansehen').rect.height)
-      capture_memberships('menu')
-      click_link 'Rolle ändern …'
-    end
+    expect(page).to have_no_css('.members-row :is(select, button, details)', visible: :all)
+    find("#membership_#{@membership.id} .members-col-role", text: @role.title).click
     expect(page).to have_css('.members-panel', text: 'Anna Berg')
+    expect(page).to have_button('Aus Organisation entfernen …')
     expect_full_height_lane
+  end
+
+  it 'opens by keyboard, switches tabs and starts a fresh selection when searching for someone else' do
+    visit organisation_memberships_path(@organisation, q: 'Anna', sort: 'role')
+    wait_for_stimulus('#members_workspace', 'membership-workspace')
+    find("#membership_#{@membership.id} [data-member-link]").send_keys(:space)
+    wait_until_still('.members-panel')
+    find('#membership-tab').send_keys(:arrow_right)
+    expect(page).to have_css('.members-activity #activity-tab:focus')
+    find('#activity-tab').send_keys(:home)
+    expect(page).to have_css('.members-panel #membership-tab:focus')
+    fill_in 'members-search', with: 'Ben'
+    find('#members-search').send_keys(:enter)
+    expect(page).to have_css('.members-row', text: 'Ben Klein')
+    expect(page).to have_no_css('.members-lane')
+    expect(page).to have_css('#members-search:focus')
+    expect(page).to have_current_path(organisation_memberships_path(@organisation, q: 'Ben', sort: 'role'))
   end
 
   it 'restores the full table below the tabs when either lane is closed with the cross' do
@@ -80,10 +93,7 @@ RSpec.describe 'Membership management browser interactions', type: :system do
     find("#membership_#{@membership.id} [data-member-link]").click
     close_and_expect_full_list.call('Mitgliedschaft schließen')
 
-    within("#membership_#{@membership.id}") do
-      find('summary').click
-      click_link 'Aktivität ansehen'
-    end
+    open_activities
     close_and_expect_full_list.call('Aktivitäten schließen')
   end
 
@@ -96,12 +106,9 @@ RSpec.describe 'Membership management browser interactions', type: :system do
     visit list
     wait_for_stimulus('#members_workspace', 'membership-workspace')
     page.execute_script('window.memberList = document.getElementById("members_workspace")')
-    within("#membership_#{@membership.id}") do
-      find('summary').click
-      click_link 'Aktivität ansehen'
-    end
+    open_activities
     expect(page).to have_css('.members-row--selected', text: 'Anna Berg')
-    expect(page).to have_css('.members-activity li', count: 13)
+    expect(page).to have_css('.members-activity ol li', count: 13)
     expect_full_height_lane
     capture_memberships('activities')
     within('.members-activity') do
@@ -109,19 +116,54 @@ RSpec.describe 'Membership management browser interactions', type: :system do
       select 'Authentifizierung', from: 'Kategorie'
       click_button 'Anwenden'
     end
-    expect(page).to have_css('.members-activity li', count: 12)
+    expect(page).to have_css('.members-activity ol li', count: 12)
     select '10', from: 'Einträge pro Seite'
-    expect(page).to have_css('.members-activity li', count: 10)
+    expect(page).to have_css('.members-activity ol li', count: 10)
     find('a[aria-label="Nächste Seite"]').click
-    expect(page).to have_css('.members-activity li', count: 2)
-    expect(page).to have_current_path(/category=auth.*page=2/)
+    expect(page).to have_css('.members-activity ol li', count: 2)
+    within('.members-activity') { click_link 'Mitgliedschaft' }
+    expect(page).to have_css('.members-panel', text: 'Anna Berg')
+    within('.members-panel') { click_link 'Aktivitäten' }
+    expect(page).to have_css('.members-activity ol li', count: 2)
+    expect(page).to have_current_path(/category=auth/)
+    expect(page).to have_current_path(/page=2/)
     expect(page.evaluate_script('window.memberList === document.getElementById("members_workspace")')).to be(true)
-    page.go_back
-    expect(page).to have_css('.members-activity li', count: 10)
+    find('a[aria-label="Vorherige Seite"]').click
+    expect(page).to have_css('.members-activity ol li', count: 10)
     find('.members-activity a[aria-label="Aktivitäten schließen"]').send_keys(:escape)
     expect(page).not_to have_css('.members-activity')
     expect(page).to have_current_path(list)
-    expect(page).to have_css("#membership_#{@membership.id} summary:focus")
+    expect(page).to have_css("#membership_#{@membership.id} [data-member-link]:focus")
+  end
+
+  it 'keeps the active tab when comparing members, drops personal filters and returns to the list in one Back' do
+    list = organisation_memberships_path(@organisation, sort: 'role', direction: 'desc')
+    visit list
+    wait_for_stimulus('#members_workspace', 'membership-workspace')
+    open_activities
+    within('.members-activity') do
+      find('summary', text: 'Filter').click
+      select 'Authentifizierung', from: 'Kategorie'
+      click_button 'Anwenden'
+    end
+    expect(page).to have_current_path(/category=auth/)
+    find('.members-row', text: 'Ben Klein').click
+    expect(page).to have_css('.members-activity', text: 'Ben Klein')
+    expect(page).to have_css('.members-row--selected', text: 'Ben Klein')
+    expect(page).to have_no_current_path(/category=/)
+    expect(page).to have_css('.members-activity', text: 'Noch keine Aktivitäten')
+
+    page.go_back
+    expect(page).to have_current_path(list)
+    expect(page).to have_no_css('.members-lane')
+    expect(page).to have_no_css('.members-row--selected')
+    expect(page).to have_css('.members-row a:focus', text: 'Ben Klein')
+    expect_workspace_idle
+    page.go_forward
+    expect(page).to have_css('.members-activity', text: 'Ben Klein')
+    click_link 'Aktivitäten schließen'
+    expect(page).to have_no_css('.members-lane')
+    expect(page).to have_current_path(list)
   end
 
   it 'keeps the activity sheet and its controls on screen on a phone' do
@@ -137,13 +179,14 @@ RSpec.describe 'Membership management browser interactions', type: :system do
       (() => {
         const sheet = document.querySelector('.members-activity')
         const body = sheet.querySelector('.members-lane__body')
-        const next = sheet.querySelector('nav a').getBoundingClientRect()
+        const pagination = sheet.querySelector('footer nav')
+        const next = pagination.querySelector('a').getBoundingClientRect()
         return document.documentElement.scrollWidth <= innerWidth && body.scrollWidth <= body.clientWidth &&
           body.scrollHeight > body.clientHeight && sheet.getBoundingClientRect().bottom === innerHeight &&
-          document.elementFromPoint(next.x + 12, next.y + 12).closest('nav') === sheet.querySelector('nav')
+          document.elementFromPoint(next.x + 12, next.y + 12).closest('nav') === pagination
       })()
     JS
-    find('.members-activity a[aria-label="Aktivitäten schließen"]').click
+    click_link 'Zur Mitgliederliste'
     expect(page).not_to have_css('.members-activity')
   end
 
@@ -156,79 +199,176 @@ RSpec.describe 'Membership management browser interactions', type: :system do
       click_link 'Zurücksetzen'
     end
     expect(page).to have_css('.members-activity li', text: "Rolle 'Admin' zugewiesen")
-    within('.members-row', text: 'Ben Klein') do
-      find('summary').click
-      click_link 'Aktivität ansehen'
-    end
+    find('.members-row', text: 'Ben Klein').click
     expect(page).to have_css('.members-activity', text: 'Ben Klein')
     expect(page).to have_css('.members-activity', text: 'Noch keine Aktivitäten')
     page.current_window.resize_to(1760, 1000)
     expect_full_height_lane
     activity_box = MotionHelpers.box(find('.members-activity'))
-    within("#membership_#{@membership.id}") do
-      find('summary').click
-      click_link 'Rolle ändern …'
-    end
+    find('.members-row--selected', text: 'Ben Klein').click
+    expect(page).to have_no_css('.members-lane')
+    find("#membership_#{@membership.id} [data-member-link]").click
     expect(page).to have_css('.members-panel', text: 'Anna Berg')
     expect(page).not_to have_css('.members-activity')
+    wait_until_still('.members-lane')
     expect(MotionHelpers.box(find('.members-panel'))).to eq(activity_box)
   end
 
-  it 'changes roles and access in place, keeps context and supports keyboard close and browser back' do
+  it 'keeps the previous role until explicitly applied and follows the selected person when the order changes' do
+    ActsAsTenant.with_tenant(@organisation) do
+      create(:membership, organisation: @organisation, role: @other_role, user: create(:user, first_name: 'Zoe', last_name: 'Zorn'))
+    end
+    visit organisation_memberships_path(@organisation, sort: 'role')
+    wait_for_stimulus('#members_workspace', 'membership-workspace')
+    expect(page).to have_css('.members-table', text: /Zoe Zorn.*Anna Berg/m)
+    find("#membership_#{@membership.id} [data-member-link]").click
+    wait_until_still('.members-panel')
+    expect(page).to have_no_button('Rolle übernehmen')
+    select 'Account-Admin', from: 'Rolle'
+    expect(page).to have_css('#membership-role-summary', text: I18n.t('member_management.grant_admin'))
+    select 'Projektleitung', from: 'Rolle'
+    expect(page).to have_no_text(I18n.t('member_management.grant_admin'))
+    expect(page).to have_css('#membership-role-summary', text: /Anna Berg.*Standard-Benutzer.*Projektleitung/)
+    expect(page).to have_css('.members-row--selected', text: @role.title)
+    expect(@membership.reload.role_id).to eq(@role.id)
+    capture_memberships('role-draft')
+    click_button 'Abbrechen'
+    expect(page).to have_select('Rolle', selected: @role.title)
+    expect(page).to have_no_button('Rolle übernehmen')
+
+    select 'Projektleitung', from: 'Rolle'
+    click_button 'Rolle übernehmen'
+    expect(page).to have_css('#membership-save-status[role="status"]', text: 'Rolle gespeichert.')
+    expect(page).to have_css("#membership_#{@membership.id}.members-row--selected", text: @other_role.title)
+    expect(page).to have_css('.members-table', text: /Anna Berg.*Zoe Zorn/m)
+    expect(page).to have_no_button('Rolle übernehmen')
+    expect(@membership.reload.role_id).to eq(@other_role.id)
+  end
+
+  it 'guards a pending role on tab and person changes, without transferring it to a new selection' do
+    visit organisation_memberships_path(@organisation, membership_id: @membership.id)
+    wait_for_stimulus('#members_workspace', 'membership-workspace')
+    select 'Projektleitung', from: 'Rolle'
+    dismiss_confirm(/Anna Berg/) { within('.members-panel') { click_link 'Aktivitäten' } }
+    expect(page).to have_css('.members-panel', text: 'Anna Berg')
+    expect(page).to have_select('Rolle', selected: @other_role.title)
+    expect(page).to have_button('Rolle übernehmen')
+    expect(page).to have_current_path(/membership_id=#{@membership.id}/)
+    dismiss_confirm(/Rollenwechsel für Anna Berg/) { click_button 'Zugang sperren …' }
+    expect(page).to have_select('Rolle', selected: @other_role.title)
+    expect(@membership.reload).to be_active
+
+    accept_confirm(/Anna Berg/) { find('.members-row', text: 'Ben Klein').click }
+    expect(page).to have_css('.members-panel', text: 'Ben Klein')
+    expect(page).to have_select('Rolle', selected: @role.title)
+    expect(page).to have_no_button('Rolle übernehmen')
+    expect(@membership.reload.role_id).to eq(@role.id)
+  end
+
+  it 'can cancel Back from a direct detail link and try again without losing a role draft' do
+    overview = organisation_access_matrix_index_path(@organisation)
+    detail = organisation_memberships_path(@organisation, membership_id: @membership.id)
+    visit overview
+    page.execute_script('Turbo.visit(arguments[0])', detail)
+    expect(page).to have_css('.members-panel', text: 'Anna Berg')
+    wait_for_stimulus('#members_workspace', 'membership-workspace')
+    select 'Projektleitung', from: 'Rolle'
+    dismiss_confirm(/Anna Berg/) { page.execute_script('history.back()') }
+    expect(page).to have_current_path(detail)
+    expect(page).to have_select('Rolle', selected: @other_role.title)
+    expect_workspace_idle
+    accept_confirm(/Anna Berg/) { page.execute_script('history.back()') }
+    expect(page).to have_current_path(overview)
+    expect(page).to have_no_css('.members-panel')
+    expect(@membership.reload.role_id).to eq(@role.id)
+  end
+
+  it 'restores the selected member when returning from the access overview' do
+    visit organisation_memberships_path(@organisation)
+    wait_for_stimulus('#members_workspace', 'membership-workspace')
+    find("#membership_#{@membership.id} [data-member-link]").click
+    expect(page).to have_css('.members-panel', text: 'Anna Berg')
+    click_link 'Zugriffsübersicht'
+    expect(page).to have_no_css('.members-panel')
+    page.go_back
+    expect(page).to have_current_path(/membership_id=#{@membership.id}/)
+    expect(page).to have_css('.members-panel', text: 'Anna Berg')
+  end
+
+  it 'requests a handover separately from blocking and restoring access' do
     visit organisation_memberships_path(@organisation)
     page.execute_script("localStorage.setItem('lb-theme', 'light')")
     page.refresh
+    wait_for_stimulus('#members_workspace', 'membership-workspace')
     expect(page).to have_css('.members-row', count: 6)
     capture_memberships('list')
-    within("#membership_#{@membership.id}") { select 'Projektleitung' }
-    expect(page).to have_css('[role="status"]', text: 'Mitgliedschaft')
-    expect(@membership.reload.role_id).to eq(@other_role.id)
-    expect(page).not_to have_css('.members-panel')
-
     find("#membership_#{@membership.id} [data-member-link]").click
     expect(page).to have_css('.members-panel', text: 'Anna Berg')
     expect(page).to have_current_path(/membership_id=#{@membership.id}/)
     expect(page).to have_css('.members-row--selected', count: 1)
     expect(page.evaluate_script("getComputedStyle(document.querySelector('.members-row--selected')).backgroundColor")).not_to eq(page.evaluate_script("getComputedStyle(document.querySelector('.members-row:not(.members-row--selected)')).backgroundColor"))
     wait_until_still('.members-panel')
-    expect(page).to have_css('#membership-save-status', text: 'Deine Auswahl wird sofort gespeichert.')
-    expect(page).not_to have_link('Fertig')
     capture_memberships('panel')
-    within('.members-panel') { select 'gesperrt', from: 'Zugang' }
+    dismiss_confirm(/Anna Berg/) { click_button 'Um Übergabe bitten …' }
+    expect(page).to have_button('Um Übergabe bitten …')
+    accept_confirm(/Anna Berg/) { click_button 'Um Übergabe bitten …' }
+    expect(page).to have_css('.members-panel', text: 'Heute um Übergabe gebeten')
+    expect(page).to have_no_button('Um Übergabe bitten …')
+    expect(@membership.reload).to be_active
+
+    dismiss_confirm(/Anna Berg.*Die gesendete Bitte bestätigt keine Übergabe./) { click_button 'Zugang sperren …' }
+    expect(page).to have_css('#membership_access', text: 'aktiv')
+    accept_confirm(/Anna Berg/) { click_button 'Zugang sperren …' }
     expect(page).to have_css('#membership-save-status', text: 'Zugang gesperrt.')
     expect(page).to have_css('.members-row--selected', text: 'gesperrt')
     expect(@membership.reload).not_to be_active
-    find('.members-panel a[aria-label="Mitgliedschaft schließen"]').click
-    expect(page).not_to have_css('.members-panel')
-    expect(page).to have_current_path(%r{/memberships(?:\?items=20)?\z})
-    page.go_back
-    expect(page).to have_current_path(/membership_id=#{@membership.id}/)
-    expect(page).to have_css('.members-panel', text: 'Anna Berg')
-    find('.members-panel a[aria-label="Mitgliedschaft schließen"]').send_keys(:escape)
-    expect(page).not_to have_css('.members-panel')
+    accept_confirm(/Standard-Benutzer/) { click_button 'Zugang freigeben …' }
+    expect(page).to have_css('#membership-save-status', text: 'Zugang aktiviert.')
+    expect(page).to have_css('.members-row--selected', text: 'aktiv')
+    expect(@membership.reload).to be_active
+  end
 
-    page.current_window.resize_to(390, 844)
+  it 'edits a role on a phone and returns to the same filtered list with focus on the member' do
     page.driver.browser.execute_cdp('Emulation.setDeviceMetricsOverride', width: 390, height: 844, deviceScaleFactor: 1, mobile: true)
+    list = organisation_memberships_path(@organisation, q: 'Anna', sort: 'name')
+    visit list
+    wait_for_stimulus('#members_workspace', 'membership-workspace')
     find("#membership_#{@membership.id} [data-member-link]").click
     expect(page).to have_css('.members-panel', text: 'Anna Berg')
     wait_until_still('.members-panel')
     capture_memberships('mobile')
     expect(page.evaluate_script('document.documentElement.scrollWidth <= window.innerWidth')).to be true
     expect(find('.members-panel').evaluate_script('this.getBoundingClientRect().bottom')).to eq(844)
-    within('.members-panel') { select 'Standard-Benutzer', from: 'Rolle' }
+    select 'Projektleitung', from: 'Rolle'
+    click_button 'Rolle übernehmen'
     expect(page).to have_css('#membership-save-status[role="status"]', text: 'Rolle gespeichert.')
-    within('.members-panel') do
-      expect(page).to have_select('Rolle', selected: 'Standard-Benutzer')
-      expect(page).to have_select('Zugang', selected: 'gesperrt')
-      find('a[aria-label="Mitgliedschaft schließen"]').click
-    end
+    expect(page).to have_select('Rolle', selected: @other_role.title)
+    click_link 'Zur Mitgliederliste'
     expect(page).not_to have_css('.members-panel')
-    expect(@membership.reload.role_id).to eq(@role.id)
+    expect(page).to have_current_path(list)
+    expect_workspace_idle
+    expect(page).to have_css("#membership_#{@membership.id} [data-member-link]:focus")
+    expect(@membership.reload.role_id).to eq(@other_role.id)
+  end
+
+  it 'keeps blocked access legible at 320px and all actions reachable in landscape' do
+    page.driver.browser.execute_cdp('Emulation.setDeviceMetricsOverride', width: 320, height: 568, deviceScaleFactor: 1, mobile: true)
+    visit organisation_memberships_path(@organisation)
+    wait_for_stimulus('#members_workspace', 'membership-workspace')
+    expect(page).to have_css('.members-row .members-access-compact', text: 'gesperrt')
+    expect(page).to have_no_css('.members-col-since, .members-col-access')
+    expect(page.evaluate_script('document.documentElement.scrollWidth <= innerWidth')).to be(true)
+    find("#membership_#{@membership.id} [data-member-link]").click
+    expect(page).to have_css('.members-panel', text: 'Anna Berg')
+    page.driver.browser.execute_cdp('Emulation.setDeviceMetricsOverride', width: 568, height: 320, deviceScaleFactor: 1, mobile: true)
+    dismiss_confirm(/Anna Berg/) { click_button 'Aus Organisation entfernen …' }
+    click_link 'Zur Mitgliederliste'
+    expect(page).to have_no_css('.members-panel')
   end
 
   it 'shows a pending save, then restores the last confirmed value when the connection fails' do
     visit organisation_memberships_path(@organisation, membership_id: @membership.id)
-    expect(page).to have_css('#membership-save-status', text: 'Deine Auswahl wird sofort gespeichert.')
+    wait_for_stimulus('#members_workspace', 'membership-workspace')
     page.execute_script(<<~JS, organisation_membership_path(@organisation, @membership))
       const path = arguments[0]
       const originalFetch = window.fetch.bind(window)
@@ -238,17 +378,21 @@ RSpec.describe 'Membership management browser interactions', type: :system do
         return new Promise((resolve, reject) => { window.failSave = () => reject(new TypeError("Offline")) })
       }
     JS
-    within('.members-panel') { select 'gesperrt', from: 'Zugang' }
+    select 'Projektleitung', from: 'Rolle'
+    click_button 'Rolle übernehmen'
     expect(page).to have_css('#membership-save-status', text: 'Wird gespeichert …')
-    expect(page).to have_css('.members-panel select:disabled', count: 2)
+    expect(page).to have_css('.members-panel select:disabled', count: 1)
+    expect(page).to have_css('.members-row--selected', text: @role.title)
     page.execute_script('window.failSave()')
     expect(page).to have_css('#membership-save-status[role="alert"]', text: 'Speichern nicht bestätigt.')
     within('.members-panel') do
-      expect(page).to have_select('Zugang', selected: 'aktiv', disabled: false)
+      expect(page).to have_select('Rolle', selected: @role.title, disabled: false)
       select 'Projektleitung', from: 'Rolle'
+      dismiss_confirm(/Anna Berg/) { click_link 'Aktivitäten' }
+      click_button 'Rolle übernehmen'
     end
     expect(page).to have_css('#membership-save-status', text: 'Rolle gespeichert.')
-    expect(@membership.reload).to be_active
+    expect(@membership.reload.role_id).to eq(@other_role.id)
   end
 
   it 'draws no keyboard ring on the close button after a mouse click, but keeps one for the keyboard' do
@@ -272,7 +416,7 @@ RSpec.describe 'Membership management browser interactions', type: :system do
     expect(page.evaluate_script(outline_of_focus)).to eq('solid')
   end
 
-  it 'keeps initials when an avatar fails and closes action menus with Escape' do
+  it 'keeps initials when an avatar fails' do
     @member.avatar.attach(io: Rails.root.join('spec/fixtures/files/test_avatar.png').open, filename: 'avatar.png', content_type: 'image/png')
     visit organisation_memberships_path(@organisation)
     row = "#membership_#{@membership.id}"
@@ -280,15 +424,36 @@ RSpec.describe 'Membership management browser interactions', type: :system do
     page.execute_script("document.querySelector(arguments[0]).dispatchEvent(new Event('error'))", "#{row} img")
     expect(page).to have_css("#{row} [data-avatar-fallback-target='initials']", text: 'AB')
     expect(page).not_to have_css("#{row} img")
-    find("#{row} summary").click
-    expect(page).to have_link('Aktivität ansehen')
-    find("#{row} summary").send_keys(:escape)
-    expect(page).not_to have_link('Aktivität ansehen')
-    expect(page).not_to have_css('.members-panel')
+  end
+
+  it 'edits a pending invitation in its own detail without membership or activity tabs' do
+    visit organisation_memberships_path(@organisation)
+    wait_for_stimulus('#members_workspace', 'membership-workspace')
+    within('#pending-invitations') do
+      expect(page).to have_no_css('select, form, details', visible: :all)
+      click_link @invitation.email
+    end
+    wait_until_still('.members-invitation-panel')
+    within('.members-invitation-panel') do
+      expect(page).to have_no_link('Aktivitäten')
+      expect(page).to have_no_link('Mitgliedschaft')
+      select 'Projektleitung', from: 'Rolle'
+      select 'English', from: 'Sprache'
+      capture_memberships('invitation')
+    end
+    dismiss_confirm(/einladung@example.com/) { find("#membership_#{@membership.id} [data-member-link]").click }
+    expect(page).to have_select('Sprache', selected: 'English')
+    expect(@invitation.reload.role_id).to be_nil
+    within('.members-invitation-panel') { click_button 'Speichern' }
+    expect(page).to have_css('#pending-invitations', text: @other_role.title)
+    expect(page).to have_css('.members-invitation-panel', text: @invitation.email)
+    expect(@invitation.reload).to have_attributes(role_id: @other_role.id, locale: 'en')
+    expect(ActiveJob::Base.queue_adapter.enqueued_jobs).to be_empty
   end
 
   it 'copies an invitation on demand and confirms resending and withdrawing separately' do
     visit organisation_memberships_path(@organisation)
+    wait_for_stimulus('#members_workspace', 'membership-workspace')
     # Capture the browser clipboard write without requiring OS clipboard permission.
     page.execute_script(<<~JS)
       window.invitationClipboard = null;
@@ -296,8 +461,9 @@ RSpec.describe 'Membership management browser interactions', type: :system do
         write: async (items) => { window.invitationClipboard = await (await items[0].getType('text/plain')).text(); }
       }});
     JS
-    within('#pending-invitations') do
-      find('summary').click
+    within('#pending-invitations') { click_link @invitation.email }
+    wait_until_still('.members-invitation-panel')
+    within('.members-invitation-panel') do
       click_button 'Link kopieren'
       expect(page).to have_button('kopiert')
       expect(page.evaluate_script('window.invitationClipboard')).to include(@invitation.token)
@@ -311,8 +477,7 @@ RSpec.describe 'Membership management browser interactions', type: :system do
     # the mails run through MailDeliveryJob (keeps tokens out of the log),
     # and a comparison against ActionMailer::MailDeliveryJob then counted zero.
     expect(ActiveJob::Base.queue_adapter.enqueued_jobs.count { |job| job[:job] == ActionMailer::Base.delivery_job }).to eq(1)
-    within('#pending-invitations') do
-      find('summary').click
+    within('.members-invitation-panel') do
       accept_confirm { click_button 'Einladung zurückziehen …' }
     end
     expect(page).not_to have_css('#pending-invitations')
@@ -359,16 +524,28 @@ RSpec.describe 'Membership management browser interactions', type: :system do
     wait_for_stimulus('#members_workspace', 'membership-workspace')
     expect(page).to have_css('#members_count', text: '6', exact_text: true)
     within('.members-panel') do
-      dismiss_confirm(/Anna Berg/) { click_button 'Aus Organisation entfernen' }
-      expect(page).to have_select('Zugang', selected: 'aktiv')
-      accept_confirm(/Zuweisungen bleiben bestehen/) { click_button 'Aus Organisation entfernen' }
+      dismiss_confirm(/Anna Berg.*UX Demo Agentur/) { click_button 'Aus Organisation entfernen …' }
+      expect(page).to have_css('#membership_access', text: 'aktiv')
+      accept_confirm(/Aufgaben bleiben zugewiesen/) { click_button 'Aus Organisation entfernen …' }
     end
     expect(page).not_to have_css("#membership_#{@membership.id}")
+    expect(page).to have_css('.members-row [data-member-link]:focus')
     expect(page).to have_current_path(organisation_memberships_path(@organisation))
     expect(page).to have_css('#members_count', text: '5', exact_text: true)
     page.refresh
     expect(page).to have_css('.members-row', count: 5)
     expect(page).not_to have_css('.members-panel')
+  end
+
+  def expect_workspace_idle
+    expect(page).to have_no_css('html[aria-busy="true"], html[data-turbo-visit-direction], .turbo-progress-bar', visible: :all)
+  end
+
+  def open_activities
+    find("#membership_#{@membership.id} [data-member-link]").click
+    wait_until_still('.members-panel')
+    within('.members-panel') { click_link 'Aktivitäten' }
+    expect(page).to have_css('.members-activity', text: @member.full_name)
   end
 
   def expect_full_height_lane
@@ -380,12 +557,13 @@ RSpec.describe 'Membership management browser interactions', type: :system do
         const lane = box('.members-lane')
         return {
           top: lane.top - box('main').top, bottom: innerHeight - lane.bottom,
+          tabs: box('.members-lane__tabs').bottom - box('.members-page .page-tabs').bottom,
           header: lane.left - box('.page-header').right, table: lane.left - box('.members-table').right,
           right: box('main').right - lane.right
         }
       })()
     JS
-    expect(offsets).to eq('top' => 0, 'bottom' => 24, 'header' => 24, 'table' => 24, 'right' => 24)
+    expect(offsets).to eq('top' => 0, 'bottom' => 24, 'tabs' => 0, 'header' => 24, 'table' => 24, 'right' => 24)
   end
 
   def capture_memberships(view)

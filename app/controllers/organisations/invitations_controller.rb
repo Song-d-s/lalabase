@@ -40,8 +40,7 @@ class Organisations::InvitationsController < Organisations::BaseController
     end
   end
 
-  # Changes the role or the language of a pending invitation, never its address.
-  # Each of the two selects in the list of pending invitations sends one of them.
+  # The detail form saves both fields together, never the address.
   # Nothing is mailed: "send again" writes in the language the invitation has then.
   def update
     @invitation = policy_scope(Invitation).find(params[:id])
@@ -64,7 +63,7 @@ class Organisations::InvitationsController < Organisations::BaseController
     @organisation = @current_organisation # For compatibility
     authorize @invitation
     @invitation.destroy
-    redirect_to organisation_memberships_path(@current_organisation), notice: t('flash.invitations.deleted')
+    redirect_to helpers.membership_panel_path, status: :see_other, notice: t('flash.invitations.deleted')
   end
 
   def copy_link
@@ -79,8 +78,7 @@ class Organisations::InvitationsController < Organisations::BaseController
     authorize @invitation
     @invitation.update!(sent_at: Time.current)
     InvitationMailer.with(invitation: @invitation).invite_email.deliver_later
-    redirect_to organisation_memberships_path(@current_organisation), status: :see_other,
-                                                                      notice: t('flash.invitations.sent')
+    back_to_the_list notice: t('flash.invitations.sent')
   end
 
   private
@@ -125,17 +123,18 @@ class Organisations::InvitationsController < Organisations::BaseController
     form = params.require(:invitation)
     raise ActionController::ParameterMissing, :invitation unless form.is_a?(ActionController::Parameters)
 
+    # Both selects are posted. Leave an untouched field alone if another
+    # admin changed it while this form was open. Older forms post one field.
     changes = {}
-    unless form[:role_id].nil?
+    if !form[:role_id].nil? && form[:role_id] != form[:original_role_id]
       role, @role_error = role_named(form[:role_id])
       changes[:role] = role
     end
-    changes[:locale] = form[:locale] if form[:locale].is_a?(String) && form[:locale].present?
+    changes[:locale] = form[:locale] if form[:locale].is_a?(String) && form[:locale].present? && form[:locale] != form[:original_locale]
     changes
   end
 
-  # The list of pending invitations stands on the member page, in the state the
-  # person left it (search, order, the open member).
+  # Keep the open invitation and the member list's search and sort order.
   def back_to_the_list(**flash_message)
     redirect_to organisation_memberships_path(@current_organisation, **helpers.membership_list_params),
                 status: :see_other, **flash_message.compact

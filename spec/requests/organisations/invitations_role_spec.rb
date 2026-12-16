@@ -399,9 +399,8 @@ RSpec.describe 'Inviting with a role', :ci_guard, type: :request do
       expect(project_role.reload.has_permission?('tickets', 'delete_tickets')).to be(true)
     end
   end
-  # Role and language of a pending invitation can be changed in the list, each through
-  # a select of its own. The role goes through the same two refusals as a new
-  # invitation, and nothing is written in any refusal.
+  # The invitation detail can change both fields together. A refused role also
+  # prevents a change to the language.
   describe 'changing a pending invitation' do
     let!(:invitation) do
       create(:invitation, organisation: organisation, inviter: admin, email: 'otto.neu@example.com',
@@ -438,6 +437,16 @@ RSpec.describe 'Inviting with a role', :ci_guard, type: :request do
       expect(flash[:notice]).to eq(I18n.t('flash.invitations.updated'))
       expect(stored).to eq([project_role.id, 'en', 'otto.neu@example.com', nil])
       expect(enqueued_jobs).to be_empty
+    end
+
+    it 'keeps the role another admin assigned while the inviter edited just the language' do
+      change(role_id: '', original_role_id: '', locale: 'en', original_locale: 'de')
+      expect(stored.first(2)).to eq([project_role.id, 'en'])
+    end
+
+    it 'keeps the language another admin chose while the inviter edited just the role' do
+      change(role_id: '', original_role_id: project_role.id, locale: 'en', original_locale: 'en')
+      expect(stored.first(2)).to eq([nil, 'de'])
     end
 
     it 'takes the role away for an empty value: the acceptance gives the default role then' do

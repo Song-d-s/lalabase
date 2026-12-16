@@ -422,11 +422,11 @@ RSpec.describe 'Page title edge', type: :system do
   def list_geometry
     page.evaluate_script(<<~JS)
       (() => {
-        const tabs = document.querySelector('main .list-tab-bar, main [data-fb-tabrow]');
+        const tabs = document.querySelector('main .list-tab-bar, main [data-fb-tabrow], .members-page .page-tabs');
         const head = document.querySelector('main .people-columns, main .list-table thead tr');
         const row = document.querySelector('main .people-columns + .people-list > .people-row, main .list-table tbody tr:not([data-ruled-line])');
         const guide = document.querySelector('main .list-table [data-ruled-line] td');
-        const label = head.querySelector('.people-columns__link, [data-projects-sort], th.title-header, .all-people-table th:nth-child(2)');
+        const label = head.querySelector('.people-columns__link, [data-projects-sort], th.title-header, .all-people-table th:nth-child(2), .members-col-name a');
         const word = document.createTreeWalker(label, NodeFilter.SHOW_TEXT, {
           acceptNode: node => node.textContent.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP
         }).nextNode();
@@ -462,7 +462,7 @@ RSpec.describe 'Page title edge', type: :system do
       organisation_project_meetings_path(organisation, project)
     ]
     reference = nil
-    (ruled + [organisation_people_path(organisation), organisation_projects_path(organisation), all_people_path]).each do |path|
+    (ruled + [organisation_people_path(organisation), organisation_projects_path(organisation), organisation_memberships_path(organisation), all_people_path]).each do |path|
       visit path
       expect_landed_on(path)
       expect(page).to have_css('main .list-table tbody tr:not([data-ruled-line]), main .people-columns + .people-list > .people-row')

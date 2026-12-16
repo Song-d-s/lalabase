@@ -35,17 +35,13 @@ module ConversationsHelper
     kept.present? && kept[:scope] == scope && kept[:reselect] == true
   end
 
-  # The question before a member is removed (organisations/memberships, in the row and
-  # in the panel). It asks to hand the member's conversations over first, with the name
-  # the question uses: for every member alike and without a number, so it tells nobody
-  # whether the member takes part in a conversation. `name` is the member's full name,
-  # which the template hands in:
-  # the question names the member in full before a destructive click, as the confirm
-  # dialogs of the subscriber list do, and the name display register
-  # (spec/views/name_display_register_guard_spec.rb) reads templates, not helpers. A
-  # visible line goes through viewer_display_name.
-  def member_remove_question(name:)
-    [t('member_management.confirm_remove', name: name), t('member_management.handover_first', name: name)].join(' ')
+  # The destructive confirmation names the member in full. An active member can
+  # still hand over. Never check whether this person has conversations.
+  def member_remove_question(name:, organisation:, active:)
+    question = t('member_management.confirm_remove', name: name, organisation: organisation)
+    return question unless active
+
+    "#{question} #{t('member_management.handover_first', name: name)}"
   end
 
   # Whether the list this answer belongs to is the one above the organisations

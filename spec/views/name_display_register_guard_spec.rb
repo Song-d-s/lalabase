@@ -35,8 +35,6 @@ NAME_DISPLAY_ALLOWED_RAW_FULL_NAME = {
   # The same rule as the subscriber list: only the turbo_confirm before removing a
   # member names them in full (ConversationsHelper#member_remove_question takes it
   # from the template); the visible labels go through viewer_display_name.
-  'app/views/organisations/memberships/_member.html.erb' =>
-    'Bestaetigungsdialog vor dem Entfernen traegt bewusst den vollen Namen',
   'app/views/organisations/memberships/_panel.html.erb' =>
     'Bestaetigungsdialog vor dem Entfernen traegt bewusst den vollen Namen'
 }.freeze

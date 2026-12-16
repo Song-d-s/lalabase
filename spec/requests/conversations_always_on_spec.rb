@@ -126,7 +126,7 @@ RSpec.describe 'Conversations in every organisation', :ci_guard, type: :request 
     sentence = I18n.t('member_management.handover_first', name: ben.full_name)
     expect(html.css('.members-panel [data-handover-first]').map { |line| line.text.strip }).to eq([sentence])
     door = organisation_membership_handover_request_path(organisation, membership_of(ben))
-    expect(html.at_css(%(#membership_#{membership_of(ben).id} form[action="#{door}"]))).to be_present
+    expect(html.at_css(%(.members-panel form[action="#{door}"]))).to be_present
     expect(response.body).to include(I18n.t('member_management.request_handover'))
   end
 

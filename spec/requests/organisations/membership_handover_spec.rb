@@ -2,13 +2,9 @@
 
 require 'rails_helper'
 
-# What:  the members page before somebody leaves: the fixed sentence at "remove" and
-#        under the select of the access, and "Um Übergabe bitten" in the "···" of a
-#        member, which writes a row into that member's inbox.
-# Why:   an admin must not learn whether a member has conversations. So the sentence
-#        stands for every member, without a number, and the request answers the same
-#        for everybody: nothing on the page and nothing in an answer depends on the
-#        conversations.
+# What:  the membership shows the handover request beside its explanation and
+#        reminds the admin in the removal confirmation while the member has access.
+# Why:   nothing the admin sees depends on whether the member has conversations.
 # How:   requests of signed-in people. Pages are compared after normalising only what
 #        differs between two requests in one state (measured first), and every refusal
 #        stands beside a request that gets through.
@@ -60,7 +56,6 @@ RSpec.describe 'Handing over before leaving, on the members page', :ci_guard, ty
 
   def members_page(**query) = organisation_memberships_path(organisation, **query)
   def page = Nokogiri::HTML(response.body)
-  def row(user) = page.at_css("#membership_#{membership_of(user).id}")
   def sentence(user, locale = :de) = I18n.t('member_management.handover_first', name: user.full_name, locale: locale)
 
   # Conversations in which the member takes part, started by Eva.
@@ -88,60 +83,53 @@ RSpec.describe 'Handing over before leaving, on the members page', :ci_guard, ty
 
   def handover_requests = in_org { Notification.where(event_type: 'system_message').count }
 
-  describe 'the fixed sentence' do
-    it 'stands in the remove question of the row and of the panel and under the hint of the access, in both languages' do
-      sign_in ada
-      get members_page(membership_id: membership_of(ben).id)
-
-      expect(response).to have_http_status(:ok)
-      question = I18n.t('member_management.confirm_remove', name: ben.full_name)
-      in_row = row(ben).at_css('form[data-turbo-confirm]')['data-turbo-confirm']
-      in_panel = page.at_css('.members-panel form[data-turbo-confirm]')['data-turbo-confirm']
-      expect(in_row).to eq("#{question} #{sentence(ben)}")
-      expect(in_panel).to eq("#{question} #{sentence(ben)}")
-      expect(page.css('.members-panel [data-handover-first]').map { |line| line.text.strip }).to eq([sentence(ben)])
-
-      get members_page(membership_id: membership_of(ben).id, locale: 'en')
-      question = I18n.t('member_management.confirm_remove', name: ben.full_name, locale: :en)
-      expect(row(ben).at_css('form[data-turbo-confirm]')['data-turbo-confirm']).to eq("#{question} #{sentence(ben, :en)}")
-      expect(page.at_css('.members-panel form[data-turbo-confirm]')['data-turbo-confirm'])
-        .to eq("#{question} #{sentence(ben, :en)}")
-      expect(page.css('.members-panel [data-handover-first]').map { |line| line.text.strip }).to eq([sentence(ben, :en)])
+  describe 'the handover reminder' do
+    def remove_confirmation
+      page.at_css('.members-panel input[name="_method"][value="delete"]').ancestors('form').first['data-turbo-confirm']
     end
 
-    it 'spells the name under the access as the viewer reads names, and keeps the full name in the question' do
+    def remove_question(user, locale = :de)
+      I18n.t('member_management.confirm_remove', name: user.full_name, organisation: organisation.name, locale: locale)
+    end
+
+    it 'shows the reminder in the membership and the removal confirmation in both languages' do
+      sign_in ada
+      %i[de en].each do |locale|
+        get members_page(membership_id: membership_of(ben).id, locale: locale)
+
+        expect(response).to have_http_status(:ok)
+        expect(page.css('.members-row form, .members-row .more-menu')).to be_empty
+        expect(remove_confirmation).to eq("#{remove_question(ben, locale)} #{sentence(ben, locale)}")
+        expect(page.css('.members-panel [data-handover-first]').map { |line| line.text.strip }).to eq([sentence(ben, locale)])
+      end
+    end
+
+    it 'uses the preferred name in the reminder and the full name in the removal confirmation' do
       ada.update!(preferences: { 'name_display' => 'initial_last' })
       sign_in ada
       get members_page(membership_id: membership_of(ben).id)
 
       shown = I18n.t('member_management.handover_first', name: ben.display_name(mode: 'initial_last'))
       expect(page.css('.members-panel [data-handover-first]').map { |line| line.text.strip }).to eq([shown])
-      question = I18n.t('member_management.confirm_remove', name: ben.full_name)
-      expect(page.at_css('.members-panel form[data-turbo-confirm]')['data-turbo-confirm']).to eq("#{question} #{sentence(ben)}")
+      expect(remove_confirmation).to eq("#{remove_question(ben)} #{sentence(ben)}")
     end
 
-    # The admin's own panel has the select of the access as well: the line would ask
-    # them to ask themselves.
-    it 'is not in the own panel of the admin, beside the panel of a member' do
+    it 'omits the reminder for a blocked member who cannot hand over' do
       sign_in ada
-      get members_page(membership_id: membership_of(ada).id)
+      get members_page(membership_id: membership_of(dirk).id)
 
-      expect(response).to have_http_status(:ok)
-      expect(page.at_css('.members-panel')).to be_present
+      expect(remove_confirmation).to eq(remove_question(dirk))
       expect(page.css('.members-panel [data-handover-first]')).to be_empty
-
-      get members_page(membership_id: membership_of(ben).id)
-      expect(page.css('.members-panel [data-handover-first]').map { |line| line.text.strip }).to eq([sentence(ben)])
+      expect(page.at_css('.members-panel').text).to include(I18n.t('member_management.blocked_hint', name: dirk.full_name))
     end
 
-    it 'stands for every member who can be removed, whatever they take part in' do
+    it 'reminds the admin for all other active members, whatever they take part in' do
       give_conversations(ben)
       sign_in ada
-      get members_page
 
-      [ben, cleo, gus, dirk].each do |member|
-        confirm = row(member).at_css('form[data-turbo-confirm]')['data-turbo-confirm']
-        expect(confirm).to end_with(sentence(member)), "no sentence for #{member.first_name}"
+      [ben, cleo, gus].each do |member|
+        get members_page(membership_id: membership_of(member).id)
+        expect(remove_confirmation).to end_with(sentence(member)), "no sentence for #{member.first_name}"
       end
     end
 
@@ -161,24 +149,35 @@ RSpec.describe 'Handing over before leaving, on the members page', :ci_guard, ty
     end
   end
 
-  describe '"Um Übergabe bitten" in the "···" of a member' do
-    def menu_entries(user) = row(user)&.css('.more-menu__items > *').to_a
-    def request_entry(user) = row(user)&.at_css("form[action='#{organisation_membership_handover_request_path(organisation, membership_of(user))}']")
+  describe 'requesting a handover in the membership' do
+    def request_entry(user)
+      path = organisation_membership_handover_request_path(organisation, membership_of(user))
+      page.at_css(".members-panel form[action='#{path}']")
+    end
 
-    it 'stands first in the menu of every active member but oneself' do
+    it 'offers a confirmed request only for another active member and never in a row or activity log' do
       give_conversations(ben)
       sign_in ada
       get members_page
+      expect(page.css('.members-row form')).to be_empty
 
       [ben, cleo, gus].each do |member|
-        first_entry = menu_entries(member).first
-        expect(first_entry.text.strip).to eq(I18n.t('member_management.request_handover')), "not first for #{member.first_name}"
-        expect(request_entry(member)).to be_present
+        get members_page(membership_id: membership_of(member).id)
+        form = request_entry(member)
+        expect(form.at_css('button').text.strip).to eq(I18n.t('member_management.request_handover'))
+        expect(form['data-turbo-confirm']).to eq(I18n.t('member_management.confirm_handover', name: member.full_name))
       end
-      expect(menu_entries(ada)).to be_present
-      expect(request_entry(ada)).to be_nil
-      expect(menu_entries(dirk)).to be_present
-      expect(request_entry(dirk)).to be_nil
+
+      [ada, dirk].each do |member|
+        get members_page(membership_id: membership_of(member).id)
+        expect(page.at_css('.members-panel')).to be_present
+        expect(page.css('.members-panel [data-handover-first]')).to be_empty
+        expect(request_entry(member)).to be_nil
+      end
+
+      get members_page(user_id: ben.id)
+      expect(page.at_css('.members-activity')).to be_present
+      expect(response.body).not_to include(organisation_membership_handover_request_path(organisation, membership_of(ben)))
     end
 
     it 'gives one answer for a member, a guest, somebody with and somebody without conversations' do
@@ -208,10 +207,9 @@ RSpec.describe 'Handing over before leaving, on the members page', :ci_guard, ty
         .to eq(I18n.t('member_management.handover_requested', name: ben.display_name(mode: 'initial_last')))
     end
 
-    # The entry stands in the "···" of a row of the list: the search, the order and an
-    # open panel stay as they were, as after a change of a member.
-    it 'leads back to the members list as it stood: the search, the order and the open panel' do
-      state = { q: 'Berg', sort: 'name', direction: 'desc', membership_id: membership_of(cleo).id }
+    it 'keeps search, sort, the selected member and activity filters, and shows only my own request' do
+      state = { q: 'Berg', sort: 'name', direction: 'desc', membership_id: membership_of(ben).id,
+                status: 'failed', category: 'auth', page: '2', items: '10' }
       sign_in ada
       get members_page(**state)
       form = request_entry(ben)
@@ -221,6 +219,22 @@ RSpec.describe 'Handing over before leaving, on the members page', :ci_guard, ty
 
       expect(response).to have_http_status(:see_other)
       expect(response.location).to eq("http://www.example.com#{members_page(**state)}")
+      follow_redirect!
+      expect(page.at_css('.members-panel').text).to include(I18n.t('member_management.handover_today'))
+      expect(request_entry(ben)).to be_nil
+
+      sign_in eva
+      get members_page(**state)
+      expect(page.at_css('.members-panel').text).not_to include(I18n.t('member_management.handover_today'))
+      expect(request_entry(ben)).to be_present
+    end
+
+    it 'does not carry a different member or their filters into the redirect' do
+      sign_in ada
+      post organisation_membership_handover_request_path(organisation, membership_of(ben)),
+           params: { membership_id: membership_of(cleo).id, status: 'failed', page: '2', sort: 'role' }
+
+      expect(response).to redirect_to(members_page(sort: 'role'))
     end
 
     # Text values only: a list or a hash in the body is no state of the list and stays

@@ -43,7 +43,7 @@ class InvitationPolicy < ApplicationPolicy
     user_is_admin_in_organisation? && !record.accepted?
   end
 
-  # No edit page: the two selects in the list of pending invitations are the form.
+  # No separate edit route. Pending invitations open beside the members list.
   def edit?
     false
   end

@@ -106,6 +106,21 @@ RSpec.describe Actors::RequestConversationHandover, :ci_guard do
     expect(rows.map(&:actor_id)).to eq([ada.id, eva.id, ada.id])
   end
 
+  it 'shows a request only for the admin, recipient and day of the written row' do
+    requested = lambda do |by, member|
+      in_org { Conversations::HandoverRequest.requested_today?(membership: membership_of(member), current_user: by) }
+    end
+
+    freeze_time do
+      expect(requested.call(ada, ben)).to be(false)
+      expect(request).to be_success
+      expect(requested.call(ada, ben)).to be(true)
+      expect(requested.call(eva, ben)).to be(false)
+      expect(requested.call(ada, eva)).to be(false)
+    end
+    travel_to(1.day.from_now) { expect(requested.call(ada, ben)).to be(false) }
+  end
+
   # The day of the fingerprint is the date of the application (Date.current).
   it 'counts the day by the date of the application, not by 24 hours' do
     travel_to(Time.zone.parse('2026-12-09 23:50')) { request }
