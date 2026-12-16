@@ -314,7 +314,7 @@ RSpec.describe 'A conversation between two people', type: :system do
     it 'shows a new message without a click and keeps the draft and the caret' do
       sign_in ben
       visit organisation_conversation_path(organisation, started)
-      expect(page).to have_css('[data-controller~="conversation-live"] turbo-cable-stream-source[connected]', visible: :all)
+      wait_for_conversation_live
       expect(shown_texts).to eq(['Guten Morgen'])
 
       field = find_by_id('conversation_reply')
@@ -351,7 +351,7 @@ RSpec.describe 'A conversation between two people', type: :system do
       Array.new(14) { |index| post_by(cleo, "Ältere Nachricht #{index + 1}: #{'ein langer Satz ' * 40}") }
       sign_in ben
       visit organisation_conversation_path(organisation, started)
-      expect(page).to have_css('[data-controller~="conversation-live"] turbo-cable-stream-source[connected]', visible: :all)
+      wait_for_conversation_live
       page.scroll_to(find('[data-conversation-name]'), align: :top)
 
       first = post_by(ada, 'Erste neue Nachricht')
@@ -583,7 +583,7 @@ RSpec.describe 'A conversation between two people', type: :system do
     it 'leaves the page of a member who was deactivated, and never shows them the next message' do
       sign_in ben
       visit organisation_conversation_path(organisation, started)
-      expect(page).to have_css('[data-controller~="conversation-live"] turbo-cable-stream-source[connected]', visible: :all)
+      wait_for_conversation_live
       expect(shown_texts).to eq(['Guten Morgen'])
 
       Membership.where(user_id: ben.id, organisation_id: organisation.id).update_all(active: false)
@@ -605,7 +605,7 @@ RSpec.describe 'A conversation between two people', type: :system do
     it 'leaves the page of somebody whose participation ended, and never shows them the next message' do
       sign_in ben
       visit organisation_conversation_path(organisation, started)
-      expect(page).to have_css('[data-controller~="conversation-live"] turbo-cable-stream-source[connected]', visible: :all)
+      wait_for_conversation_live
       expect(shown_texts).to eq(['Guten Morgen'])
 
       ConversationParticipant.where(conversation_id: started.id, user_id: ben.id).delete_all

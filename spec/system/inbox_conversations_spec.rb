@@ -401,7 +401,7 @@ RSpec.describe 'Conversations in the lane of the list of the conversations', :ci
 
     Capybara.using_session(:ada) do
       visit organisation_conversation_path(organisation, conversation)
-      expect(page).to have_css('[data-controller~="conversation-live"] turbo-cable-stream-source[connected]', visible: :all)
+      wait_for_conversation_live
       reply_with('Ich bringe den Akkuschrauber mit')
       expect(page).to have_css('#conversation_posts [data-conversation-post]', count: 2)
     end

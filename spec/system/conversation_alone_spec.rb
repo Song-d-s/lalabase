@@ -51,7 +51,7 @@ RSpec.describe 'A conversation nobody else reads', type: :system do
   def open_conversation(user)
     sign_in user
     visit organisation_conversation_path(organisation, conversation)
-    expect(page).to have_css('[data-controller~="conversation-live"] turbo-cable-stream-source[connected]', visible: :all)
+    wait_for_conversation_live
     wait_for_stimulus('[data-controller~="conversation-head"]', 'conversation-head')
   end
 

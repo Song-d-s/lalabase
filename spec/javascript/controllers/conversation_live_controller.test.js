@@ -600,8 +600,10 @@ test("the line counts the messages of others across answers and goes with the re
 
 // Finding: the line was a plain link to "#conversation_post_<id>". The browser
 // put the message at the very top of the window, under the fixed head of the
-// phone shell, and the jump stood in the history: Back only scrolled.
-test("a click on the line scrolls to the first new message, below the fixed head, and leaves the address alone", async () => {
+// phone shell, and the jump stood in the history: Back only scrolled. Since
+// the history scrolls by itself below that head, the jump keeps its gap alone,
+// whatever head the page has.
+test("a click on the line scrolls to the first new message inside the history and leaves the address alone", async () => {
   const f = await fixture({ head: { getBoundingClientRect: () => ({ bottom: 88 }) } })
   f.signal("s3")
   f.answers.set("two", answer(post(2), post(3)))
@@ -619,18 +621,6 @@ test("a click on the line scrolls to the first new message, below the fixed head
   first.onblur()
   assert.equal("tabindex" in first.attributes, false, "focusable for this jump only")
   assert.deepEqual(second.jumps, [])
-})
-
-test("on a desk nothing covers the top: the jump keeps its gap alone", async () => {
-  const f = await fixture()
-  f.signal("s2")
-  f.answers.set("two", answer(post(2)))
-  await f.answer(0, respond("two"))
-
-  f.controller.showArrived({ preventDefault() {} })
-
-  assert.equal(f.list.children[1].style.scrollMarginTop, "8px")
-  assert.deepEqual(plain(f.list.children[1].jumps), [{ block: "start" }])
 })
 
 test("a click on a line that counts nothing goes nowhere", async () => {

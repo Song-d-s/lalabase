@@ -6,7 +6,8 @@
 // pinned to the top below 1024 px), with a little room above it, and takes the
 // focus, so a keyboard or screen reader user goes on from there. Until 2026-12-07
 // only the conversation kept below that head: the jump to the pending invitations
-// put their heading under it.
+// put their heading under it. A target inside a scroll area that starts below that
+// head (the history of a conversation) passes `inset: 0`.
 
 // The room the target keeps above itself.
 export const JUMP_GAP_PX = 8

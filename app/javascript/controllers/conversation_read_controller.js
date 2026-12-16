@@ -121,6 +121,12 @@ export default class extends Controller {
 
     const postHeight = newest.getBoundingClientRect().height
     const threshold = postHeight ? Math.min(1, this.historyTarget.clientHeight / postHeight) / 2 : 0.5
+    // A slide of the lane or a line of the draft resizes on every frame, mostly
+    // without moving the fraction: the observer that stands still holds. Compared
+    // with the value asked for, since a browser may keep its thresholds as floats.
+    if (this.observer && this.threshold === threshold) return
+
+    this.threshold = threshold
     this.observer?.disconnect()
     this.observer = new IntersectionObserver((entries, observer) => {
       if (observer === this.observer) this.observed(entries)

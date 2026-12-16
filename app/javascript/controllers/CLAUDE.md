@@ -466,8 +466,8 @@ Similarly named controllers — analysis 2026-07-13 (AI DX slice 5), NOT duplica
   "n neue Nachrichten" (`notice` target) counts the messages of others across live answers and
   shrinks on `conversation-read:read`; `connect()` empties it, because a snapshot from Turbo's
   cache may show a count no controller holds. A click on it scrolls (`showArrived`): no hash and no
-  history entry, and the message lands below the phone shell's fixed head, which the controller
-  measures. The posts a live answer drew are marked (`markArrived`, `data-conversation-arrived`),
+  history entry, and the message lands at the top of the history, which scrolls by itself below
+  the phone shell's fixed head (`jumpTo` with `inset: 0`). The posts a live answer drew are marked (`markArrived`, `data-conversation-arrived`),
   but not the reply this page sent: its answer names it (`X-Conversation-Sent`), and after a long
   gap a live answer draws it.
   A 404 means the person reads the conversation no more: the
