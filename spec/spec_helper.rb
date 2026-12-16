@@ -3,16 +3,16 @@
 require 'simplecov'
 SimpleCov.start 'rails' do
   # Groups for a better overview in the report
-  add_group 'Services',    'app/services'
-  add_group 'Jobs',        'app/jobs'
-  add_group 'Policies',    'app/policies'
-  add_group 'Components',  'app/components'
+  group 'Services',    'app/services'
+  group 'Jobs',        'app/jobs'
+  group 'Policies',    'app/policies'
+  group 'Components',  'app/components'
 
   # Exclude irrelevant files
-  add_filter '/spec/'
-  add_filter '/config/'
-  add_filter '/db/'
-  add_filter '/vendor/'
+  skip '/spec/'
+  skip '/config/'
+  skip '/db/'
+  skip '/vendor/'
 
   # Minimum coverage (optionally enable once the baseline is known)
   # minimum_coverage 70
