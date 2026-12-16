@@ -3065,6 +3065,8 @@ de:
       default: "%a, %d %b %Y %H:%M:%S %z"
       long: "%d. %B %Y, %H:%M"
       short: "%d %b %H:%M"
+      # Datum und Uhrzeit nur als Zahlen, ohne Monatsnamen.
+      numeric: "%d.%m.%Y %H:%M"
     pm: nachmittags
   cockpit_settings:
     updated: Cockpit-Einstellungen gespeichert.
