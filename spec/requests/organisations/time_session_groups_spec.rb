@@ -2,7 +2,7 @@
 
 require 'rails_helper'
 
-RSpec.describe 'Organisations::TimeSessionGroups', type: :request do
+RSpec.describe 'Organisations::TimeSessionGroups', :ci_guard, type: :request do
   let(:organisation) { create(:organisation) }
   let(:user) { create(:user) }
   let(:role) { create(:admin_role, organisation: organisation) }
@@ -975,6 +975,121 @@ RSpec.describe 'Organisations::TimeSessionGroups', type: :request do
         expect(response).to redirect_to(organisation_time_session_group_path(organisation, time_session_group))
         expect(flash[:alert]).to eq(I18n.t('flash.time_session_groups.descriptions_error'))
       end
+    end
+  end
+
+  # The inline editor of the customer export. Until this PR the action asked a
+  # policy method that did not exist, and it read any row of the billing.
+  describe 'PATCH /org/:organisation_id/time_session_groups/:id/update_customer_description' do
+    let(:project) { ActsAsTenant.with_tenant(organisation) { create(:project, organisation: organisation) } }
+
+    def session_in(group, creator: user)
+      ActsAsTenant.with_tenant(organisation) do
+        create(:time_session, organisation: organisation, project: project, creator: creator,
+                              time_session_group: group, customer_description: 'Vorher')
+      end
+    end
+
+    def write(group, session, text = 'Nachher')
+      patch update_customer_description_organisation_time_session_group_path(organisation, group),
+            params: { time_session_id: session.id, customer_description: text }, as: :json
+    end
+
+    it 'saves the description of a row of an open billing' do
+      session = session_in(time_session_group)
+
+      write(time_session_group, session)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body).to include('success' => true, 'customer_description' => 'Nachher')
+      expect(session.reload.customer_description).to eq('Nachher')
+    end
+
+    it 'refuses a billed billing even where its row is still open' do
+      billed = ActsAsTenant.with_tenant(organisation) do
+        create(:time_session_group, :billed, organisation: organisation, creator: user)
+      end
+      session = session_in(billed)
+
+      write(billed, session)
+
+      expect(response).to have_http_status(:redirect)
+      expect(session.reload.customer_description).to eq('Vorher')
+    end
+
+    it 'answers 404 for a row of another billing' do
+      other_group = ActsAsTenant.with_tenant(organisation) do
+        create(:time_session_group, organisation: organisation, creator: user)
+      end
+      foreign_row = session_in(other_group)
+
+      write(time_session_group, foreign_row)
+
+      expect(response).to have_http_status(:not_found)
+      expect(foreign_row.reload.customer_description).to eq('Vorher')
+    end
+
+    context 'as the creator who sees only their own hours' do
+      let(:creator) { create(:user) }
+      let(:creator_group) do
+        ActsAsTenant.with_tenant(organisation) do
+          create(:membership, user: creator, organisation: organisation,
+                              role: create(:role, organisation: organisation), active: true)
+          create(:time_session_permission, user: creator, project: project,
+                                           can_create_own: true, can_view_own: true, can_view_all: false)
+          create(:time_session_group, organisation: organisation, creator: creator)
+        end
+      end
+
+      before do
+        sign_out user
+        sign_in creator
+      end
+
+      it 'writes their own row and answers 404 for a colleague row they cannot read' do
+        own = session_in(creator_group, creator: creator)
+        colleague = session_in(creator_group)
+
+        write(creator_group, own)
+        expect(response).to have_http_status(:ok)
+        expect(own.reload.customer_description).to eq('Nachher')
+
+        write(creator_group, colleague)
+        expect(response).to have_http_status(:not_found)
+        expect(colleague.reload.customer_description).to eq('Vorher')
+      end
+
+      it 'returns to the billing page, not to the list they may not open, after generating' do
+        organisation.update!(ai_enabled: true, ai_provider: ::AiCredential::PROVIDER_OPENAI,
+                             ai_access_token: 'sk-org-own-1234567890abcdef')
+        allow(CustomerDescriptionGenerator).to receive(:new)
+          .and_return(instance_double(CustomerDescriptionGenerator, generate: 'Kundentext'))
+
+        post generate_customer_descriptions_organisation_time_session_group_path(organisation, creator_group),
+             params: { search: 'April', billing_view: 'customer_export' }
+
+        expect(response).to redirect_to(organisation_time_session_group_path(organisation, creator_group, search: 'April'))
+      end
+    end
+  end
+
+  # The list filters travel through the billing and back; nothing else does.
+  describe 'the list state on the way through a billing' do
+    it 'keeps the filters and drops every other parameter when opening the default view' do
+      get organisation_time_session_group_path(organisation, time_session_group),
+          params: { search: 'April', billing_states: ['unbilled'], page: '2', time_session_group_id: 'x', foo: 'bar' }
+
+      expect(response).to redirect_to(chronological_organisation_time_session_group_path(
+                                        organisation, time_session_group,
+                                        search: 'April', billing_states: ['unbilled'], page: '2'
+                                      ))
+    end
+
+    it 'returns to the filtered list after a delete' do
+      delete organisation_time_session_group_path(organisation, time_session_group),
+             params: { search: 'April', project_id: 'p', billing_view: 'aggregated' }
+
+      expect(response).to redirect_to(organisation_time_session_groups_path(organisation, search: 'April', project_id: 'p'))
     end
   end
 
