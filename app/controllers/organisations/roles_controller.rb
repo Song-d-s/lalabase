@@ -1,17 +1,13 @@
 # frozen_string_literal: true
 
 class Organisations::RolesController < Organisations::BaseController
+  include Organisations::RoleWorkspace
+
   before_action :set_role, only: %i[show edit update destroy set_default]
 
-  # Two views of one page: the list of the roles, or the matrix of every role
-  # against every right. The address chooses (?view=matrix, as the time list's
-  # ?view=overview), any other value is the list, and nothing is remembered
-  # between requests (doc/verwaltung_seitennavigation_plan.md §7a, 3). The
-  # template renders the chosen view only.
   def index
-    @roles = policy_scope(Role).includes(:permissions, :memberships)
-    authorize @roles
-    @view = params[:view] == 'matrix' ? 'matrix' : 'list'
+    authorize Role
+    render_workspace
   end
 
   def show
@@ -19,94 +15,85 @@ class Organisations::RolesController < Organisations::BaseController
   end
 
   def new
-    @role = Role.new
+    @role = current_organisation.roles.new
     authorize @role
+    render_workspace
   end
 
   def edit
     authorize @role
+    return redirect_to workspace_path, alert: t('flash.roles.account_admin_no_edit') if @role.account_admin?
 
-    # The account admin role cannot be edited
-    return redirect_to organisation_roles_path, alert: t('flash.roles.account_admin_no_edit') if @role.account_admin?
-
-    load_permissions_for_edit
+    render_workspace
   end
 
   def create
-    @role = current_organisation.roles.new(role_params)
+    @role = current_organisation.roles.new
     authorize @role
-
-    if @role.save
-      redirect_to edit_organisation_role_path(current_organisation, @role), notice: t('flash.roles.created')
-    else
-      render :new, status: :unprocessable_entity
-    end
+    save_role(t('flash.roles.created'))
   end
 
   def update
     authorize @role
+    return redirect_to workspace_path, alert: t('flash.roles.account_admin_no_change'), status: :see_other if @role.account_admin?
 
-    # The account admin role cannot be changed
-    return redirect_to organisation_roles_path, alert: t('flash.roles.account_admin_no_change') if @role.account_admin?
-
-    result = Actors::SaveRole.call(
-      role: @role,
-      role_params: role_params,
-      permissions: submitted_permission_params,
-      current_user: current_user
-    )
-
-    if result.success?
-      redirect_to organisation_roles_path, notice: t('flash.roles.updated')
-    else
-      # On errors, reload the permissions for the edit view.
-      load_permissions_for_edit
-      # Use flash here not flash.now because flash.now is only for immediate rendering
-      flash[:alert] = t('flash.shared.save_error', error: result.errors.join(', '))
-      render :edit, status: :unprocessable_entity
-    end
+    save_role(t('flash.roles.updated'))
   end
 
   def destroy
     authorize @role
-
-    # The account admin role cannot be deleted
-    return redirect_to organisation_roles_path, alert: t('flash.roles.account_admin_no_delete') if @role.account_admin?
-
-    if @role.memberships.any?
-      redirect_to organisation_roles_path, alert: t('flash.roles.has_members')
-    elsif @role.invitations.pending.exists?
-      # Somebody was invited with this role and has not accepted yet. Deleted,
-      # the role would silently become the default role on acceptance.
-      redirect_to organisation_roles_path, alert: t('flash.roles.has_invitations')
-    else
-      @role.destroy
-      redirect_to organisation_roles_path, notice: t('flash.roles.deleted')
+    # Recheck under the row lock. A new assignment must not slip in between
+    # these checks and the dependent nullification on destroy.
+    @role.with_lock do
+      if @role.account_admin?
+        redirect_to workspace_path, alert: t('flash.roles.account_admin_no_delete'), status: :see_other
+      elsif @role.is_default?
+        redirect_to workspace_path, alert: t('flash.roles.default_no_delete'), status: :see_other
+      elsif @role.memberships.any?
+        redirect_to workspace_path, alert: t('flash.roles.has_members'), status: :see_other
+      elsif @role.invitations.pending.exists?
+        redirect_to workspace_path, alert: t('flash.roles.has_invitations'), status: :see_other
+      else
+        @role.destroy!
+        redirect_to workspace_path, notice: t('flash.roles.deleted'), status: :see_other
+      end
     end
+  rescue ActiveRecord::RecordNotDestroyed => e
+    redirect_to workspace_path, alert: t('flash.shared.delete_error', error: e.record.errors.full_messages.to_sentence), status: :see_other
   end
 
   def set_default
     authorize @role, :set_default?
+    return redirect_to workspace_path, alert: t('flash.roles.account_admin_no_default'), status: :see_other if @role.account_admin?
 
-    # The account admin role cannot be set as the default
-    return redirect_to organisation_roles_path, alert: t('flash.roles.account_admin_no_default') if @role.account_admin?
-    # Neither can the guest role: a default role that takes no seat would make
-    # every new member free (Role#guest_role_fixed holds it in the model too).
-    return redirect_to organisation_roles_path, alert: t('flash.roles.guest_no_default') if @role.guest?
-
-    # Reset the previous default role
-    current_organisation.roles.where(is_default: true).update_all(is_default: false)
-
-    # Set the new default role
-    @role.update(is_default: true)
-
-    redirect_to organisation_roles_path, notice: t('flash.roles.default_set')
+    result = Actors::SaveRole.call(role: @role, role_params: {}, permissions: {}, current_user: current_user, make_default: true)
+    if result.success?
+      redirect_to workspace_path, notice: t('flash.roles.default_set'), status: :see_other
+    else
+      redirect_to workspace_path, alert: result.errors.to_sentence, status: :see_other
+    end
   end
 
   private
 
+  def save_role(notice)
+    @make_default = params[:make_default] == '1'
+    @submitted_permissions = submitted_permission_params
+    result = Actors::SaveRole.call(
+      role: @role, role_params: role_params, permissions: @submitted_permissions,
+      current_user: current_user, make_default: @make_default
+    )
+
+    if result.success?
+      redirect_to workspace_path, notice: notice, status: :see_other
+    else
+      flash.now[:alert] = t('flash.shared.save_error', error: result.errors.to_sentence)
+      render_workspace(status: :unprocessable_entity)
+    end
+  end
+
   def set_role
-    @role = Role.find(params[:id])
+    @role = current_organisation.roles.find(params[:id])
   end
 
   # GUARD-RAIL: do NOT add :billable to this permit list without first
@@ -119,15 +106,14 @@ class Organisations::RolesController < Organisations::BaseController
   # billable at all (Phase 1 scope, T6), so this permit list is deliberately
   # missing it, not an oversight.
   def role_params
+    # A permission-only edit leaves the name and description out of the PATCH.
+    return {} if @role&.persisted? && !params.key?(:role)
+
     params.require(:role).permit(:title, :description)
   end
 
   def permission_params
-    permitted = {}
-    Permission::CATEGORIES.each do |category, actions|
-      permitted[category] = actions
-    end
-    params.require(:permissions).permit(permitted)
+    params.require(:permissions).permit(Permission::CATEGORIES)
   end
 
   # Whitelisted permissions submitted with the role form, or {} when none were submitted.
@@ -137,21 +123,5 @@ class Organisations::RolesController < Organisations::BaseController
     return {} if params[:permissions].blank?
 
     permission_params.to_h
-  end
-
-  # The per-category/action permission map the edit view renders, for #edit and
-  # after a failed update. One query for the role's rows, not one per checkbox.
-  def load_permissions_for_edit
-    @permission_categories = Permission::CATEGORIES
-    @permissions = {}
-    stored = @role.permissions.reload.index_by { |permission| [permission.category, permission.action] }
-
-    Permission::CATEGORIES.each do |category, actions|
-      @permissions[category] = {}
-
-      actions.each do |action|
-        @permissions[category][action] = stored[[category.to_s, action]]&.allowed || false
-      end
-    end
   end
 end

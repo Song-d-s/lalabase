@@ -144,15 +144,15 @@ de:
           accounts:
             add_edit_delete_roles: Ermöglicht das Erstellen, Bearbeiten und Löschen
               von Rollen.
-            create_account_admins: Erlaubt das Erstellen von Account-Administratoren.
-            manage_users: Ermöglicht die Verwaltung aller Benutzer der Organisation.
-            remove_account_admins: Erlaubt das Entfernen von Account-Administrator-Berechtigungen.
-            close_account: Ermöglicht das Schließen des gesamten Kontos der Organisation.
+            create_account_admins: Nur Account-Admins können andere Mitglieder zu Account-Admins ernennen.
+            manage_users: Für Einladungen und Änderungen an Mitgliedschaften sind zusätzlich Account-Admin-Rechte nötig.
+            remove_account_admins: Nur Account-Admins können anderen Mitgliedern die Adminrechte entziehen.
+            close_account: Dieses Recht allein erlaubt es nicht, das Konto der Organisation zu schließen.
           projects:
             change_project_properties: Erlaubt das Ändern von Projekteigenschaften
               wie Name und Beschreibung und das Bearbeiten von Projektmitgliedern.
             create_new_projects: Ermöglicht das Erstellen neuer Projekte in der Organisation.
-            delete_projects: Erlaubt das Löschen von Projekten.
+            delete_projects: Nur Account-Admins können archivierte Projekte endgültig löschen.
             read_access_chats_all_projects: Gibt Lesezugriff auf die Chat-Bereiche
               aller Projekte der Organisation.
             read_access_notes_all_projects: Gibt Lesezugriff auf die Notiz-Bereiche

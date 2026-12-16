@@ -20,17 +20,26 @@ RSpec.describe 'The guest role on the roles page', :ci_guard, type: :request do
     sign_in admin
   end
 
-  it 'lists it as "Gast", without the button that makes it the default' do
-    other = ActsAsTenant.with_tenant(organisation) { create(:role, organisation: organisation, title: 'Extern') }
-
+  it 'links the translated guest name to its editor' do
     get organisation_roles_path(organisation, locale: 'de')
 
     expect(response).to have_http_status(:ok)
-    rows = Nokogiri::HTML(response.body).css('tbody tr').index_by { |tr| tr.at_css('td')&.text&.strip }
-    expect(rows.keys).to include('Gast', 'Extern')
-    # The button stands at a role that is not the default, so its absence says something.
-    expect(rows['Extern'].to_html).to include(set_default_organisation_role_path(organisation, other))
-    expect(rows['Gast'].to_html).not_to include(set_default_organisation_role_path(organisation, guest))
+    link = Nokogiri::HTML(response.body).at_css("#list-view [data-role-id='#{guest.id}'] a")
+    expect(link.text.squish).to eq('Gast')
+    expect(link['href']).to eq(edit_organisation_role_path(organisation, guest))
+  end
+
+  it 'offers the default checkbox for another role, never for a guest' do
+    other = ActsAsTenant.with_tenant(organisation) { create(:role, organisation: organisation, title: 'Extern') }
+    checkbox = '.role-panel input[type="checkbox"]#make_default'
+
+    get edit_organisation_role_path(organisation, other)
+    expect(response).to have_http_status(:ok)
+    expect(Nokogiri::HTML(response.body).at_css(checkbox)).to be_present
+
+    get edit_organisation_role_path(organisation, guest)
+    expect(response).to have_http_status(:ok)
+    expect(Nokogiri::HTML(response.body).at_css(checkbox)).to be_nil
   end
 
   it 'refuses to make it the default, and the default stays' do
@@ -46,11 +55,13 @@ RSpec.describe 'The guest role on the roles page', :ci_guard, type: :request do
     get edit_organisation_role_path(organisation, guest, locale: 'de')
 
     expect(response).to have_http_status(:ok)
-    expect(response.body).not_to include('name="role[title]"')
-    expect(response.body).to include(I18n.t('views.organisations.roles.edit.guest_title_hint', locale: :de))
+    panel = Nokogiri::HTML(response.body).at_css('.role-panel')
+    expect(panel.at_css('h2').text.squish).to eq('Gast')
+    expect(panel.at_css('input[name="role[title]"]')).to be_nil
+    expect(panel.text).to include(I18n.t('views.organisations.roles.edit.guest_title_hint', locale: :de))
   end
 
-  it 'saves its rights and keeps its name when a title is sent anyway' do
+  it 'rejects a submitted guest rename together with the other changes' do
     patch organisation_role_path(organisation, guest, locale: 'de'),
           params: { role: { title: 'Kunden', description: 'Kundschaft' }, permissions: {} }
 

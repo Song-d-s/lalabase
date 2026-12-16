@@ -551,6 +551,7 @@ jobs:
           spec/system/hover_on_touch_screens_spec.rb
           spec/system/page_title_edge_spec.rb
           spec/system/management_phone_spec.rb
+          spec/system/role_workspace_spec.rb
           spec/system/people_tab_bar_spec.rb
           spec/system/projects_page_spec.rb
           spec/system/list_tab_bar_wrap_spec.rb
@@ -1227,6 +1228,9 @@ jobs:
           spec/requests/organisations/memberships_management_spec.rb
           spec/requests/organisations/management_sidebar_spec.rb
           spec/requests/organisations/roles_head_spec.rb
+          spec/requests/organisations/role_writes_spec.rb
+          spec/helpers/roles_helper_spec.rb
+          spec/services/actors/save_role_spec.rb
           spec/requests/organisations/management_pages_below_spec.rb
           spec/requests/organisations/management_ai_tabs_spec.rb
           spec/requests/organisations/tickets/notification_reads_spec.rb

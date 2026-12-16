@@ -170,7 +170,7 @@ en:
           save: Save
         index:
           new_role_tooltip: Create new role
-          matrix_view_tooltip: Permission matrix
+          matrix_view_tooltip: Compare permissions
       project_permissions:
         index:
           title: Team

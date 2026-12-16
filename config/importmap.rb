@@ -250,6 +250,7 @@ else
   pin 'controllers/meeting_section_sync_controller', to: 'controllers/meeting_section_sync_controller.js'
   pin 'controllers/member_picker_controller', to: 'controllers/member_picker_controller.js'
   pin 'controllers/membership_save_controller', to: 'controllers/membership_save_controller.js'
+  pin 'controllers/role_workspace_controller', to: 'controllers/role_workspace_controller.js'
   pin 'controllers/membership_workspace_controller', to: 'controllers/membership_workspace_controller.js'
   pin 'controllers/message_files_controller', to: 'controllers/message_files_controller.js'
   pin 'controllers/mobile_filter_drawer_controller', to: 'controllers/mobile_filter_drawer_controller.js'

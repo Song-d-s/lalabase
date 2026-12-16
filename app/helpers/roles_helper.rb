@@ -1,76 +1,64 @@
 # frozen_string_literal: true
 
 module RolesHelper
-  # Returns a user-friendly description of a permission
-  def get_permission_description(category, action)
-    descriptions = {
-      'accounts' => {
-        'add_edit_delete_roles' => I18n.t('views.helpers.roles.descriptions.accounts.add_edit_delete_roles'),
-        'create_account_admins' => I18n.t('views.helpers.roles.descriptions.accounts.create_account_admins'),
-        'manage_users' => I18n.t('views.helpers.roles.descriptions.accounts.manage_users'),
-        'remove_account_admins' => I18n.t('views.helpers.roles.descriptions.accounts.remove_account_admins'),
-        'close_account' => I18n.t('views.helpers.roles.descriptions.accounts.close_account')
-      },
-      'projects' => {
-        'change_project_properties' => I18n.t('views.helpers.roles.descriptions.projects.change_project_properties'),
-        'create_new_projects' => I18n.t('views.helpers.roles.descriptions.projects.create_new_projects'),
-        'delete_projects' => I18n.t('views.helpers.roles.descriptions.projects.delete_projects'),
-        # New fine-grained permissions
-        'read_access_chats_all_projects' => I18n.t('views.helpers.roles.descriptions.projects.read_access_chats_all_projects'),
-        'read_access_notes_all_projects' => I18n.t('views.helpers.roles.descriptions.projects.read_access_notes_all_projects'),
-        'read_access_tickets_all_projects' => I18n.t('views.helpers.roles.descriptions.projects.read_access_tickets_all_projects'),
-        'read_access_meetings_all_projects' => I18n.t('views.helpers.roles.descriptions.projects.read_access_meetings_all_projects'),
-        'read_access_documentation_all_projects' => I18n.t('views.helpers.roles.descriptions.projects.read_access_documentation_all_projects'),
-        'read_access_documents_all_projects' => I18n.t('views.helpers.roles.descriptions.projects.read_access_documents_all_projects'),
-        'read_access_time_tracking_all_projects' => I18n.t('views.helpers.roles.descriptions.projects.read_access_time_tracking_all_projects'),
-        'write_access_chats_all_projects' => I18n.t('views.helpers.roles.descriptions.projects.write_access_chats_all_projects'),
-        'write_access_notes_all_projects' => I18n.t('views.helpers.roles.descriptions.projects.write_access_notes_all_projects'),
-        'write_access_tickets_all_projects' => I18n.t('views.helpers.roles.descriptions.projects.write_access_tickets_all_projects'),
-        'write_access_meetings_all_projects' => I18n.t('views.helpers.roles.descriptions.projects.write_access_meetings_all_projects'),
-        'write_access_documentation_all_projects' => I18n.t('views.helpers.roles.descriptions.projects.write_access_documentation_all_projects'),
-        'write_access_documents_all_projects' => I18n.t('views.helpers.roles.descriptions.projects.write_access_documents_all_projects'),
-        'write_access_time_tracking_all_projects' => I18n.t('views.helpers.roles.descriptions.projects.write_access_time_tracking_all_projects')
-      },
-      'tickets' => {
-        'delete_tickets' => I18n.t('views.helpers.roles.descriptions.tickets.delete_tickets'),
-        'move_tickets' => I18n.t('views.helpers.roles.descriptions.tickets.move_tickets')
-      },
-      'meetings' => {
-        'move_meetings' => I18n.t('views.helpers.roles.descriptions.meetings.move_meetings')
-      },
-      'users' => {
-        'view_user_contact_details' => I18n.t('views.helpers.roles.descriptions.users.view_user_contact_details'),
-        'view_user_full_name' => I18n.t('views.helpers.roles.descriptions.users.view_user_full_name')
-      },
-      'assistant' => {
-        'use_assistant' => I18n.t('views.helpers.roles.descriptions.assistant.use_assistant')
-      },
-      'people' => {
-        'view_people' => I18n.t('views.helpers.roles.descriptions.people.view_people'),
-        'manage_people' => I18n.t('views.helpers.roles.descriptions.people.manage_people')
-      },
-      'glossary' => {
-        'view_glossary' => I18n.t('views.helpers.roles.descriptions.glossary.view_glossary'),
-        'manage_glossary' => I18n.t('views.helpers.roles.descriptions.glossary.manage_glossary')
-      }
-    }
-
-    descriptions.dig(category, action) || I18n.t('views.helpers.roles.descriptions.none_available')
+  def category_name(category)
+    I18n.t("views.helpers.roles.categories.#{category}", default: category.to_s.humanize)
   end
 
-  # Returns a user-friendly name for a permission category
-  def category_name(category)
-    names = {
-      'accounts' => I18n.t('views.helpers.roles.categories.accounts'),
-      'projects' => I18n.t('views.helpers.roles.categories.projects'),
-      'tickets' => I18n.t('views.helpers.roles.categories.tickets'),
-      'meetings' => I18n.t('views.helpers.roles.categories.meetings'),
-      'users' => I18n.t('views.helpers.roles.categories.users'),
-      'assistant' => I18n.t('views.helpers.roles.categories.assistant'),
-      'people' => I18n.t('views.helpers.roles.categories.people'),
-      'glossary' => I18n.t('views.helpers.roles.categories.glossary')
-    }
+  def permission_name(category, action)
+    I18n.t("views.helpers.roles.names.#{category}.#{action}")
+  end
 
-    names[category] || category.humanize
+  def get_permission_description(category, action)
+    I18n.t("views.helpers.roles.descriptions.#{category}.#{action}", default: :'views.helpers.roles.descriptions.none_available')
+  end
+
+  # Project access treats writing as reading too (RoleProjectRightsService#can_read?).
+  # Keep the display of included rights separate from the grants the form submits.
+  def permission_included_by(category, action)
+    if category.to_s == 'projects' && action.to_s.start_with?('read_access_')
+      write_action = action.to_s.sub(/\Aread_/, 'write_')
+      return write_action if Permission::CATEGORIES[:projects].include?(write_action)
+    end
+
+    Permission::IMPLIED_BY[[category.to_s, action.to_s]]&.first
+  end
+
+  # Index the preloaded grants once per role, including explicit false values
+  # for every missing entry so the matrix and editor start from the same state.
+  def role_rights(role)
+    rights = Permission::CATEGORIES.transform_values { |actions| actions.index_with(role.account_admin?) }
+    return rights if role.account_admin?
+
+    role.permissions.each do |permission|
+      actions = rights[permission.category.to_sym]
+      actions[permission.action] = permission.allowed? if actions&.key?(permission.action)
+    end
+    rights
+  end
+
+  def editable_role_permission?(role, category, action, pending_invitations:)
+    return false if role.account_admin?
+    return false if !role.billable? && Role::FORBIDDEN_BILLABLE_FALSE_CATEGORIES.include?(category.to_s)
+
+    restricted = pending_invitations.positive? && Role::INVITATION_FORBIDDEN_CATEGORIES.include?(category.to_s)
+    return false if restricted && !role.has_permission?(category, action)
+
+    role_editability[role] && permission_editability[[category.to_s, action.to_s]]
+  end
+
+  private
+
+  def role_editability
+    @role_editability ||= Hash.new do |cache, role|
+      cache[role] = role.new_record? ? policy(role).create? : policy(role).update?
+    end
+  end
+
+  # The editor's own grants are the same across all columns of the matrix.
+  def permission_editability
+    @permission_editability ||= Hash.new do |cache, key|
+      cache[key] = policy(Role).change_permission?(*key)
+    end
   end
 end
