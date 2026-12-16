@@ -289,30 +289,7 @@ de:
           empty_none: Für dieses Projekt wurden noch keine Aktivitäten aufgezeichnet.
       roles:
         edit:
-          badge_default: Standard-Rolle
-          badge_admin: Administrator
-          badge_custom: Benutzerdefinierte Rolle
-          badge_guest: Gastrolle
           guest_title_hint: Der Name der Gastrolle ist fest. Wer per Adresse in eine Unterhaltung eingeladen wird, bekommt diese Rolle. Sie ist nicht abrechenbar.
-          error_noun: Fehler
-          error_prevented: 'verhindert das Speichern dieser Rolle:'
-          label_title: Titel
-          label_description: Beschreibung
-          permissions: Berechtigungen
-          permissions_intro: Wählen Sie die Berechtigungen aus, die dieser Rolle zugewiesen
-            werden sollen. Diese Berechtigungen gelten für alle Benutzer, die diese
-            Rolle haben.
-          category_hint: Wählen Sie unten eine Kategorie aus, um spezifische Berechtigungen
-            zu konfigurieren
-          tab_project_details: Projekt-Details
-          group_read: Lese-Berechtigungen
-          group_write: Schreib-Berechtigungen
-          group_other: Andere Berechtigungen
-          group_permissions: Berechtigungen
-          project_scope_info: Verwenden Sie die bereichsspezifischen Berechtigungen,
-            um detailliert zu steuern, welche Benutzer auf welche Projektdaten zugreifen
-            können. Die Berechtigungen sind nach Funktionsbereichen (Tickets, Notizen,
-            Chats, Dokumente, Zeiterfassung) organisiert.
       select:
         unread_title:
           one: 1 ungelesene Mitteilung

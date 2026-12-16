@@ -30,15 +30,5 @@ module Organisations
       value = submitted&.dig(category.to_s, action) if editable
       value.nil? ? permissions.dig(category, action) : value == '1'
     end
-
-    def role_permission_lock(role, category, counts)
-      if !role.billable? && Role::FORBIDDEN_BILLABLE_FALSE_CATEGORIES.include?(category.to_s)
-        t('role_workspace.guest_lock')
-      elsif Role::INVITATION_FORBIDDEN_CATEGORIES.include?(category.to_s) && counts.fetch(role.id, 0).positive?
-        t('role_workspace.invitation_lock')
-      else
-        t('flash.roles.permission_beyond_reach')
-      end
-    end
   end
 end

@@ -112,6 +112,16 @@ RSpec.describe RolesHelper, type: :helper do
         expect(helper.editable_role_permission?(Role.new, :tickets, 'move_tickets', pending_invitations: 0)).to be(false)
       end
 
+      it 'names the reach, not the invitation, for a granted right the editor does not hold' do
+        create(:permission, role: role, category: 'accounts', action: 'manage_users', allowed: true)
+
+        expect(helper.role_permission_lock(role, :accounts, 'manage_users', pending_invitations: 1))
+          .to eq(I18n.t('flash.roles.permission_beyond_reach'))
+        expect(helper.role_permission_lock(role, :accounts, 'close_account', pending_invitations: 1))
+          .to eq(I18n.t('role_workspace.invitation_lock'))
+        expect(helper.role_permission_lock(role, :people, 'view_people', pending_invitations: 1)).to be_nil
+      end
+
       it 'renders all cells without more queries after authorization and preloading' do
         helper.policy(Role).index?
         roles = Role.includes(:permissions).where(id: [editor_role.id, role.id]).to_a

@@ -280,27 +280,7 @@ en:
           empty_none: No activities have been recorded for this project yet.
       roles:
         edit:
-          badge_default: Default role
-          badge_admin: Administrator
-          badge_custom: Custom role
-          badge_guest: Guest role
           guest_title_hint: The name of the guest role is fixed. Whoever is invited into a conversation by address gets this role. It is not billable.
-          error_noun: error
-          error_prevented: 'prevented this role from being saved:'
-          label_title: Title
-          label_description: Description
-          permissions: Permissions
-          permissions_intro: Select the permissions to assign to this role. These
-            permissions apply to all users who have this role.
-          category_hint: Select a category below to configure specific permissions
-          tab_project_details: Project details
-          group_read: Read permissions
-          group_write: Write permissions
-          group_other: Other permissions
-          group_permissions: Permissions
-          project_scope_info: Use the area-specific permissions to control in detail
-            which users can access which project data. The permissions are organized
-            by functional area (tickets, notes, chats, documents, time tracking).
       select:
         unread_title:
           one: 1 unread notification

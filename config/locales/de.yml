@@ -2275,47 +2275,22 @@ de:
         create_defaults_button: "Anlegen"
     roles:
       index:
-        confirm_delete: Sind Sie sicher?
         default_role: Standardrolle
-        delete: Löschen
-        edit: Bearbeiten
         list_view: Listenansicht
         matrix:
-          admin_badge: Admin
-          automatic_permission_tooltip: Automatisch durch Admin-Rolle
-          default_badge: Standard
           edit_role: Rolle bearbeiten
-          legend:
-            automatic_permission: Automatische Berechtigung
-            no_permission: Keine Berechtigung
-            permission_granted: Berechtigung erteilt
-            title: Legende
           no_permission_tooltip: Keine Berechtigung
           permission_granted_tooltip: Berechtigung erteilt
-          permissions_roles_header: Berechtigungen / Rollen
-        new_role: Neue Rolle
         role_labels:
-          account_admin: Account-Admin
           guest: Gast
-          member: Mitglied
-        set_as_default: Als Standard setzen
         system_role: Systemrolle
         table_headers:
-          actions: Aktionen
-          default: Standard
           description: Beschreibung
-          title: Titel
-        title: Rollen & Berechtigungen
         view_label: Ansicht
       new:
         create_role: Rolle erstellen
         description_label: Beschreibung
-        errors_prevent_save:
-          one: '%{count} Fehler verhindert das Speichern'
-          other: '%{count} Fehler verhindern das Speichern'
-        permissions_info: Nach dem Erstellen können Sie die Berechtigungen konfigurieren
         title: Neue Rolle
-        title_label: Titel
     smart_folders:
       create:
         success: "Filter erstellt"

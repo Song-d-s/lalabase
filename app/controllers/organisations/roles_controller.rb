@@ -42,24 +42,12 @@ class Organisations::RolesController < Organisations::BaseController
 
   def destroy
     authorize @role
-    # Recheck under the row lock. A new assignment must not slip in between
-    # these checks and the dependent nullification on destroy.
-    @role.with_lock do
-      if @role.account_admin?
-        redirect_to workspace_path, alert: t('flash.roles.account_admin_no_delete'), status: :see_other
-      elsif @role.is_default?
-        redirect_to workspace_path, alert: t('flash.roles.default_no_delete'), status: :see_other
-      elsif @role.memberships.any?
-        redirect_to workspace_path, alert: t('flash.roles.has_members'), status: :see_other
-      elsif @role.invitations.pending.exists?
-        redirect_to workspace_path, alert: t('flash.roles.has_invitations'), status: :see_other
-      else
-        @role.destroy!
-        redirect_to workspace_path, notice: t('flash.roles.deleted'), status: :see_other
-      end
+    result = Actors::DestroyRole.call(role: @role, current_user: current_user)
+    if result.success?
+      redirect_to workspace_path, notice: t('flash.roles.deleted'), status: :see_other
+    else
+      redirect_to workspace_path, alert: result.errors.to_sentence, status: :see_other
     end
-  rescue ActiveRecord::RecordNotDestroyed => e
-    redirect_to workspace_path, alert: t('flash.shared.delete_error', error: e.record.errors.full_messages.to_sentence), status: :see_other
   end
 
   def set_default

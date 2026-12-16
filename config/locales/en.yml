@@ -2193,47 +2193,22 @@ en:
         create_defaults_button: "Create"
     roles:
       index:
-        confirm_delete: Are you sure?
         default_role: Default role
-        delete: Delete
-        edit: Edit
         list_view: List view
         matrix:
-          admin_badge: Admin
-          automatic_permission_tooltip: Automatic via Admin role
-          default_badge: Default
           edit_role: Edit role
-          legend:
-            automatic_permission: Automatic permission
-            no_permission: No permission
-            permission_granted: Permission granted
-            title: Legend
           no_permission_tooltip: No permission
           permission_granted_tooltip: Permission granted
-          permissions_roles_header: Permissions / Roles
-        new_role: New Role
         role_labels:
-          account_admin: Account admin
           guest: Guest
-          member: Member
-        set_as_default: Set as default
         system_role: System role
         table_headers:
-          actions: Actions
-          default: Default
           description: Description
-          title: Title
-        title: Roles & Permissions
         view_label: View
       new:
         create_role: Create Role
         description_label: Description
-        errors_prevent_save:
-          one: '%{count} error prevents saving'
-          other: '%{count} errors prevent saving'
-        permissions_info: After creating, you can configure permissions
         title: New Role
-        title_label: Title
     smart_folders:
       create:
         success: "Filter created"

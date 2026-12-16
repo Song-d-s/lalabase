@@ -11,10 +11,11 @@
     <% actions.each do |action| %>
       <% key = "#{category}_#{action}" %>
       <% granting = permission_included_by(category, action) %>
-      <% editable = editable_role_permission?(role, category, action, pending_invitations: @invitation_counts.fetch(role.id, 0)) %>
+      <% lock = role_permission_lock(role, category, action, pending_invitations: @invitation_counts.fetch(role.id, 0)) %>
+      <% editable = lock.nil? %>
       <% checked = role_permission_checked?(@permissions, @submitted_permissions, category, action, editable) %>
       <% input_name = "permissions[#{category}][#{action}]" %>
-      <div class="role-permission" data-slot="<%= key %>">
+      <div data-slot="<%= key %>">
         <label class="role-check" data-action="change->role-workspace#update" data-right="<%= key %>" data-included-by="<%= "#{category}_#{granting}" if granting %>">
           <% if editable %>
             <%= hidden_field_tag input_name, '0', id: nil, form: 'role-editor' %>
@@ -27,7 +28,7 @@
             <span id="hint_<%= key %>" class="block text-xs text-muted">
               <span class="role-explanation"><%= get_permission_description(category, action) %></span>
               <% unless editable %>
-                <span class="block"><i class="bi bi-lock" aria-hidden="true"></i> <%= role_permission_lock(role, category, @invitation_counts) %></span>
+                <span class="block"><i class="bi bi-lock" aria-hidden="true"></i> <%= lock %></span>
               <% end %>
               <% if granting %>
                 <span data-included hidden>

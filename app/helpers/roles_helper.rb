@@ -37,14 +37,24 @@ module RolesHelper
     rights
   end
 
+  # Why the editor cannot change this right of the role, or nil when they can.
+  # ONE rule for the checkbox and the sentence beside a locked one.
+  def role_permission_lock(role, category, action, pending_invitations:)
+    category = category.to_s
+    return t('flash.roles.account_admin_no_change') if role.account_admin?
+    return t('role_workspace.guest_lock') if !role.billable? && Role::FORBIDDEN_BILLABLE_FALSE_CATEGORIES.include?(category)
+    # While an invitation names the role, a right it forbids may still be revoked, never granted.
+    if pending_invitations.positive? && Role::INVITATION_FORBIDDEN_CATEGORIES.include?(category) &&
+       !role.has_permission?(category, action)
+      return t('role_workspace.invitation_lock')
+    end
+    return if role_editability[role] && permission_editability[[category, action.to_s]]
+
+    t('flash.roles.permission_beyond_reach')
+  end
+
   def editable_role_permission?(role, category, action, pending_invitations:)
-    return false if role.account_admin?
-    return false if !role.billable? && Role::FORBIDDEN_BILLABLE_FALSE_CATEGORIES.include?(category.to_s)
-
-    restricted = pending_invitations.positive? && Role::INVITATION_FORBIDDEN_CATEGORIES.include?(category.to_s)
-    return false if restricted && !role.has_permission?(category, action)
-
-    role_editability[role] && permission_editability[[category.to_s, action.to_s]]
+    role_permission_lock(role, category, action, pending_invitations: pending_invitations).nil?
   end
 
   private
@@ -55,7 +65,7 @@ module RolesHelper
     end
   end
 
-  # The editor's own grants are the same across all columns of the matrix.
+  # The editor's own grants, the same for every role they look at.
   def permission_editability
     @permission_editability ||= Hash.new do |cache, key|
       cache[key] = policy(Role).change_permission?(*key)
