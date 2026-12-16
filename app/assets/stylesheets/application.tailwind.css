@@ -112,7 +112,7 @@
     padding-top: max(1rem, env(safe-area-inset-top));
     padding-bottom: max(1rem, env(safe-area-inset-bottom));
   }
-  .members-lane:focus { outline: none; }
+  .members-lane:focus, .tag-editor:focus { outline: none; }
   .members-lane__head, .tag-editor__head { @apply flex shrink-0 items-start gap-3; }
   .members-invitation-panel .members-lane__head { @apply border-b border-edge pb-4; }
   :is(.members-lane__tabs, .tag-editor__tabs) { @apply flex shrink-0 flex-wrap gap-x-5 border-b border-edge; }
@@ -216,6 +216,7 @@
   @media (hover: hover) and (pointer: fine) {
     .tags-results tbody tr:hover { @apply bg-cream-200/70; }
     .tags-results tbody tr:hover a { text-decoration: underline; }
+    .tags-results tbody tr:has([aria-current]):hover { background-color: rgb(var(--selected-row-hover)); }
   }
   .tag-editor__body :is(select, input, a, button):focus-visible { outline-offset: -2px; }
 }

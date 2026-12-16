@@ -2,7 +2,7 @@
 <% scope = 'views.organisations.tags.index' %>
 <% list_path = organisation_tags_path(current_organisation, tag_list_params) %>
 <% body = capture do %>
-  <% if merging || @can_merge %>
+  <% if merging || merge_targets.exists? %>
     <nav class="tag-editor__tabs" aria-label="<%= @tag.name_in_database %>">
       <% if merging %>
         <%= link_to t("#{scope}.rename"), edit_organisation_tag_path(current_organisation, @tag, tag_list_params) %>
@@ -52,7 +52,8 @@
   <div>
     <%= render 'organisations/shared/settings_subnav', active: :tags %>
     <%= render 'organisations/shared/section_crumb', back_label: management_section_label(:tags), back_path: list_path,
-                                                      page: t("views.organisations.tags.#{merging ? 'new_merge' : 'edit'}.title", name: @tag.name_in_database) %>
+                                                      page: t(merging ? 'views.organisations.tags.new_merge.title' : 'views.organisations.tags.edit.title',
+                                                               name: @tag.name_in_database) %>
     <div class="width-capped"><%= body %></div>
   </div>
 <% end %>

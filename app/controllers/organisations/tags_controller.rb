@@ -23,15 +23,15 @@ class Organisations::TagsController < Organisations::BaseController
   MAX_QUERY_LENGTH = 100
 
   before_action :set_tag, except: :index
-  helper_method :list_sort, :list_direction, :list_query, :tag_list_params
+  helper_method :list_sort, :list_direction, :list_query, :tag_list_params, :merge_targets
 
   def index
     authorize Tag
     all_tags = policy_scope(Tag)
     @tag_count = all_tags.count
     tags = list_query.present? ? all_tags.where('tags.name ILIKE ?', "%#{Tag.sanitize_sql_like(list_query)}%") : all_tags
-    # Removing the last result on a page returns to the preceding page.
     count = list_query.present? ? tags.count : @tag_count
+    # Removing the last result on a page returns to the preceding page.
     @pagy, @tags = paginate(tags.with_usage_counts.reorder(*list_order), count: count, past_end: :last)
   end
 
@@ -39,7 +39,6 @@ class Organisations::TagsController < Organisations::BaseController
     authorize @tag
     @name = @tag.name
     @usage = usage_of(@tag)
-    @can_merge = merge_targets.exists?
   end
 
   def update
@@ -57,14 +56,12 @@ class Organisations::TagsController < Organisations::BaseController
     # The tag that has the name already: the form offers to merge into it instead.
     @taken = policy_scope(Tag).where.not(id: @tag.id).find_by(name: Tag.normalize_name(@name)) if result.code == :name_taken
     @usage = usage_of(@tag)
-    @can_merge = merge_targets.exists?
     render_refusal(:edit, :rename)
   end
 
   def new_merge
     authorize @tag, :merge?
     @usage = usage_of(@tag)
-    @targets = merge_targets
     @target_id = id_param(:target_id)
   end
 
@@ -126,7 +123,7 @@ class Organisations::TagsController < Organisations::BaseController
 
   # Every other tag of the organisation, by name: what the tag can go into.
   def merge_targets
-    policy_scope(Tag).where.not(id: @tag.id).order(:name)
+    @merge_targets ||= policy_scope(Tag).where.not(id: @tag.id).order(:name)
   end
 
   # The order the list was asked for (SORTS); tags with as many uses keep the
@@ -145,7 +142,6 @@ class Organisations::TagsController < Organisations::BaseController
   def refuse_merge(message)
     @error = message
     @usage = usage_of(@tag)
-    @targets = merge_targets
     @target_id = id_param(:target_id)
     render_refusal(:new_merge, :merge)
   end
