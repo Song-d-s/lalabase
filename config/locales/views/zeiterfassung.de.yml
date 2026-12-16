@@ -250,10 +250,6 @@ de:
             status: Status
             invoice_number: Rechnung
             created_at: erstellt
-          sessions_count:
-            one: "%{count} Session"
-            other: "%{count} Sessions"
-          created_at: "Erstellt: %{date}"
           billed_at: "Berechnet: %{date}"
           without_number: ohne Nummer
           no_sessions_yet: noch keine Zeiten

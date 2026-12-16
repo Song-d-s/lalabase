@@ -21,8 +21,7 @@
           <td class="billing-name pe-2">
             <%# The stretched link keeps the menu independent and also works
                 with Enter, a modified click or a browser without JavaScript. %>
-            <%= link_to group.name,
-                        organisation_time_session_groups_path(@current_organisation, billing_list_state.merge(time_session_group_id: group.id)),
+            <%= link_to group.name, billing_lane_path(group),
                         class: "block truncate text-[15px] font-medium leading-6 text-cream-900 after:absolute after:inset-0 after:content-['']",
                         data: billing_row_data(group) %>
             <% names = @group_project_names.fetch(group.id, []) %>

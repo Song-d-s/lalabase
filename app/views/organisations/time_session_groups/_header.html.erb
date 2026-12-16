@@ -41,7 +41,7 @@
           <%= t("#{sh}.bill_button") %>
         <% end %>
       <% end %>
-      <%= render 'actions_menu', group: @time_session_group, page_url: (page_url if lane) %>
+      <%= render 'actions_menu', group: @time_session_group, page_url: page_url %>
       <% if lane && @viewport_mode != 'mobile' %>
         <span class="billing-split-tools flex items-center gap-1">
           <span class="h-5 w-px bg-cream-300" aria-hidden="true"></span>

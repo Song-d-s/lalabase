@@ -44,6 +44,16 @@ module TimeSessionGroupsHelper
     }
   end
 
+  # The list, filtered as it is, with this billing open beside it. The
+  # chronological view is the default and stays out of the address.
+  def billing_lane_path(group, view = :chronological)
+    view = view.to_s
+    organisation_time_session_groups_path(
+      current_organisation,
+      billing_list_state.merge(time_session_group_id: group.id, billing_view: (view unless view == 'chronological'))
+    )
+  end
+
   def billing_period_label(first, last)
     first.to_date == last.to_date ? l(first.to_date) : "#{l(first.to_date)} – #{l(last.to_date)}"
   end

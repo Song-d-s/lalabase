@@ -7,7 +7,7 @@
   <% list = capture do %>
     <div class="list-page billing-list">
       <%= render 'list_head' %>
-      <turbo-frame id="time_session_groups_list_frame" class="block transition-opacity duration-200 aria-busy:opacity-50">
+      <turbo-frame id="<%= Organisations::TimeSessionGroupsController::LIST_FRAME_ID %>" class="block transition-opacity duration-200 aria-busy:opacity-50">
         <%= render 'groups_list' %>
       </turbo-frame>
     </div>

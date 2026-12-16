@@ -290,8 +290,7 @@ class Organisations::TimeSessionGroupsController < Organisations::BaseController
 
   def descriptions_return_path
     if params[:billing_view] == 'customer_export' && policy(TimeSessionGroup).index?
-      organisation_time_session_groups_path(@current_organisation,
-                                            billing_list_state.merge(time_session_group_id: @time_session_group.id, billing_view: 'customer_export'))
+      helpers.billing_lane_path(@time_session_group, :customer_export)
     else
       organisation_time_session_group_path(@current_organisation, @time_session_group, billing_list_state)
     end

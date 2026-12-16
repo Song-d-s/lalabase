@@ -1,6 +1,7 @@
 <% ce = 'views.organisations.time_session_groups.customer_export' %>
 <% editable = policy(@time_session_group).update_customer_description? %>
 <% return_state = lane ? billing_list_state.merge(billing_view: 'customer_export') : billing_list_state %>
+<% update_url = update_customer_description_organisation_time_session_group_path(@current_organisation, @time_session_group) %>
 <%# The section strip (D2 follow-up, user 02.09.): title + counter left,
     actions right - no boxed gray header, the page's own ground. %>
 <div class="mb-4 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
@@ -99,7 +100,7 @@
 <% @time_sessions.each do |time_session| %>
   <div class="billing-export-row border-b border-cream-200 py-3"
        data-controller="customer-description-edit"
-       data-customer-description-edit-url-value="<%= update_customer_description_organisation_time_session_group_path(@current_organisation, @time_session_group) %>"
+       data-customer-description-edit-url-value="<%= update_url %>"
        data-customer-description-edit-session-id-value="<%= time_session.id %>">
     <span class="text-end font-mono text-sm font-semibold leading-6 text-cream-900">
       <%= time_session.duration_string %>

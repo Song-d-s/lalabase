@@ -11,7 +11,7 @@
                     keydown.esc@window->billing-detail#escape:capture"
      <% end %>>
   <% paths = billing_view_paths(@time_session_group, lane: lane) %>
-  <%= render 'header', lane: lane, page_url: paths.fetch(@billing_view.to_sym) %>
+  <%= render 'header', lane: lane, page_url: (paths.fetch(@billing_view.to_sym) if lane) %>
   <%= render 'navigation', paths: paths, current_view: @billing_view.to_sym, lane: lane %>
   <% if @time_sessions.any? %>
     <% case @billing_view %>

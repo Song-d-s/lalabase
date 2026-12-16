@@ -21,13 +21,7 @@
   <nav class="flex flex-wrap items-baseline gap-x-4 gap-y-2" data-billing-views aria-label="<%= t("#{nav}.sessions_in_group") %>">
     <% paths.each do |key, path| %>
       <% is_active = (current_view == key) %>
-      <% href = if lane
-                organisation_time_session_groups_path(@current_organisation, billing_list_state.merge(
-                  time_session_group_id: @time_session_group.id, billing_view: (key unless key == :chronological)
-                ))
-              else
-                path
-              end %>
+      <% href = lane ? billing_lane_path(@time_session_group, key) : path %>
       <%= link_to href,
                   data: (billing_view_data(key, path) if lane),
                   "aria-current": (is_active ? 'page' : nil),
