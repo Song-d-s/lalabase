@@ -48,7 +48,9 @@
    columns no longer fit, including with the assistant open. */
 @layer components {
   .roles-list { container-type: inline-size; }
-  .roles-list td:nth-child(-n+2) { overflow-wrap: anywhere; }
+  /* The table keeps the name whole; only the description gives up width. */
+  .roles-list td:nth-child(1) { white-space: nowrap; }
+  .roles-list td:nth-child(2) { overflow-wrap: anywhere; }
   @container (max-width: 40rem) {
     .roles-list table, .roles-list tbody { display: block; }
     .roles-list thead { @apply sr-only; }
@@ -57,7 +59,7 @@
       padding-inline: var(--row-inset);
     }
     .roles-list tbody tr td { height: auto; padding: 0; border: 0; }
-    .roles-list td:nth-child(-n+2) { flex-basis: 100%; }
+    .roles-list td:nth-child(-n+2) { flex-basis: 100%; overflow-wrap: anywhere; white-space: normal; }
     .roles-list td:nth-child(2) { @apply text-muted; }
   }
 }

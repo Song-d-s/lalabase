@@ -455,6 +455,18 @@ RSpec.describe 'Page title edge', type: :system do
     end
   end
 
+  # A long description takes the spare width of the table, never the letters of the name.
+  it 'keeps a role name on one line beside a long description' do
+    role = ActsAsTenant.with_tenant(organisation) do
+      create(:role, organisation: organisation, title: 'Projektleitung', description: 'Verwaltet Projekte und Teams. ' * 30)
+    end
+    visit organisation_roles_path(organisation)
+    expect_landed_on(organisation_roles_path(organisation))
+
+    name = find('#list-view tbody tr', text: role.title).find('td:first-child div')
+    expect(name.rect.height).to be < 2 * name.evaluate_script('parseFloat(getComputedStyle(this).lineHeight)')
+  end
+
   it 'keeps invitations above the ruling when the membership lane opens and the window resizes' do
     ActsAsTenant.with_tenant(organisation) { create(:invitation, organisation: organisation, inviter: user, sent_at: Time.current) }
     visit organisation_memberships_path(organisation)
