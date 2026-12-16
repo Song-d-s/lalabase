@@ -165,6 +165,7 @@ RSpec.describe 'Handing over before leaving, on the members page', :ci_guard, ty
         get members_page(membership_id: membership_of(member).id)
         form = request_entry(member)
         expect(form.at_css('button').text.strip).to eq(I18n.t('member_management.request_handover'))
+        expect(form.at_css('button .bi-send')).to be_nil
         expect(form['data-turbo-confirm']).to eq(I18n.t('member_management.confirm_handover', name: member.full_name))
       end
 

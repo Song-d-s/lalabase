@@ -25,16 +25,16 @@
       <% end %>
     </p>
     <%= render 'role', membership: membership, list_params: list_params, frame: frame, last_admin: last_admin %>
-    <div class="flex flex-wrap items-center gap-2 border-t border-divider py-4 text-sm">
-      <span class="font-semibold text-heading"><%= t('member_management.access') %></span>
-      <span id="membership_access"><%= t(membership.active? ? 'member_management.active' : 'member_management.blocked') %></span>
-      <div class="ms-auto">
-        <%= render Neo::Buttons::ButtonComponent.new(
-              id: 'membership_access_toggle', disabled: last_admin, confirm: membership_access_question(membership, handover_requested: handover_requested),
-              form: { action: organisation_membership_path(@current_organisation, membership), method: :patch,
-                      params: list_params.merge(membership: { active: !membership.active? }), data: { turbo_frame: frame } }
-            ) do %><%= t(membership.active? ? 'member_management.block' : 'member_management.unblock') %><% end %>
+    <div class="members-setting border-t border-divider text-sm">
+      <div class="flex flex-wrap gap-x-2">
+        <span class="font-semibold text-heading"><%= t('member_management.access') %></span>
+        <span id="membership_access"><%= t(membership.active? ? 'member_management.active' : 'member_management.blocked') %></span>
       </div>
+      <%= render Neo::Buttons::ButtonComponent.new(
+            id: 'membership_access_toggle', disabled: last_admin, confirm: membership_access_question(membership, handover_requested: handover_requested),
+            form: { action: organisation_membership_path(@current_organisation, membership), method: :patch,
+                    params: list_params.merge(membership: { active: !membership.active? }), data: { turbo_frame: frame } }
+          ) do %><%= t(membership.active? ? 'member_management.block' : 'member_management.unblock') %><% end %>
     </div>
     <% if last_admin %>
       <p class="pb-4 text-[13px] leading-relaxed text-muted"><%= t('member_management.last_admin') %></p>
@@ -43,16 +43,20 @@
     <% end %>
 
     <% if can_request_handover %>
-      <section class="border-t border-divider py-5">
-        <h3 class="text-sm font-semibold text-heading"><%= t('member_management.conversations') %></h3>
-        <p data-handover-first class="mb-3 mt-1 text-[13px] leading-relaxed text-muted"><%= t('member_management.handover_first', name: name) %></p>
+      <section class="members-setting border-t border-divider py-5">
+        <div class="col-span-full">
+          <h3 class="text-sm font-semibold text-heading"><%= t('member_management.conversations') %></h3>
+          <p data-handover-first class="mt-1 text-[13px] leading-relaxed text-muted"><%= t('member_management.handover_first', name: name) %></p>
+        </div>
         <% if handover_requested %>
-          <p id="membership_handover" tabindex="-1" class="text-sm font-medium text-heading"><%= t('member_management.handover_today') %></p>
+          <p id="membership_handover" tabindex="-1" class="col-span-full text-sm font-medium text-heading"><%= t('member_management.handover_today') %></p>
         <% else %>
-          <%= render Neo::Buttons::ButtonComponent.new(
-                id: 'membership_handover', icon: 'send', confirm: t('member_management.confirm_handover', name: name),
-                form: { action: organisation_membership_handover_request_path(@current_organisation, membership), params: list_params }
-              ) do %><%= t('member_management.request_handover') %><% end %>
+          <div class="col-start-2">
+            <%= render Neo::Buttons::ButtonComponent.new(
+                  id: 'membership_handover', confirm: t('member_management.confirm_handover', name: name),
+                  form: { action: organisation_membership_handover_request_path(@current_organisation, membership), params: list_params }
+                ) do %><%= t('member_management.request_handover') %><% end %>
+          </div>
         <% end %>
       </section>
     <% end %>

@@ -302,12 +302,17 @@ RSpec.describe 'Membership management browser interactions', type: :system do
     wait_for_stimulus('#members_workspace', 'membership-workspace')
     expect(page).to have_css('.members-row', count: 6)
     capture_memberships('list')
-    find("#membership_#{@membership.id} [data-member-link]").click
+    member = find("#membership_#{@membership.id} [data-member-link]")
+    name_x = member.rect.x
+    member.click
     expect(page).to have_css('.members-panel', text: 'Anna Berg')
     expect(page).to have_current_path(/membership_id=#{@membership.id}/)
     expect(page).to have_css('.members-row--selected', count: 1)
+    expect(find('.members-row--selected > td:first-child').evaluate_script('getComputedStyle(this).borderInlineStartWidth')).to eq('0px')
+    expect(find('.members-row--selected [data-member-link]').rect.x).to eq(name_x)
     expect(page.evaluate_script("getComputedStyle(document.querySelector('.members-row--selected')).backgroundColor")).not_to eq(page.evaluate_script("getComputedStyle(document.querySelector('.members-row:not(.members-row--selected)')).backgroundColor"))
     wait_until_still('.members-panel')
+    expect_aligned_membership_actions
     capture_memberships('panel')
     dismiss_confirm(/Anna Berg/) { click_button 'Um Übergabe bitten …' }
     expect(page).to have_button('Um Übergabe bitten …')
@@ -336,6 +341,7 @@ RSpec.describe 'Membership management browser interactions', type: :system do
     find("#membership_#{@membership.id} [data-member-link]").click
     expect(page).to have_css('.members-panel', text: 'Anna Berg')
     wait_until_still('.members-panel')
+    expect_aligned_membership_actions
     capture_memberships('mobile')
     expect(page.evaluate_script('document.documentElement.scrollWidth <= window.innerWidth')).to be true
     expect(find('.members-panel').evaluate_script('this.getBoundingClientRect().bottom')).to eq(844)
@@ -360,6 +366,8 @@ RSpec.describe 'Membership management browser interactions', type: :system do
     expect(page.evaluate_script('document.documentElement.scrollWidth <= innerWidth')).to be(true)
     find("#membership_#{@membership.id} [data-member-link]").click
     expect(page).to have_css('.members-panel', text: 'Anna Berg')
+    wait_until_still('.members-panel')
+    expect_aligned_membership_actions
     page.driver.browser.execute_cdp('Emulation.setDeviceMetricsOverride', width: 568, height: 320, deviceScaleFactor: 1, mobile: true)
     dismiss_confirm(/Anna Berg/) { click_button 'Aus Organisation entfernen …' }
     click_link 'Zur Mitgliederliste'
@@ -434,6 +442,7 @@ RSpec.describe 'Membership management browser interactions', type: :system do
       click_link @invitation.email
     end
     wait_until_still('.members-invitation-panel')
+    expect(find('.members-invitation-row.members-row--selected').evaluate_script('getComputedStyle(this).borderInlineStartWidth')).to eq('0px')
     within('.members-invitation-panel') do
       expect(page).to have_no_link('Aktivitäten')
       expect(page).to have_no_link('Mitgliedschaft')
@@ -535,6 +544,14 @@ RSpec.describe 'Membership management browser interactions', type: :system do
     page.refresh
     expect(page).to have_css('.members-row', count: 5)
     expect(page).not_to have_css('.members-panel')
+  end
+
+  def expect_aligned_membership_actions
+    role = find('.members-panel select').rect
+    expect(find('#membership_access_toggle').rect.x).to eq(role.x)
+    handover = find('button#membership_handover').rect
+    expect(handover.x).to eq(role.x)
+    expect(handover.x + handover.width).to be <= role.x + role.width
   end
 
   def expect_workspace_idle

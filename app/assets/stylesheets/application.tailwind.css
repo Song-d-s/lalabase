@@ -79,10 +79,6 @@
   #members_workspace :is(a, button, select, input, summary):focus-visible { outline: 2px solid rgb(var(--ink)); outline-offset: 3px; }
   .members-row:focus-within, .members-invitation-row:focus-within { @apply bg-cream-200/70; }
   .members-row--selected, .members-row--selected:focus-within { @apply bg-cream-200; }
-  .members-table .members-row--selected > td:first-child, .members-invitation-row.members-row--selected {
-    border-inline-start: 3px solid rgb(var(--ink));
-    padding-inline-start: calc(var(--row-inset) - 3px);
-  }
   @media (hover: hover) and (pointer: fine) {
     :is(.members-row, .members-invitation-row).members-row--selected[data-action]:hover { background-color: rgb(var(--selected-row-hover)); }
   }
@@ -134,6 +130,7 @@
     #members_workspace:has(.members-lane) .members-results { visibility: hidden; }
     #members_workspace { display: block; padding-bottom: 80px; }
     .members-lane .members-setting select { font-size: 16px; }
+    .members-panel .members-setting { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
     .members-lane__body button { min-height: 40px; }
     @container (max-width: 32rem) {
       .members-row[data-action] .members-col-role > span { display: block; padding-inline-end: 1rem; }
