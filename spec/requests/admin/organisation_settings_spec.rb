@@ -147,12 +147,55 @@ RSpec.describe 'Organisation settings in the admin directory', :ci_guard, type: 
     expect(panel.at_css('[role="alert"]').text).to include(Organisation.human_attribute_name(:ai_quota_buffer_override))
     expect(panel.at_css('#org-budget')['value']).to eq('50')
     expect(panel.at_css('#org-usage').text).to eq(I18n.t('admin.organisations.panel_quota.used', used: 0, limit: 15))
+    # The switch shows the proposal, but remembers the stored state as its original.
+    switch = panel.at_css('#org-assistant')
+    expect(switch['checked']).to be_present
+    expect(switch['data-original']).to eq('0')
+    expect(panel.at_css('#org-panel')['data-features']).to eq('code')
+    # The quota error opens the quota tab.
+    expect(panel.at_css('#org-quotaTab')['aria-selected']).to eq('true')
+    expect(panel.at_css('#org-quota')['hidden']).to be_nil
+    expect(panel.at_css('#org-overview')['hidden']).to be_present
     expect(organisation.reload).to have_attributes(assistant_enabled: false, ai_quota_credits_override: 10,
                                                    ai_quota_buffer_override: 5)
   end
 
+  it 'keeps the overview tab open when only a switch is refused' do
+    sign_in_operator
+    submit_panel(assistant_enabled: 'maybe')
+
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(panel.at_css('#org-overviewTab')['aria-selected']).to eq('true')
+    expect(panel.at_css('#org-quota')['hidden']).to be_present
+    expect(panel.at_css('#org-errors').text).to include(Organisation.human_attribute_name(:assistant_enabled))
+  end
+
+  it 'accepts the largest override the column holds' do
+    sign_in_operator
+    allow(AiQuotaResumeJob).to receive(:perform_later)
+    submit_panel(ai_quota_buffer_override: Organisation::MAX_QUOTA_CREDITS.to_s)
+
+    expect(response).to have_http_status(:ok)
+    expect(organisation.reload.ai_quota_buffer_override).to eq(Organisation::MAX_QUOTA_CREDITS)
+  end
+
+  # The raw values a checkbox can send. Rails casts almost anything to a boolean,
+  # so each accepted spelling must still arrive as the state it names.
+  { '1' => true, 'true' => true, '0' => false, 'false' => false }.each do |raw, state|
+    it "accepts the switch value #{raw.inspect} as #{state}" do
+      sign_in_operator
+      organisation.update!(assistant_enabled: !state)
+      submit_panel(assistant_enabled: raw)
+
+      expect(response).to have_http_status(:ok)
+      expect(organisation.reload.assistant_enabled).to be(state)
+    end
+  end
+
   {
     'an invalid switch' => { assistant_enabled: 'maybe' },
+    'the browser default of a checkbox without a value' => { assistant_enabled: 'on' },
+    'a negative budget' => { ai_quota_credits_override: '-1' },
     'fractional credits' => { ai_quota_credits_override: '2.5' },
     'a buffer outside the database range' => { ai_quota_buffer_override: '2147483648' }
   }.each do |description, invalid|

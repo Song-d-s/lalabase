@@ -160,6 +160,8 @@ RSpec.describe 'Admin::Organisations project-chat toggle', type: :request do
       expect(row.css('td[data-column]:not([hidden])').map { |cell| cell['data-column'] }).to eq(%w[name members source features])
       expect(row.at_css('td[data-column="features"]').text).to eq('Code-Index, Assistent')
       expect(row.at_css('td[data-column="imports"]').text).to eq('Aus')
+      expect(row.at_css('td[data-column="code"]').text).to eq('An')
+      expect(row.at_css('td[data-column="assistant"]').text).to eq('An')
       expect(row.css('button, form, input')).to be_empty
       expect(row.at_css('a[data-turbo-frame="admin_organisation_panel"]')['href']).to eq(panel_admin_organisation_path(organisation))
     end
@@ -183,6 +185,12 @@ RSpec.describe 'Admin::Organisations project-chat toggle', type: :request do
       row = Nokogiri::HTML(response.body).at_css("tr[data-id='#{organisation.id}']")
       expect(row.at_css('td[data-column="features"]').text).to eq('Datenimport')
       expect(row.at_css('td[data-column="name"] .warn').text).to include(I18n.t('admin.organisations.directory.broken'))
+      # Without a resolution there is neither a provider nor a model, not even a default one.
+      expect(row.at_css('td[data-column="source"]').text).to eq(I18n.t('admin.organisations.panel.sources.none'))
+      expect(row.at_css('td[data-column="provider"]').text).to eq('–')
+      expect(row.at_css('td[data-column="model"]').text).to eq('–')
+      counts = Nokogiri::HTML(response.body).css('.distribution div').to_h { |item| [item.at_css('dt').text, item.at_css('dd').text.strip] }
+      expect(counts).to include(I18n.t('admin.organisations.panel.sources.none') => '1')
     end
   end
 
@@ -216,6 +224,8 @@ RSpec.describe 'Admin::Organisations project-chat toggle', type: :request do
       expect(doc.at_css('td[data-column="source"]').text).to eq('Paket')
       counts = doc.css('.distribution div').to_h { |item| [item.at_css('dt').text, item.at_css('dd').text.strip] }
       expect(counts).to include('Paket' => '1', 'System' => '0')
+      # "No access" is listed only while an organisation has none.
+      expect(counts).not_to have_key(I18n.t('admin.organisations.panel.sources.none'))
 
       get panel_admin_organisation_path(organisation), headers: { 'Turbo-Frame' => 'admin_organisation_panel' }
       expect(response.body).to include(package.name)
