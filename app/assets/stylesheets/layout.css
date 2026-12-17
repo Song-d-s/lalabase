@@ -159,10 +159,13 @@
      page share the ground and the channel, the lane is the same white
      workbench in both, and the board's well keeps its own dark glaze on top.
      It used to be excluded ("its columns are cards ON the page ground"), a
-     reason written for a page without a lane. */
-  main.management-page,
-  main:has(.list-page),
-  main:has(.layout) {
+     reason written for a page without a lane.
+
+     Every page since 2026-12-17, whatever it holds: content stands on
+     cream-50, the sidebar on cream-100 (the phone shell always did that,
+     mobile_app.css). Until then a page without a list or a lane (the overview,
+     "Mein Konto", the help, a project's settings) stood on the sidebar's tone. */
+  main.page-surface {
     background: rgb(var(--cream-50));
   }
 
@@ -257,7 +260,7 @@
      surfaces, this one is not.
 
      ⚠️ And NO surface of its own: it lies on the content area's (see
-     `main:has(.layout...)` above). A tone here would cover the column and stop
+     `main.page-surface` above). A tone here would cover the column and stop
      at its edges, leaving main's page inset and the column gap showing the
      shell - and two rules carrying one tone drift apart. */
   .column.list {
@@ -1612,10 +1615,9 @@ main:has(.layout) > div {
     border-left-color: transparent;
   }
 
-  /* Cover the bottom gutter too, including on a short management page.
+  /* Cover the bottom gutter too, including on a short page.
      The mobile shell already fills the window around its own header and bar. */
-  main.management-page,
-  main:has(.list-page, .layout) {
+  main.page-surface {
     min-height: 100vh;
   }
 

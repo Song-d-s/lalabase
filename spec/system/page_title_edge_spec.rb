@@ -201,6 +201,61 @@ RSpec.describe 'Page title edge', type: :system do
     end
   end
 
+  # "Mein Konto" kept the tone of the sidebar when the management area got the content
+  # tone: only the billing accounts, a list, stood apart from it (until 2026-12-17).
+  it 'gives the pages of "Mein Konto" the title position and full-height surface of "Alle Meetings"' do
+    token = create(:personal_access_token, user: user, organisations: [organisation])
+    # Two billing accounts: with one, the list leads straight to it.
+    create_list(:account, 2, owner: user).each { |account| create(:organisation, account: account) }
+    reference = edges(organisation_meetings_path(organisation), 'main h1')
+
+    {
+      'Account' => edit_user_registration_path,
+      'Passwort' => edit_user_registration_password_path,
+      'Account löschen' => new_account_deletion_path,
+      'Rechnungskonten' => billing_accounts_path,
+      'Datenexport' => user_data_export_path,
+      'API-Tokens' => users_personal_access_tokens_path,
+      'Neuer Token' => new_users_personal_access_token_path,
+      'Token umbenennen' => edit_users_personal_access_token_path(token),
+      'Präferenzen' => edit_user_preferences_path
+    }.each do |name, path|
+      measured = edges(path, 'main h1')
+
+      expect(page).to have_css('#sidebar [data-account-sidebar]')
+      expect(measured).to eq(reference), "#{name}: #{measured.inspect}"
+    end
+  end
+
+  # A page with neither a list nor a lane stood on the tone of the sidebar until
+  # 2026-12-17. The title of these pages is their own business, the surface is not.
+  it 'gives every other page the full-height surface of "Alle Meetings"' do
+    join_organisation(user, create(:organisation), admin: true)
+    tone = lambda do |path|
+      visit path
+      expect(page).to have_css('main.page-surface')
+      find('main.page-surface').evaluate_script(
+        '[getComputedStyle(this).backgroundColor, this.getBoundingClientRect().bottom >= innerHeight]'
+      )
+    end
+    surface = tone.call(organisation_meetings_path(organisation))
+
+    {
+      'Organisationsauswahl' => select_organisation_path,
+      'Neue Organisation' => new_organisation_path,
+      'Übersicht' => organisation_root_path(organisation_id: organisation.id),
+      'Suche' => organisation_power_search_path(organisation),
+      'Neue Nachricht' => new_organisation_conversation_path(organisation),
+      'Projekt-Dashboard' => organisation_project_path(organisation, project),
+      'Projekteinstellungen' => edit_organisation_project_path(organisation, project),
+      'Hilfe' => help_path
+    }.each do |name, path|
+      expect(tone.call(path)).to eq(surface), name
+    end
+    expect(surface).to eq([surface.first, true])
+    expect(surface.first).not_to eq(find('#sidebar').evaluate_script('getComputedStyle(this).backgroundColor'))
+  end
+
   # A file uploaded to the organisation's import by the user.
   def import_file(*traits, **attributes)
     ActsAsTenant.with_tenant(organisation) do

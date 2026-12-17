@@ -30,6 +30,10 @@ class NeoCheckboxComponent < ViewComponent::Base
 
   BOX_CLASSES = "neo-checkbox__box #{TICK_CLASSES}".freeze
 
+  # The round sibling of the tick, for a radio button: the tick's size, edge, ink and
+  # focus ring without its corner. Derived, so the two cannot drift apart.
+  RADIO_CLASSES = TICK_CLASSES.split.without('rounded').join(' ').freeze
+
   # The same box where no checkbox can stand, drawn by hand from a span: inside
   # a button that is the control itself (the seat of the app seats list). Size,
   # corner and edge are the tick's; the ticked one is ink with the check mark of

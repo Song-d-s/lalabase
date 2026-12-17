@@ -61,16 +61,20 @@ de:
           subtitle: Nur nötig, um externe Programme wie Claude Code anzubinden. Für die normale Nutzung brauchst du keinen Token.
           new_button: Token erstellen
           empty: Du hast noch keine Tokens.
+          empty_hint: Über das Plus oben rechts erstellst du deinen ersten.
+          col_name: Name
           col_scope: Scope
-          col_created: Erstellt
+          col_status: Status
           col_expires: Läuft ab
           col_last_used: Zuletzt genutzt
+          created_on: erstellt %{date}
+          never_used: noch nie
           status_active: Aktiv
           status_expired: Abgelaufen
           status_revoked: Widerrufen
           kind_app_session: App
-          expires_after_last_use: "%{days} Tage nach der letzten Nutzung"
-          ends_at: Endet spätestens
+          expires_after_last_use: "%{days} Tage nach letzter Nutzung"
+          ends_at: spätestens %{date}
           scope_all_projects: Alle Projekte
           scope_all_organisations: Alle Organisationen (auch künftige)
           scope_n_projects:
@@ -78,6 +82,8 @@ de:
             one: 1 Projekt
             other: "%{count} Projekte"
           scope_unknown_org: Unbekannte Organisation
+          more_actions: Weitere Aktionen für „%{name}“
+          close_explainer: Erklärung schließen
           edit: Umbenennen
           revoke: Widerrufen
           revoke_confirm: Token wirklich widerrufen? Diese Aktion ist nicht umkehrbar.
@@ -125,7 +131,7 @@ de:
           cancel: Abbrechen
         edit:
           title: Token umbenennen
-          hint: Nur der Name ist editierbar. Um den Scope oder die Gültigkeit zu ändern, widerrufe den Token und erstelle einen neuen.
+          hint: Name und Nur-Lese-Zugriff lassen sich ändern. Um den Scope oder die Gültigkeit zu ändern, widerrufe den Token und erstelle einen neuen.
           submit: Speichern
         update:
           success: Token aktualisiert.

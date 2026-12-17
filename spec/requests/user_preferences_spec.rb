@@ -293,6 +293,28 @@ RSpec.describe 'UserPreferences', type: :request do
       end
     end
 
+    # The script of the explainer beside the API tokens (explainer_lane_controller.js)
+    # sends the state the reader left, as JSON.
+    context 'when updating token_explainer' do
+      User::PreferenceStore::TOKEN_EXPLAINER_STATES.each do |state|
+        it "keeps #{state.inspect} and does not reload the page" do
+          patch user_preferences_path, params: { preferences: { token_explainer: state } }, as: :json
+
+          expect(response.parsed_body).to include('success' => true, 'reload' => false)
+          expect(user.reload.preferences['token_explainer']).to eq(state)
+        end
+      end
+
+      ['Closed', 'closed ', '', 'hidden'].each do |value|
+        it "keeps the stored state against #{value.inspect}" do
+          user.update!(preferences: user.preferences.merge('token_explainer' => 'closed'))
+
+          patch user_preferences_path, params: { preferences: { token_explainer: value } }, as: :json
+          expect(user.reload.preferences['token_explainer']).to eq('closed')
+        end
+      end
+    end
+
     context 'when updating datetime preferences' do
       it 'redirects to datetime edit view after successful update' do
         patch user_preferences_path, params: {

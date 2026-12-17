@@ -41,6 +41,11 @@ RSpec.describe NeoCheckboxComponent, type: :component do
     expect(described_class::DRAWN_TICKED_CLASSES.split).to include(*shared, 'border-ink', 'bg-ink')
   end
 
+  # A radio button is the round tick: everything of the tick but its corner.
+  it 'gives the radio button the tick without its corner' do
+    expect(described_class::RADIO_CLASSES.split).to match_array(described_class::TICK_CLASSES.split - %w[rounded])
+  end
+
   it 'sends 0 when it is off, through a hidden field of the same name before it' do
     render_inline(described_class.new(name: name, label: label))
 

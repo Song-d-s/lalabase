@@ -687,6 +687,33 @@ RSpec.describe User::PreferenceStore, type: :model do
     end
   end
 
+  # The explainer beside the API tokens: open on the first visit, shut only by a stored
+  # "closed" (explainer_lane_controller.js writes it).
+  describe '#token_explainer_open?' do
+    it 'is open while nothing is stored' do
+      user.update!(preferences: {})
+      expect(store.token_explainer_open?).to be true
+    end
+
+    it 'follows every state the page can store' do
+      expected = { 'open' => true, 'closed' => false }
+      expect(User::PreferenceStore::TOKEN_EXPLAINER_STATES).to match_array(expected.keys)
+
+      expected.each do |state, open|
+        user.update!(preferences: { 'token_explainer' => state })
+        expect(store.token_explainer_open?).to be(open), state
+      end
+    end
+
+    it 'reads anything but "closed" as open' do
+      # Kills an `== 'open'` mutant: only the reader's own "closed" hides the help.
+      %w[Closed shut].each do |state|
+        user.update!(preferences: { 'token_explainer' => state })
+        expect(store.token_explainer_open?).to be(true), state
+      end
+    end
+  end
+
   describe '#meeting_detection_mode_preference' do
     # Gespräche Slice 5: data-sovereignty default is OFFLINE — the LLM mode is
     # an explicit choice. Read-side whitelist mirrors cockpit_importance: the
