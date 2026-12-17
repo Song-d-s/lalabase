@@ -1,3 +1,4 @@
+<% content_for :head, tag.meta(name: 'turbo-cache-control', content: 'no-cache') %>
 <div class="container mx-auto px-4 py-8">
   <!-- Header -->
   <div class="mb-8">
@@ -37,6 +38,30 @@
           <%= number_field_tag :ai_quota_grace_buffer_credits, @ai_quota_grace_buffer_credits, min: 0, autocomplete: 'off', class: 'w-full border-2 border-black rounded-md px-3 py-2' %>
         </div>
         <%= submit_tag t('.ai_quota_save'), class: 'px-4 py-2 bg-lime-400 border-2 border-black rounded-lg font-medium hover:shadow-[2px_2px_0_0_#000000] transition-all' %>
+      <% end %>
+    </div>
+  </div>
+
+  <div id="assistant-instructions-settings" class="bg-white border-2 border-black rounded-lg shadow-[2px_2px_0_0_#000000] overflow-hidden mt-8">
+    <div class="px-4 py-3 border-b-2 border-black bg-gray-50">
+      <h2 class="text-lg font-bold"><%= t('views.admin.system_settings.assistant_instructions.title') %></h2>
+    </div>
+    <div class="p-4">
+      <p class="text-sm text-gray-600 mb-2"><%= t('views.admin.system_settings.assistant_instructions.intro') %></p>
+      <p id="assistant-instructions-recipient" class="text-sm text-gray-700 mb-4"><%= t('views.admin.system_settings.assistant_instructions.recipient') %></p>
+      <%= form_with url: admin_update_assistant_instructions_path, scope: :assistant_instructions, method: :patch, local: true do |f| %>
+        <div class="grid md:grid-cols-2 gap-4 mb-4">
+          <% @assistant_instructions.each do |locale, instructions| %>
+            <div>
+              <%= f.label locale, t("views.admin.system_settings.assistant_instructions.#{locale}"), class: 'block text-sm font-medium text-gray-700 mb-1' %>
+              <%= f.text_area locale, value: instructions, lang: locale, rows: 5, autocomplete: 'off',
+                    aria: { describedby: 'assistant-instructions-recipient' },
+                    class: 'w-full border-2 border-black rounded-md px-3 py-2 text-sm' %>
+            </div>
+          <% end %>
+        </div>
+        <%= f.submit t('views.admin.system_settings.assistant_instructions.btn_save'),
+              class: 'px-4 py-2 bg-lime-400 border-2 border-black rounded-lg font-medium hover:shadow-[2px_2px_0_0_#000000] transition-all' %>
       <% end %>
     </div>
   </div>

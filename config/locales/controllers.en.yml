@@ -111,6 +111,7 @@ en:
         deletion_updated: "Deletion settings have been updated."
         push_delivery_updated: "Push notification setting has been saved."
         ai_quota_updated: "AI quota default has been updated."
+        assistant_instructions_updated: "The instructions for the assistant have been saved."
         legal_identity_updated: "Operator and legal pages have been saved."
       email_logs:
         date_range_limited: "Date range limited to %{days} days"

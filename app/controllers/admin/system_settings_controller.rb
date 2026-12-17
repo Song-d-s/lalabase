@@ -39,6 +39,12 @@ class Admin::SystemSettingsController < Admin::ApplicationController
     redirect_to admin_system_settings_path
   end
 
+  def update_assistant_instructions
+    texts = params.expect(assistant_instructions: SystemSetting::ASSISTANT_INSTRUCTION_KEYS.keys)
+    SystemSetting.set_assistant_instructions(texts)
+    redirect_to admin_system_settings_path, notice: t('flash.admin.system_settings.assistant_instructions_updated')
+  end
+
   def update_registration
     SystemSetting.set(:allow_registration, params[:allow_registration] == 'true')
 
@@ -129,6 +135,7 @@ class Admin::SystemSettingsController < Admin::ApplicationController
     @grace_period_days = SystemSetting.account_deletion_grace_period_days
     @ai_quota_monthly_credits = SystemSetting.ai_quota_monthly_credits
     @ai_quota_grace_buffer_credits = SystemSetting.ai_quota_grace_buffer_credits
+    @assistant_instructions = SystemSetting.assistant_instructions
     @push_delivery = push_delivery_locals
   end
 

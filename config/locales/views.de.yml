@@ -808,6 +808,13 @@ de:
           status_enabled: Push ist an.
           status_disabled: Push ist aus. Clients können sich nicht für Push anmelden, und es wird nichts gesendet.
           btn_save: Speichern
+        assistant_instructions:
+          title: Zusätzliche Hinweise für den Assistenten
+          intro: Die Hinweise gelten für alle Organisationen und ergänzen die Standardregeln. Bleibt ein Feld leer, gelten für Chats in dieser Sprache nur die Standardregeln.
+          recipient: Geben Sie keine vertraulichen Daten ein. Lalabase sendet den Text an den KI-Anbieter oder den eigenen Endpunkt der jeweiligen Organisation.
+          de: Chats auf Deutsch
+          en: Chats auf Englisch
+          btn_save: Hinweise speichern
         deletion:
           title: Account-Löschung
           grace_period_label: Grace Period (Wartezeit vor endgültiger Löschung)

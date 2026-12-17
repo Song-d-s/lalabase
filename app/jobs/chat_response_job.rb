@@ -452,7 +452,7 @@ class ChatResponseJob < ApplicationJob
     locale = (chat.language.presence || I18n.locale).to_s
     I18n.with_locale(locale) do
       # Plan §7: the persona/style block (persona intent + per-user style level +
-      # injection guard) leads, then the core prompt
+      # instance instructions + injection guard) leads, then the core prompt
       # (role + vision/capabilities-first; style now lives in the per-user
       # directives, §8.1), then the M8.3.8 tool hint. The block varies per
       # chat AND per user and sits BEFORE the stable RAG context, so the provider
@@ -664,9 +664,11 @@ class ChatResponseJob < ApplicationJob
 
   # Plan §7/§8: the chat's persona fragment (its intent lens), then the
   # persistent per-user style directives (technicality + length), then the
-  # injection guard. Rendered in `locale` (the chat's pinned language) — the
-  # caller is already inside I18n.with_locale(locale). The persona fragment is
-  # optional; the style directives and the guard always apply.
+  # instance's instructions for this language, then the injection guard, which
+  # always closes the block. Rendered in `locale` (the chat's pinned language) —
+  # the caller is already inside I18n.with_locale(locale). The persona fragment
+  # and the instructions are optional; the style directives and the guard
+  # always apply.
   def persona_and_style_block(chat, locale, acting_user: nil)
     # ONE resolve of the acting person's preference row per answer. The persona
     # and the two style levels are three fields of the SAME row, so resolving it
@@ -676,6 +678,7 @@ class ChatResponseJob < ApplicationJob
     [
       resolved_persona_fragment(chat, locale, preference: preference),
       style_directives(preference),
+      SystemSetting.assistant_instructions_for(locale),
       I18n.t('jobs.ai_chat.injection_guard')
     ].reject(&:blank?).join("\n\n")
   end

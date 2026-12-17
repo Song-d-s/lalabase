@@ -115,6 +115,7 @@ de:
         deletion_updated: "Löschungseinstellungen wurden aktualisiert."
         push_delivery_updated: "Einstellung für Push-Mitteilungen wurde gespeichert."
         ai_quota_updated: "KI-Kontingent-Standard wurde aktualisiert."
+        assistant_instructions_updated: "Die Hinweise für den Assistenten wurden gespeichert."
         legal_identity_updated: "Betreiber und Rechtsseiten wurden gespeichert."
       email_logs:
         date_range_limited: "Datumsbereich auf %{days} Tage begrenzt"
