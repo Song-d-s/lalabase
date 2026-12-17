@@ -3,7 +3,6 @@ en:
     organisations:
       panel:
         since: "Since %{date}"
-        close: Close sidebar
         overview: Overview
         quota: AI quota
         features: Features
@@ -23,8 +22,6 @@ en:
         tier: Tier
         unavailable: This AI connection is unavailable for chat.
         details: Full details and subdomain
-        saved: Saved
-        revert: Discard
       panel_quota:
         usage: "Usage in %{month}"
         used: "Currently %{used} of %{limit} credits"

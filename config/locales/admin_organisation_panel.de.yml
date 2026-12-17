@@ -3,7 +3,6 @@ de:
     organisations:
       panel:
         since: "Seit %{date}"
-        close: Seitenleiste schließen
         overview: Übersicht
         quota: KI-Kontingent
         features: Funktionen
@@ -23,8 +22,6 @@ de:
         tier: Stufe
         unavailable: Dieser KI-Zugang ist für den Chat nicht verfügbar.
         details: Alle Details und Subdomain
-        saved: Gespeichert
-        revert: Verwerfen
       panel_quota:
         usage: "Verbrauch im %{month}"
         used: "Aktuell %{used} von %{limit} Credits"

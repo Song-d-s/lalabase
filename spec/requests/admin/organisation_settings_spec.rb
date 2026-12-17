@@ -7,7 +7,7 @@ RSpec.describe 'Organisation settings in the admin directory', :ci_guard, type: 
   let(:organisation) do
     create(:organisation, code_indexing_enabled: true, ai_quota_credits_override: 10, ai_quota_buffer_override: 5)
   end
-  let(:frame_headers) { { 'Turbo-Frame' => 'admin_organisation_panel' } }
+  let(:frame_headers) { { 'Turbo-Frame' => 'admin_directory_panel' } }
   let(:save_path) { update_settings_admin_organisation_path(organisation) }
 
   def sign_in_operator
@@ -16,7 +16,7 @@ RSpec.describe 'Organisation settings in the admin directory', :ci_guard, type: 
   end
 
   def panel
-    Nokogiri::HTML(response.body).at_css('turbo-frame#admin_organisation_panel')
+    Nokogiri::HTML(response.body).at_css('turbo-frame#admin_directory_panel')
   end
 
   def submit_panel(attributes)
@@ -63,7 +63,10 @@ RSpec.describe 'Organisation settings in the admin directory', :ci_guard, type: 
 
       expect(response).to have_http_status(:ok)
       expect(response.media_type).to eq('text/html')
-      expect(panel.at_css('[data-saved="true"]')).to be_present
+      # The answer carries the row of the list as it is now.
+      row = panel.at_css('template[data-admin-directory-target="row"] tr')
+      expect(row['data-id']).to eq(organisation.id)
+      expect(row.at_css('td[data-column="features"]').text).to eq('Datenimport, Assistent')
       expect(panel.at_css('#org-usage').text).to eq(I18n.t('admin.organisations.panel_quota.used', used: 0, limit: 16))
       expect(organisation.reload).to have_attributes(data_import_enabled: true, assistant_enabled: true,
                                                      code_indexing_enabled: false, ai_quota_buffer_override: 6)
@@ -124,7 +127,7 @@ RSpec.describe 'Organisation settings in the admin directory', :ci_guard, type: 
     submit_panel(assistant_enabled: '1')
 
     expect(response).to have_http_status(:ok)
-    expect(panel.at_css('#org-errors')).to be_nil
+    expect(panel.at_css('#dir-errors')).to be_nil
     expect(organisation.reload).to have_attributes(assistant_enabled: true, embedding_provider: 'cohere')
   end
 
@@ -151,11 +154,12 @@ RSpec.describe 'Organisation settings in the admin directory', :ci_guard, type: 
     switch = panel.at_css('#org-assistant')
     expect(switch['checked']).to be_present
     expect(switch['data-original']).to eq('0')
-    expect(panel.at_css('#org-panel')['data-features']).to eq('code')
+    # Nothing was saved, so the list keeps its row.
+    expect(panel.at_css('template')).to be_nil
     # The quota error opens the quota tab.
-    expect(panel.at_css('#org-quotaTab')['aria-selected']).to eq('true')
-    expect(panel.at_css('#org-quota')['hidden']).to be_nil
-    expect(panel.at_css('#org-overview')['hidden']).to be_present
+    expect(panel.at_css('#dir-tab-quota')['aria-selected']).to eq('true')
+    expect(panel.at_css('#dir-section-quota')['hidden']).to be_nil
+    expect(panel.at_css('#dir-section-overview')['hidden']).to be_present
     expect(organisation.reload).to have_attributes(assistant_enabled: false, ai_quota_credits_override: 10,
                                                    ai_quota_buffer_override: 5)
   end
@@ -165,9 +169,9 @@ RSpec.describe 'Organisation settings in the admin directory', :ci_guard, type: 
     submit_panel(assistant_enabled: 'maybe')
 
     expect(response).to have_http_status(:unprocessable_content)
-    expect(panel.at_css('#org-overviewTab')['aria-selected']).to eq('true')
-    expect(panel.at_css('#org-quota')['hidden']).to be_present
-    expect(panel.at_css('#org-errors').text).to include(Organisation.human_attribute_name(:assistant_enabled))
+    expect(panel.at_css('#dir-tab-overview')['aria-selected']).to eq('true')
+    expect(panel.at_css('#dir-section-quota')['hidden']).to be_present
+    expect(panel.at_css('#dir-errors').text).to include(Organisation.human_attribute_name(:assistant_enabled))
   end
 
   it 'accepts the largest override the column holds' do

@@ -1,10 +1,10 @@
-<% panel = turbo_frame_tag 'admin_organisation_panel' do %>
+<% panel = turbo_frame_tag Admin::DirectoryHelper::DIRECTORY_FRAME do %>
   <%= render 'panel', organisation: @organisation, routing: @ai_routing, ledger: @ai_quota_ledger, saved: @saved %>
 <% end %>
 <% if turbo_frame_request? %>
   <%= panel %>
 <% else %>
-  <%= render layout: 'workspace', locals: { standalone: true } do %>
+  <%= render layout: 'admin/directory/workspace', locals: { standalone: true, load_failure: t('admin.organisations.directory.load_failure') } do %>
     <%= panel %>
   <% end %>
 <% end %>

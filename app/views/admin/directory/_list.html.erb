@@ -1,0 +1,48 @@
+<%# locals: (key:, title:, count:, columns:, filters:, texts:, heading: nil) %>
+<%# The block draws the rows, each through admin/directory/row. heading: what stands at the end of the title line.
+    texts: search, empty (no row at all), no_hits (none that matches). %>
+<section class="dir-list" aria-labelledby="dir-title" data-controller="admin-directory-list"
+         data-action="click@window->admin-directory-list#dismiss keydown.esc->admin-directory-list#escape
+                      admin-directory:saved@window->admin-directory-list#saved"
+         data-storage-key="admin.<%= key %>.columns.<%= current_user.id %>">
+  <header class="dir-title">
+    <h1 id="dir-title"><%= title %></h1>
+    <span id="dir-count"><%= count %></span>
+    <%= heading %>
+  </header>
+  <%= render 'admin/directory/tools', columns: columns, filters: filters, search: texts.fetch(:search) %>
+  <div class="dir-table-wrap">
+    <table class="list-table w-full" aria-labelledby="dir-title">
+      <thead>
+        <tr>
+          <% columns.each do |column| %>
+            <%= tag.th scope: 'col', class: 'column-head', data: { column: column.key }, hidden: !column.default do %>
+              <button type="button" data-action="admin-directory-list#sort">
+                <%= column.label %>
+                <i class="bi" aria-hidden="true"></i>
+              </button>
+            <% end %>
+          <% end %>
+          <th class="column-head" aria-hidden="true"></th>
+        </tr>
+      </thead>
+      <tbody><%= yield %></tbody>
+    </table>
+  </div>
+  <%= tag.div id: 'dir-empty', hidden: count.positive? do %>
+    <% if count.zero? %>
+      <%= texts.fetch(:empty) %>
+    <% else %>
+      <strong><%= texts.fetch(:no_hits) %></strong>
+      <button type="button" class="dir-tool" data-action="admin-directory-list#reset"><%= t('admin.directory.reset_all') %></button>
+    <% end %>
+  <% end %>
+  <footer class="dir-pages" hidden>
+    <span id="dir-range" role="status" data-template="<%= t('admin.directory.range') %>"></span>
+    <nav aria-label="<%= t('admin.directory.pages') %>" data-action="click->admin-directory-list#paginate">
+      <button type="button" data-step="-1" aria-label="<%= t('admin.directory.previous') %>"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
+      <span id="dir-page-numbers"></span>
+      <button type="button" data-step="1" aria-label="<%= t('admin.directory.next') %>"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+    </nav>
+  </footer>
+</section>

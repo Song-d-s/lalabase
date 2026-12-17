@@ -19,7 +19,8 @@
     <% end %>
   </p>
 </section>
-<section class="section">
+<section class="section" data-controller="admin-ai-quota-total"
+         data-action="input->admin-ai-quota-total#draw admin-directory:refreshed@window->admin-ai-quota-total#draw">
   <h3><%= t('.monthly_limit') %></h3>
   <div class="budget">
     <% fields = { budget: [:ai_quota_credits_override, :ai_quota_monthly_credits],
@@ -33,12 +34,12 @@
         <%= form.number_field attribute, id: "org-#{key}", min: 0, max: Organisation::MAX_QUOTA_CREDITS, step: 1,
                                          inputmode: 'numeric', placeholder: t('.standard', value: number_with_delimiter(default)),
                                          aria: { describedby: 'org-hint' },
-                                         data: { default: default, original: original.to_s } %>
+                                         data: { default: default, original: original.to_s, admin_ai_quota_total_target: 'field' } %>
       </label>
     <% end %>
   </div>
   <p id="org-hint" class="hint"><%= t('.hint') %></p>
-  <p id="org-limit" aria-live="polite" data-current-label="<%= t('.limit', limit: '%{limit}') %>"
+  <p id="org-limit" aria-live="polite" data-admin-ai-quota-total-target="total" data-current-label="<%= t('.limit', limit: '%{limit}') %>"
      data-pending-label="<%= t('.pending', limit: '%{limit}') %>" data-invalid-label="<%= t('.invalid') %>">
     <%= t('.limit', limit: number_with_delimiter(ledger.hard_limit)) %>
   </p>
