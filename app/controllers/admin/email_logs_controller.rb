@@ -175,9 +175,11 @@ module Admin
       @narrowed_by[:date_from] = MAX_DATE_RANGE_DAYS.days.ago.to_date
     end
 
+    # A text Date.parse cannot read is no date. Over 128 characters it raises a
+    # plain ArgumentError, of which Date::Error is only a part.
     def date_param(key)
       Date.parse(params[key]) if params[key].is_a?(String)
-    rescue Date::Error
+    rescue ArgumentError
       nil
     end
 

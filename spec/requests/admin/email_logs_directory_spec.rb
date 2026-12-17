@@ -46,9 +46,12 @@ RSpec.describe 'Admin::EmailLogs directory', :ci_guard, type: :request do
         .to eq('date_from' => Date.current.iso8601, 'search' => 'ADA', 'status' => 'failed')
     end
 
+    # Date.parse refuses a text over 128 characters with a plain ArgumentError, not a Date::Error.
+    long_date = "#{Date.current.iso8601}#{' ' * 130}"
+
     [{ status: 'nonsense' }, { status: ['failed'] }, { date_from: 'someday' }, { date_to: { a: 'b' } },
-     { search: ['x'] }, { search: '   ' }].each do |params|
-      it "takes #{params} for no filter" do
+     { date_from: long_date }, { search: ['x'] }, { search: '   ' }].each do |params|
+      it "takes #{params.transform_values { |value| value.is_a?(String) ? value.strip : value }} for no filter" do
         log = mail(:delivered)
 
         get admin_email_logs_path, params: params
@@ -57,6 +60,15 @@ RSpec.describe 'Admin::EmailLogs directory', :ci_guard, type: :request do
         expect(listed).to eq([log.id])
         expect(page.css('.dir-filters-active a')).to be_empty
       end
+    end
+
+    it 'exports without a date it cannot read' do
+      log = mail(:delivered)
+
+      get export_admin_email_logs_path, params: { date_to: long_date }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include(log.id)
     end
 
     it 'reads a percent sign in a search as itself' do
