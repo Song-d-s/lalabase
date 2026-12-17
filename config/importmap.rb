@@ -31,6 +31,8 @@ pin 'page_outline', to: 'lib/page_outline.js'
 pin 'rich_text_embed_accept', to: 'lib/rich_text_embed_accept.js'
 pin 'rich_text_zoom', to: 'lib/rich_text_zoom.js'
 pin 'form_snapshot', to: 'lib/form_snapshot.js'
+# Cancels Turbo's restore visit for a page that keeps itself on Back (members workspace, billing form).
+pin 'turbo_restore_visit', to: 'lib/turbo_restore_visit.js'
 pin 'filter_bar/utils', to: 'lib/filter_bar/utils.js'
 pin 'filter_bar/url_builder', to: 'lib/filter_bar/url_builder.js'
 pin 'filter_bar/menu_renderer', to: 'lib/filter_bar/menu_renderer.js'

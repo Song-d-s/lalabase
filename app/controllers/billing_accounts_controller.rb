@@ -40,7 +40,9 @@ class BillingAccountsController < ApplicationController
     @detail = @rows.find { |row| row.account.to_param == params[:id] }
     # Authorize the exact record we render. An account whose last organisation
     # has moved is still accessible by direct link but absent from the list.
-    @account = @detail&.account || Account.find(params[:id])
+    # Loaded like the list's accounts, so the amount and #active_discount read
+    # the discounts once.
+    @account = @detail&.account || Account.includes(:organisations, :discounts).find(params[:id])
     authorize @account, :show_overview?
     @detail ||= summaries.row_for(@account)
     @active_discount = active_discount

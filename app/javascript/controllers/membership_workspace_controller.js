@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
+import { cancelRestoreVisit } from "turbo_restore_visit"
 
 export default class extends Controller {
   static targets = ["layout", "panel", "close"]
@@ -82,16 +83,9 @@ export default class extends Controller {
     if (leave && window.location.pathname !== this.listPath) return
 
     // Turbo may already have started restoring the page on popstate.
-    // Let only the workspace render a change within this list.
-    const visit = window.Turbo.navigator.currentVisit
-    if (visit?.action === "restore") {
-      // cancel() stops rendering, but only a completed Drive visit would
-      // clear the page's busy state. The frame manages its own indicator.
-      visit.cancel()
-      visit.adapter.hideVisitProgressBar()
-      document.documentElement.removeAttribute("aria-busy")
-      document.documentElement.removeAttribute("data-turbo-visit-direction")
-    }
+    // Let only the workspace render a change within this list; the frame
+    // manages its own indicator.
+    cancelRestoreVisit()
     event.stopImmediatePropagation()
     if (!leave) {
       // popstate fires after the browser moved. Preserve the declined

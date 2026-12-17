@@ -14,14 +14,13 @@
 .billing-accounts__cost { width: 28%; }
 .billing-accounts__status { width: 25%; }
 .billing-accounts__price, .billing-accounts__warning { display: none; }
-.billing-accounts__list tr:has([aria-current]) { background-color: rgb(var(--selected-row)); }
 .billing-accounts__list [aria-current] { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .billing-accounts__list tr:focus-within { outline: 2px solid rgb(var(--ink)); outline-offset: -2px; }
 .billing-accounts__fields dt { font-size: 0.8125rem; color: rgb(var(--cream-600)); }
 .billing-accounts__fields dd + dt { margin-top: 0.625rem; }
 
 @media (hover: hover) and (pointer: fine) {
-  .billing-accounts__list tbody tr:not(:has([aria-current])):hover { background-color: rgb(var(--cream-200) / 0.7); }
+  .billing-accounts__list tbody tr:not(.selected-row):hover { background-color: rgb(var(--cream-200) / 0.7); }
   .billing-accounts__list a:hover { text-decoration: underline; }
 }
 @container (max-width: 42rem) {

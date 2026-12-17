@@ -61,8 +61,12 @@ module BillingAccounts
       contract.present? || @account.app_seats.exists?
     end
 
+    # Asked before and after a write; giving or releasing a seat never changes
+    # the contract, so one read per request is enough.
     def contract
-      AppSeats::Contract.standing_for(@account)
+      return @contract if defined?(@contract)
+
+      @contract = AppSeats::Contract.standing_for(@account)
     end
 
     # How long the app goes on is said only while a contract stands: without

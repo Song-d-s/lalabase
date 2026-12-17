@@ -47,8 +47,8 @@ module Subscriptions
       # promised. Today that is the normal state, not an edge case -- it holds
       # for every account on production.
       #
-      # Same order as the billing hub itself, so the row and the page it links to
-      # cannot say different things about the same account.
+      # The open account renders this same state (billing_accounts/_costs), so
+      # the row and the detail cannot say different things about one account.
       def state
         return :undecided if amount.billing_start_undecided?
         return :no_seats if amount.no_billable_seats?

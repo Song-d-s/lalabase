@@ -1,5 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 import { snapshotEntries, VOLATILE_FIELDS } from "form_snapshot"
+import { cancelRestoreVisit } from "turbo_restore_visit"
 
 // Country-driven field behaviour on the billing form
 // (doc/billing_stammdaten_plan.md §9).
@@ -65,9 +66,13 @@ export default class extends Controller {
   // silence the guard while the request is in flight or after a failure.
   response({ detail: { fetchResponse } }) {
     if (fetchResponse.succeeded && fetchResponse.redirected && fetchResponse.location.href === this.element.action) {
-      this.stored = this.submitted
-      this.unsavedValue = false
+      this.takeAsStored(this.submitted)
     }
+  }
+
+  takeAsStored(snapshot) {
+    this.stored = snapshot
+    this.unsavedValue = false
   }
 
   guardVisit(event) {
@@ -79,8 +84,7 @@ export default class extends Controller {
     const link = event.target.closest("a[data-turbo-method]")
     if (link?.pathname !== this.logoutValue || !this.changed) return
     if (window.confirm(this.discardValue)) {
-      this.stored = this.snapshot()
-      this.unsavedValue = false
+      this.takeAsStored(this.snapshot())
       return
     }
     event.preventDefault()
@@ -109,14 +113,8 @@ export default class extends Controller {
 
   keepForm(event) {
     event.stopImmediatePropagation()
-    // As in the members workspace, Turbo may already have started the
-    // restore visit on this very popstate. Stop its pending render too.
-    const visit = window.Turbo.navigator.currentVisit
-    if (visit?.action !== "restore") return
-    visit.cancel()
-    visit.adapter.hideVisitProgressBar()
-    document.documentElement.removeAttribute("aria-busy")
-    document.documentElement.removeAttribute("data-turbo-visit-direction")
+    // Turbo may already have started the restore visit on this very popstate.
+    cancelRestoreVisit()
   }
 
   guardUnload(event) {

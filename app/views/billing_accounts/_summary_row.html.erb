@@ -12,11 +12,12 @@
                t("views.billing_accounts.row.state.#{row.state}")
              end %>
 <% end %>
-<tr class="relative">
+<% selected = row == detail %>
+<tr class="<%= class_names('relative', 'selected-row': selected) %>">
   <td>
     <div class="py-2">
       <%= link_to account.name, billing_account_path(account), id: dom_id(account, :billing_link),
-                  aria: { current: ('page' if row == detail) },
+                  aria: { current: ('page' if selected) },
                   class: 'font-medium after:absolute after:inset-0',
                   data: { billing_accounts_target: 'row', turbo_action: (detail ? 'replace' : 'advance') } %>
       <% unless names == [account.name] %>
