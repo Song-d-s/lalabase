@@ -570,6 +570,15 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
       expect(last_line(group.id)).to eq('Ada Autorin: Hallo Team')
     end
 
+    it 'names exactly two other people without a rest and still credits the author among them' do
+      group = started_by(ada, recipients: [ben, finn], title: 'Zu dritt', body: 'Hallo ihr zwei')
+      as(ben).get list_path(locale: 'de')
+
+      expect(row(group.id).css('.neo-user-avatar').map(&:text)).to eq([ada.initials, finn.initials])
+      expect(row(group.id).at_css('.people-row__sub').text.strip).to eq("#{ada.display_name} und #{finn.display_name}")
+      expect(last_line(group.id)).to eq('Ada Autorin: Hallo ihr zwei')
+    end
+
     it 'keeps every name in the accessible label of an untitled group' do
       group = started_by(ada, recipients: [ben, cleo, dora], body: 'Hallo Team')
       as(ben).get list_path(locale: 'de')
