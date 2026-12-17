@@ -390,45 +390,17 @@ en:
       prompt_personas_desc: Manage prompt personas
     organisations:
       ai_routing:
-        source_package: Package
-        source_byok: Own credentials
-        source_system: System credentials
-        source_none: No credential
         broken_hint: This credential cannot serve chat (disabled, wrong purpose or no endpoint) — every call fails.
         model_default: Provider default model
       index:
-        ago: "%{time} ago"
-        description: Management of all organisations in the system
         no_organisations: No organisations available
         data_import_off: "Off"
         data_import_on: "On"
-        toggle_data_import: Toggle
-        toggle_data_import_confirm: "Toggle data import for %{name}?"
         code_indexing_off: "Off"
         code_indexing_on: "On"
-        toggle_code_indexing: Toggle
-        toggle_code_indexing_confirm: "Toggle code indexing for %{name}?"
         assistant_off: "Off"
         assistant_on: "On"
-        toggle_assistant: Toggle
-        toggle_assistant_confirm: "Toggle assistant for %{name}?"
-        stats:
-          costs_30d: Costs (30d)
-          own_credentials: Own Credentials
-          routing_split: "Package: %{package} · System: %{system}"
-          tokens_30d: Tokens (30d)
-          total: Total
-        table:
-          ai_routing: AI in use
-          created: Created
-          members: Members
-          data_import: Data import
-          assistant: Assistant
-          organisation: Organisation
-          code_indexing: Code index
-        table_title: All Organisations
         title: Organisations
-        details: Quota
       show:
         breadcrumb_organisations: Organisations
         ai_status: AI status

@@ -115,6 +115,16 @@ RSpec.describe 'Organisation settings in the admin directory', :ci_guard, type: 
     expect(organisation.reload).to have_attributes(assistant_enabled: true, ai_quota_buffer_override: -1)
   end
 
+  it 'lets the detail form change the budget although it sends back a legacy buffer unchanged' do
+    sign_in_operator
+    organisation.update_columns(ai_quota_buffer_override: -1)
+    patch admin_organisation_path(organisation),
+          params: { organisation: { ai_quota_credits_override: '12', ai_quota_buffer_override: '-1' } }
+
+    expect(response).to redirect_to(admin_organisation_path(organisation))
+    expect(organisation.reload).to have_attributes(ai_quota_credits_override: 12, ai_quota_buffer_override: -1)
+  end
+
   it 'preserves the proposed changes for correction but uses the persisted limit for consumption on a failed save' do
     sign_in_operator
     expect(AiQuotaResumeJob).not_to receive(:perform_later)

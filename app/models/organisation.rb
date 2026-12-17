@@ -235,14 +235,15 @@ class Organisation < ApplicationRecord
   ADMIN_QUOTA_FIELDS = %i[ai_quota_credits_override ai_quota_buffer_override].freeze
   ADMIN_FEATURE_FLAGS = %i[data_import_enabled code_indexing_enabled assistant_enabled].freeze
 
+  # Only what a save changes is checked: a legacy value clamped by QuotaLedger
+  # must not block an unrelated change, whichever form sends it back unchanged.
   ADMIN_QUOTA_FIELDS.each do |key|
-    # A legacy value clamped by QuotaLedger must not block an unrelated change.
-    validates key, on: :admin_settings, if: :"#{key}_came_from_user?", allow_nil: true,
+    validates key, on: :admin_settings, if: :"will_save_change_to_#{key}?", allow_nil: true,
                    numericality: { only_integer: true, greater_than_or_equal_to: 0, less_than_or_equal_to: MAX_QUOTA_CREDITS }
   end
 
   validates_each(*ADMIN_FEATURE_FLAGS, on: :admin_settings) do |org, key, _value|
-    next unless org.public_send(:"#{key}_came_from_user?")
+    next unless org.public_send(:"will_save_change_to_#{key}?")
 
     # Rails casts almost any non-empty string to true. A malformed checkbox
     # must never enable a feature.

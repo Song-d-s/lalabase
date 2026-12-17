@@ -41,4 +41,6 @@ en:
         pending: "After saving · %{limit} credits"
         invalid: Enter whole numbers of 0 or more for the budget and buffer.
         history: Previous months
-        credits: "%{value} credits"
+        credits:
+          one: "%{value} credit"
+          other: "%{value} credits"

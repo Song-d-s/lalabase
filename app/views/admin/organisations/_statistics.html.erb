@@ -1,6 +1,6 @@
 <%# locals: (stats:) %>
 <% scope = 'admin.organisations.directory' %>
-<% counts = organisation_source_counts(stats) %>
+<% counts = organisation_source_counts(stats[:sources]) %>
 <details class="org-menu org-statistics" data-action="toggle->admin-organisation-list#toggleMenu">
   <summary class="plain" aria-label="<%= t("#{scope}.statistics") %>" title="<%= t("#{scope}.statistics") %>">
     <i class="bi bi-bar-chart-line" aria-hidden="true"></i>

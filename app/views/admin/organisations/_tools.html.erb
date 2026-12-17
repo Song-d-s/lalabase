@@ -25,7 +25,7 @@
       <label class="field" for="org-feature">
         <span><%= t("#{scope}.active") %></span>
         <select id="org-feature">
-          <option value=""><%= t('admin.organisations.index.table_title') %></option>
+          <option value=""><%= t("#{scope}.all_features") %></option>
           <% organisation_feature_attributes.each_key do |key| %>
             <option value="<%= key %>"><%= organisation_column_label(key) %></option>
           <% end %>

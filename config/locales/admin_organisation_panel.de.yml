@@ -41,4 +41,6 @@ de:
         pending: "Nach dem Speichern · %{limit} Credits"
         invalid: Bitte gib für Budget und Puffer gültige ganze Zahlen ab 0 ein.
         history: Verbrauch der Vormonate
-        credits: "%{value} Credits"
+        credits:
+          one: "%{value} Credit"
+          other: "%{value} Credits"

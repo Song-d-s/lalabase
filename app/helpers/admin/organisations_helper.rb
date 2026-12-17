@@ -3,8 +3,10 @@
 module Admin
   module OrganisationsHelper
     DEFAULT_COLUMNS = %i[name members source features].freeze
-    FEATURE_ATTRIBUTES = { imports: :data_import_enabled, code: :code_indexing_enabled, assistant: :assistant_enabled }.freeze
+    # The column keys of the three switches, in the order the model lists them.
+    FEATURE_ATTRIBUTES = %i[imports code assistant].zip(::Organisation::ADMIN_FEATURE_FLAGS).to_h.freeze
     COLUMNS = (DEFAULT_COLUMNS + %i[created provider model] + FEATURE_ATTRIBUTES.keys).freeze
+    SOURCES = %i[byok package system none].freeze
 
     def organisation_columns
       COLUMNS
@@ -22,12 +24,9 @@ module Admin
       FEATURE_ATTRIBUTES
     end
 
+    # The switches as stored, so a panel that failed to save names the saved state.
     def organisation_features(organisation)
-      {
-        imports: organisation.data_import_enabled?,
-        code: organisation.code_indexing?,
-        assistant: organisation.assistant_enabled?
-      }.select { |_, enabled| enabled }.keys
+      FEATURE_ATTRIBUTES.filter_map { |key, attribute| key if organisation.attribute_in_database(attribute) }
     end
 
     def organisation_access(source)
@@ -42,25 +41,23 @@ module Admin
           t('admin.organisations.directory.no_features'),
         created: l(organisation.created_at.to_date),
         provider: routing.label.presence || '–',
-        model: organisation_chat_model(routing)
+        model: organisation_chat_model(routing) || '–'
       }.merge(FEATURE_ATTRIBUTES.keys.index_with do |key|
         t(features.include?(key) ? 'admin.organisations.directory.enabled' : 'admin.organisations.directory.disabled')
       end)
     end
 
-    def organisation_source_counts(stats)
-      counts = { byok: stats[:with_own_credentials], package: stats[:with_package], system: stats[:using_system_credentials] }
-      missing = stats[:total_orgs] - counts.values.sum
-      counts[:none] = missing if missing.positive?
-      counts
-    end
-
-    private
-
+    # Without a resolution there is no model: a provider default under "no access"
+    # would read as a working fallback that does not exist.
     def organisation_chat_model(routing)
-      return '–' if routing.source == :none
+      return if routing.source == :none
 
       routing.model.presence || t('admin.organisations.ai_routing.model_default')
+    end
+
+    # One entry per source of every organisation; "none" only when one has no access.
+    def organisation_source_counts(sources)
+      SOURCES.index_with { |source| sources.fetch(source, 0) }.reject { |source, count| source == :none && count.zero? }
     end
   end
 end

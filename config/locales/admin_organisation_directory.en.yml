@@ -8,6 +8,7 @@ en:
         filter_title: "Filters"
         active: "Active feature"
         all_sources: "All sources"
+        all_features: "All organisations"
         no_features: "None"
         feature_count: "%{count} features"
         broken: "AI access unavailable"

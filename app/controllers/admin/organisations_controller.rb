@@ -135,9 +135,7 @@ module Admin
     end
 
     # Shared body of the per-org operator switches: flip the boolean, redirect back to
-    # the list, name the RESULTING state in the flash. The state label is read from the
-    # same index translations the column badge uses, so flash and badge can never tell
-    # different stories about the same organisation.
+    # the list, name the RESULTING state in the flash.
     def toggle_flag!(attribute, label_prefix:, flash_key:)
       organisation = Admin::Organisation.find(params[:id])
       predicate = :"#{attribute}?"
@@ -155,12 +153,8 @@ module Admin
     # with orgs on the plain system credential — two different recipients under
     # one number.
     def build_ai_stats
-      sources = @ai_routing_by_org_id.values.map(&:source)
       {
-        total_orgs: @organisations.size,
-        with_own_credentials: sources.count(:byok),
-        with_package: sources.count(:package),
-        using_system_credentials: sources.count(:system),
+        sources: @ai_routing_by_org_id.values.map(&:source).tally,
         total_usage_30d: Admin::AiUsage.recent(30).sum(:tokens_used),
         total_cost_30d: Admin::AiUsage.recent(30).sum(:cost_cents)
       }

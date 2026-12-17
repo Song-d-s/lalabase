@@ -1,7 +1,7 @@
 <%# locals: (organisation:, routing:, ledger:, saved:) %>
 <% features = organisation_feature_attributes %>
-<% active = features.filter_map { |key, attribute| key if organisation.attribute_in_database(attribute) } %>
-<% quota_error = organisation.errors.include?(:ai_quota_credits_override) || organisation.errors.include?(:ai_quota_buffer_override) %>
+<% active = organisation_features(organisation) %>
+<% quota_error = Organisation::ADMIN_QUOTA_FIELDS.any? { |field| organisation.errors.include?(field) } %>
 <% close_data = { action: 'click->admin-organisations#close', turbo_frame: '_top' } %>
 <aside id="org-panel" class="org-panel" tabindex="-1" aria-labelledby="org-name" data-admin-organisations-target="panel"
        data-id="<%= organisation.id %>" data-name="<%= organisation.name %>" data-features="<%= active.join(' ') %>" data-saved="<%= saved %>">
@@ -60,8 +60,8 @@
             <% if routing.label.present? %>
               <div><dt><%= t('.provider') %></dt><dd><%= routing.label %></dd></div>
             <% end %>
-            <% unless routing.source == :none %>
-              <div><dt><%= t('.model') %></dt><dd><%= routing.model.presence || t('admin.organisations.ai_routing.model_default') %></dd></div>
+            <% if (model = organisation_chat_model(routing)) %>
+              <div><dt><%= t('.model') %></dt><dd><%= model %></dd></div>
             <% end %>
             <% if routing.package %>
               <div><dt><%= t('.sources.package') %></dt><dd><%= routing.package.name %></dd></div>

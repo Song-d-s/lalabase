@@ -8,6 +8,7 @@ de:
         filter_title: "Filtern"
         active: "Aktive Funktion"
         all_sources: "Alle Zugänge"
+        all_features: "Alle Organisationen"
         no_features: "Keine"
         feature_count: "%{count} Funktionen"
         broken: "KI-Zugang fehlerhaft"
