@@ -11,6 +11,8 @@ function setup() {
   let now = Date.parse('2026-09-18T10:00:00Z')
   const listeners = new Map()
   const calls = []
+  const timers = new Map()
+  let nextTimer = 1
   const token = { content: 'old' }
   const input = { value: 'old' }
   const document = {
@@ -28,7 +30,8 @@ function setup() {
   const Controller = runInNewContext(`${source}\nSessionTimeoutController`, {
     Controller: class {}, document, window, URL, AbortController,
     Date: class extends Date { static now() { return now } },
-    setInterval: () => 1, clearInterval: () => {}, setTimeout: () => 2, clearTimeout: () => {},
+    setInterval: () => 1, clearInterval: () => {}, 
+    setTimeout: (fn, ms) => { timers.set(nextTimer, { fn, ms }); return nextTimer++ }, clearTimeout: id => timers.delete(id),
     fetch: async (...args) => { calls.push(args); return response }
   })
   const controller = new Controller()
@@ -42,8 +45,174 @@ function setup() {
     accountChangedTarget: {},
   })
   return { controller, document, window, listeners, calls, response, token, input,
+    // Fires the timers that are due within `ms`, without moving the clock of the page.
+    fire: ms => { for (const [id, timer] of [...timers]) if (timer.ms <= ms) { timers.delete(id); timer.fn() } },
     advance: ms => { now += ms }, flush: () => new Promise(resolve => setImmediate(resolve)) }
 }
+
+// A form whose requestSubmit goes through the guard again, as the browser's does.
+function formOf(h) {
+  const form = { isConnected: true, sent: [] }
+  form.submit = (submitter = null) => {
+    let prevented = false
+    h.listeners.get('submit')({ target: form, submitter,
+      preventDefault: () => { prevented = true }, stopImmediatePropagation() {} })
+    if (!prevented) form.sent.push(submitter)
+    return !prevented
+  }
+  form.requestSubmit = form.submit
+  return form
+}
+
+function heldAnswer(h) {
+  const answer = h.response.json
+  let finish
+  h.response.json = () => new Promise(resolve => { finish = resolve })
+  return async (data) => { h.response.json = answer; finish(data || await answer()); await h.flush() }
+}
+
+test('a form sent while the first check is under way goes out once the check has passed', async () => {
+  const h = setup()
+  const answer = heldAnswer(h)
+  h.controller.connect()
+  await h.flush()
+  const form = formOf(h)
+  const button = { form, isConnected: true }
+  assert.equal(form.submit(button), false, 'held until the token of the form is known to be good')
+  assert.deepEqual(form.sent, [])
+  assert.equal(h.controller.modalTarget.open, false, 'a check of ordinary length opens no dialog')
+  await answer()
+  assert.deepEqual(form.sent, [button], 'sent once, by the button that was pressed')
+  assert.equal(h.calls.length, 1)
+  h.advance(30001)
+  await h.controller.checkSession()
+  assert.equal(form.sent.length, 1, 'a later check sends nothing again')
+})
+
+test('a form sent after the last check went stale is checked first and then goes out', async () => {
+  const h = setup()
+  h.controller.connect()
+  await h.flush()
+  h.advance(31000)
+  const form = formOf(h)
+  assert.equal(form.submit(), false)
+  await h.flush()
+  assert.deepEqual(form.sent, [null])
+  assert.equal(h.calls.length, 2)
+})
+
+test('a form sent twice while it is held goes out once, two forms both go out', async () => {
+  const h = setup()
+  const answer = heldAnswer(h)
+  h.controller.connect()
+  await h.flush()
+  const [form, other] = [formOf(h), formOf(h)]
+  const [first, second] = [{ form, isConnected: true }, { form, isConnected: true }]
+  form.submit(first)
+  other.submit()
+  form.submit(second)
+  await answer()
+  assert.deepEqual(form.sent, [second])
+  assert.deepEqual(other.sent, [null])
+})
+
+test('a held form that left the page, or whose button did, is not sent by what is gone', async () => {
+  const h = setup()
+  const answer = heldAnswer(h)
+  h.controller.connect()
+  await h.flush()
+  const [gone, redrawn] = [formOf(h), formOf(h)]
+  gone.submit()
+  gone.isConnected = false
+  redrawn.submit({ form: null, isConnected: false })
+  await answer()
+  assert.deepEqual(gone.sent, [])
+  assert.deepEqual(redrawn.sent, [], 'without its button the form would say something else')
+})
+
+test('a held form is dropped when the session is over, and stays unsent after signing in again', async () => {
+  const h = setup()
+  h.controller.connect()
+  await h.flush()
+  h.advance(31000)
+  h.response.ok = false
+  h.response.status = 401
+  const form = formOf(h)
+  form.submit()
+  await h.flush()
+  assert.equal(h.controller.expiredTarget.hidden, false)
+  h.response.ok = true
+  h.response.status = 200
+  await h.controller.checkSession()
+  assert.equal(h.controller.modalTarget.open, false)
+  assert.deepEqual(form.sent, [], 'the draft is there, sending it is said again')
+})
+
+test('a held form of another account is never sent', async () => {
+  const h = setup()
+  h.controller.connect()
+  await h.flush()
+  h.advance(31000)
+  const answer = h.response.json
+  h.response.json = async () => ({ user_id: 'other-user', csrf_token: 'wrong', expires_at: h.controller.expiresAtValue })
+  const form = formOf(h)
+  form.submit()
+  await h.flush()
+  assert.equal(h.controller.accountChangedTarget.hidden, false)
+  h.response.json = answer
+  await h.controller.checkSession()
+  assert.deepEqual(form.sent, [])
+})
+
+test('a check that fails opens the dialog over a held form, and the next good one sends it', async () => {
+  const h = setup()
+  h.controller.connect()
+  await h.flush()
+  h.advance(31000)
+  h.response.ok = false
+  h.response.status = 500
+  const form = formOf(h)
+  form.submit()
+  await h.flush()
+  assert.equal(h.controller.modalTarget.open, true)
+  assert.equal(h.controller.checkingTarget.hidden, false)
+  assert.equal(h.controller.errorTarget.hidden, false)
+  assert.deepEqual(form.sent, [])
+  h.response.ok = true
+  h.response.status = 200
+  await h.controller.checkSession()
+  assert.equal(h.controller.modalTarget.open, false)
+  assert.deepEqual(form.sent, [null])
+})
+
+test('a held form waits behind the warning and goes out with the renewal', async () => {
+  const h = setup()
+  h.controller.connect()
+  await h.flush()
+  h.advance(1770000)
+  const answer = h.response.json
+  h.response.json = async () => ({ user_id: 'user-1', csrf_token: 'fresh', expires_at: h.controller.expiresAtValue })
+  const form = formOf(h)
+  form.submit()
+  await h.flush()
+  assert.equal(h.controller.warningTarget.hidden, false)
+  assert.deepEqual(form.sent, [])
+  h.response.json = async () => ({ ...(await answer()), expires_at: new Date(Date.parse(h.controller.expiresAtValue) + 1800000).toISOString() })
+  await h.controller.stayLoggedIn()
+  assert.deepEqual(form.sent, [null])
+})
+
+test('a page that is left sends nothing it held', async () => {
+  const h = setup()
+  const answer = heldAnswer(h)
+  h.controller.connect()
+  await h.flush()
+  const form = formOf(h)
+  form.submit()
+  h.controller.disconnect()
+  await answer()
+  assert.deepEqual(form.sent, [])
+})
 
 test('checks on connect and rechecks a returning tab despite the activity throttle', async () => {
   const h = setup()
@@ -242,14 +411,17 @@ test('returning within 30 seconds blocks submission until fresh CSRF verificatio
   h.response.json = () => new Promise(resolve => { finish = resolve })
   h.listeners.get('focus')()
   await h.flush()
-  let prevented = false
-  h.controller.guardSubmission({ preventDefault: () => { prevented = true }, stopImmediatePropagation() {} })
-  assert.equal(prevented, true)
-  assert.equal(h.controller.modalTarget.open, true)
+  const form = formOf(h)
+  assert.equal(form.submit(), false)
+  assert.equal(h.controller.modalTarget.open, false, 'a short wait is not announced')
+  h.fire(1000)
+  assert.equal(h.controller.modalTarget.open, true, 'a long one is')
+  assert.equal(h.controller.checkingTarget.hidden, false)
   finish({ user_id: 'user-1', csrf_token: 'rotated-token', expires_at: h.controller.expiresAtValue })
   await h.flush()
   assert.equal(h.controller.modalTarget.open, false)
   assert.equal(h.token.content, 'rotated-token')
+  assert.deepEqual(form.sent, [null], 'it goes out behind the rotated token')
 })
 
 test('a failed status attempt does not make an unverified session fresh', async () => {

@@ -1,6 +1,8 @@
 import { Controller } from "@hotwired/stimulus"
 
 const CHECK_INTERVAL_MS = 30_000
+// How long a sent form waits for the session check before the dialog says so.
+const HOLD_NOTICE_MS = 600
 const ACTIVITY_EVENTS = ["click", "keydown", "scroll", "mousemove"]
 
 // Status polling never extends the session. Only activity or the explicit
@@ -27,6 +29,7 @@ export default class extends Controller {
     this.state = null
     this.sessionGeneration = (this.sessionGeneration || 0) + 1
     this.rejectedSubmissions = new WeakSet()
+    this.heldSubmissions = new Map()
 
     this.boundActivity = this.handleActivity.bind(this)
     this.boundResume = this.resume.bind(this)
@@ -43,7 +46,9 @@ export default class extends Controller {
     window.addEventListener("pageshow", this.boundResume)
     window.addEventListener("online", this.boundResume)
     document.addEventListener("turbo:before-fetch-response", this.boundResponse)
-    document.addEventListener("submit", this.boundSubmit, true)
+    // On window, in front of every other listener: what hears the submit of a form (the
+    // question about a draft, a page's own script, Turbo) hears it once, when it goes out.
+    window.addEventListener("submit", this.boundSubmit, true)
     document.addEventListener("turbo:submit-end", this.boundSubmitEnd, true)
     document.addEventListener("keydown", this.boundKeydown, true)
     document.addEventListener("turbo:before-cache", this.boundCache)
@@ -62,11 +67,12 @@ export default class extends Controller {
     window.removeEventListener("pageshow", this.boundResume)
     window.removeEventListener("online", this.boundResume)
     document.removeEventListener("turbo:before-fetch-response", this.boundResponse)
-    document.removeEventListener("submit", this.boundSubmit, true)
+    window.removeEventListener("submit", this.boundSubmit, true)
     document.removeEventListener("turbo:submit-end", this.boundSubmitEnd, true)
     document.removeEventListener("keydown", this.boundKeydown, true)
     document.removeEventListener("turbo:before-cache", this.boundCache)
     clearInterval(this.tickInterval)
+    this.dropHeldSubmissions()
     this.hideWarning()
   }
 
@@ -116,14 +122,48 @@ export default class extends Controller {
     this.touch()
   }
 
+  // A form is sent with a token and an account that were checked. While a check is
+  // on its way (every page starts with one) or the last one is too old, the form is
+  // HELD and goes out by itself once the check has passed (releaseHeldSubmissions).
+  // Until 2026-12-17 it was thrown away: nothing was sent and nothing said so, for a
+  // filter that submits itself, Enter in a reply field and a click alike, on every
+  // page whose first check had not come back yet.
   guardSubmission(event) {
     if (!this.warningVisible && !this.pending && !this.stale()) return
     event.preventDefault()
     event.stopImmediatePropagation()
-    // This swallows the click, so the dialog has to account for it. An in-flight
-    // check holds the form back too: it may be about to rotate the CSRF token.
-    if (!this.warningVisible) this.showState("checking")
+    this.heldSubmissions.set(event.target, event.submitter || null)
+    if (!this.warningVisible) {
+      if (this.withinWarningWindow()) this.showState("checking")
+      else this.holdNotice ||= setTimeout(() => this.announceHold(), HOLD_NOTICE_MS)
+    }
     this.checkSession()
+  }
+
+  // A check that takes long is worth a word; one of ordinary length is not, and the
+  // dialog would take the focus out of the field somebody is typing in.
+  announceHold() {
+    this.holdNotice = null
+    if (this.heldSubmissions.size > 0 && !this.warningVisible) this.showState("checking")
+  }
+
+  // Sends what was held, each form once and by the button that was pressed, through the
+  // ordinary submit: the guard lets it pass now. A form that left the page, or lost that
+  // button, meanwhile is not sent: it would say something else than what was sent.
+  releaseHeldSubmissions() {
+    if (this.heldSubmissions.size === 0 || this.warningVisible || this.disconnected) return
+    const held = [...this.heldSubmissions]
+    this.dropHeldSubmissions()
+    for (const [form, submitter] of held) {
+      if (!form.isConnected || (submitter && submitter.form !== form)) continue
+      form.requestSubmit(submitter)
+    }
+  }
+
+  dropHeldSubmissions() {
+    clearTimeout(this.holdNotice)
+    this.holdNotice = null
+    this.heldSubmissions.clear()
   }
 
   // Escape owner (lib/escape_owner.js): the lane behind stays open while this is true.
@@ -185,11 +225,14 @@ export default class extends Controller {
     this.pendingExtends = extend
     const pending = this.fetchSession(extend)
     this.pending = pending
+    let success = false
     try {
-      return await pending
+      success = await pending
     } finally {
       if (this.pending === pending) this.pending = null
     }
+    if (success) this.releaseHeldSubmissions()
+    return success
   }
 
   async fetchSession(extend) {
@@ -233,7 +276,10 @@ export default class extends Controller {
       else this.hideWarning()
       return true
     } catch (_) {
-      if (!this.disconnected && generation === this.sessionGeneration && this.warningVisible) this.errorTarget.hidden = false
+      if (this.disconnected || generation !== this.sessionGeneration) return false
+      // A held form stays held behind the dialog, which says that the check failed.
+      this.announceHold()
+      if (this.warningVisible) this.errorTarget.hidden = false
       return false
     } finally {
       clearTimeout(timeout)
@@ -252,6 +298,9 @@ export default class extends Controller {
   showState(state) {
     this.state = state
     this.warningVisible = true
+    // The session is over or somebody else's: the page keeps the draft, and sending it
+    // is said again by the person who signed back in.
+    if (state === "expired" || state === "accountChanged") this.dropHeldSubmissions()
     for (const name of ["warning", "expired", "checking", "accountChanged"]) {
       this[`${name}Target`].hidden = name !== state
     }
