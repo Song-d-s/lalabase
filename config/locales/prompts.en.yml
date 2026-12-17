@@ -73,6 +73,7 @@ en:
       Write a short summary of what the document says. Be brief.
       Use no more than 150 words. Emphasise the key statements.
       Make no general statements, be specific.
+      Write in English, whatever the language of the document.
       Finally, determine the number of pages and say whether the document contains images or tables.
       Try to avoid duplicate information in your answer.
       Do not repeat information.
@@ -137,7 +138,7 @@ en:
       instructions: >-
         Take all information from the notes into account unless it is expressly to be ignored.
         Use the HTML tags <strong>, <ul> and <li> for formatting.
-        Answer in keywords and short phrases.
+        Answer in English, whatever the language of the ticket, in keywords and short phrases.
         Do not mention information you did not use.
         Try to avoid duplicate information in your answer.
         Do not repeat information that was already mentioned in the previous answers.
@@ -146,7 +147,7 @@ en:
       opening: 'We have the following initial statement: '
       conversation: 'It is followed by this conversation: '
       instructions: >-
-        Write a summary of the new situation.
+        Write a summary of the new situation in English, whatever the language of the ticket.
         Also briefly name the most important points in which the new situation differs from the old one.
         The description should be short and without an introduction.
         Avoid duplicate information and do not repeat yourself.

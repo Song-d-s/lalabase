@@ -190,10 +190,9 @@ class CustomerDescriptionGenerator
     @time_session.duration && @time_session.duration > LONG_SESSION_THRESHOLD
   end
 
-  # The wording lives in config/locales/prompts.*.yml, in the language the description is
-  # wanted in: the one of the person who asked for it.
+  # The wording lives in config/locales/prompts.*.yml; its language is decided in Prompts.
   def prompt_text(key, **)
-    I18n.t("prompts.customer_description.#{key}", **)
+    Lalabase::Llm::Prompts.text("customer_description.#{key}", **)
   end
 
   # Format posts for inclusion in prompt

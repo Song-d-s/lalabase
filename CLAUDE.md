@@ -3345,12 +3345,15 @@ Do not hardcode user-facing strings in views, controllers, models or mailers; us
   where it reads the same in both languages (ISO dates, the clock, the stamp of a file name,
   month or day names alone through `l()`). The guard reads all of `app/`, the admin area too,
   and has no list of exceptions (51 formats in 29 files on 2026-10-18, none since 2026-12-17).
-* **Prompts**: what the application tells a model on a person's behalf (summaries, meeting
-  analyses, customer descriptions, the AI answer in a ticket) lives in
-  `config/locales/prompts.{de,en}.yml` and follows `I18n.locale`, so the answer comes in the
-  language of the person who asked. A job keeps the language of the request that enqueued it;
-  one that nobody started runs in German. Tool descriptions and protocol texts for a model
-  (MCP, the assistant's tools, `project_rag`) are English in the code on purpose.
+* **Prompts** (guard: `spec/services/lalabase/llm/prompts_spec.rb`): what the application tells
+  a model on a person's behalf (summaries, meeting analyses, ticket suggestions, customer
+  descriptions, the AI answer in a ticket) lives in `config/locales/prompts.{de,en}.yml` and is
+  read through `Lalabase::Llm::Prompts.text` alone. Its `LANGUAGE` is English: **what a model
+  writes for people is English**, whatever the language of the person, the source or the job
+  (decided on 2026-12-17). An instruction whose answer somebody reads names the language. The
+  chat of the assistant answers in the language of the chat, and the translation of a message
+  has its own target. Tool descriptions and protocol texts for a model (MCP, the assistant's
+  tools, `project_rag`) are English in the code on purpose.
 * **Both languages, always** (guard: `spec/locales/german_and_english_match_guard_spec.rb`):
   the key sets of `de` and `en` are equal, a sentence takes the same `%{values}` in both, and no
   word is read as a boolean (`Off`, `No` and `Yes` need quotes in YAML: the English page offered

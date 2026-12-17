@@ -172,9 +172,9 @@ module Actors
       prompt_text('instructions')
     end
 
-    # The wording lives in config/locales/prompts.*.yml, in the language of the asker.
+    # The wording lives in config/locales/prompts.*.yml; its language is decided in Prompts.
     def prompt_text(key, **)
-      I18n.t("prompts.ticket_answer.#{key}", **)
+      Lalabase::Llm::Prompts.text("ticket_answer.#{key}", **)
     end
 
     def may_read_notes?

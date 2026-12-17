@@ -96,7 +96,7 @@ module Meetings
     # the live measurement harness (participant_detection_live_spec) drives
     # EXACTLY the prompt + parse path the service uses.
     def self.system_prompt
-      I18n.t('prompts.meetings.participants')
+      Lalabase::Llm::Prompts.text('meetings.participants')
     end
 
     # Defensive parsing of the LLM answer: strip optional markdown code fences,

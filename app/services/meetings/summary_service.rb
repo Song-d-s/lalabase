@@ -105,9 +105,9 @@ module Meetings
     # below it — squishing the interpolated source used to collapse the transcript's
     # speaker-turn newlines into one line, degrading attribution (review #235).
     def build_prompt(source)
-      instructions = I18n.t('prompts.meetings.summary.instructions')
+      instructions = Lalabase::Llm::Prompts.text('meetings.summary.instructions')
       capped, truncated = cap_source(source)
-      instructions += " #{I18n.t('prompts.meetings.source_truncated')}" if truncated
+      instructions += " #{Lalabase::Llm::Prompts.text('meetings.source_truncated')}" if truncated
       "#{instructions}\n\n#{capped}"
     end
   end

@@ -105,16 +105,15 @@ RSpec.describe Meetings::SummaryService do
       it 'caps the source and marks the truncation' do
         text = prompt_sent
         expect(text.length).to be < described_class::SOURCE_CHAR_LIMIT + 1_000
-        expect(text).to include('gekürzt')
+        expect(text).to include(Lalabase::Llm::Prompts.text('meetings.source_truncated'))
       end
     end
 
     context 'with a dialogue transcript' do
       let(:transcript) { "Anna: Wir starten mit Q3.\nBert: Einverstanden." }
 
-      it 'asks in the language of the person who started it' do
-        expect(prompt_sent).to include('auf Deutsch')
-        expect(I18n.with_locale(:en) { prompt_sent }).to include('in English')
+      it 'asks for English, also for a person who reads German' do
+        expect(I18n.with_locale(:de) { prompt_sent }).to include('in English')
       end
 
       it 'preserves the speaker-turn newlines in the prompt' do

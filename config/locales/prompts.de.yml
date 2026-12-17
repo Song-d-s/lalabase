@@ -1,7 +1,7 @@
-# The instructions the AI features send to a model, in the language the answer is wanted
-# in: the language of the person who asked (a job keeps the language it was enqueued in),
-# German where nobody asked. Both files say the same, rule by rule: a rule that stands in
-# one language only makes the feature answer differently by language.
+# The instructions the AI features send to a model. Each file asks for an answer in its own
+# language; which of the two is sent is decided in one place, Lalabase::Llm::Prompts (English
+# since 2026-12-17), and for the index of a repository by Lalabase::Languages. Both files say
+# the same, rule by rule, so that a change of that decision changes the language alone.
 ---
 de:
   prompts:
@@ -76,6 +76,7 @@ de:
       Erstelle mir eine inhaltliche Kurzfassung des Dokuments. Fasse Dich kurz.
       Nutze nicht mehr als 150 Worte. Hebe die Kernaussagen hervor.
       Nutze keine allgemeinen Aussagen, sei spezifisch.
+      Schreibe auf Deutsch, gleich in welcher Sprache das Dokument steht.
       Ermittle abschließend die Seitenanzahl und teile mit, ob das Dokument Bilder oder Tabellen enthält.
       Versuche doppelte Informationen in deiner Antwort zu vermeiden.
       Wiederhole keine Informationen.
@@ -140,7 +141,7 @@ de:
       instructions: >-
         Beziehe alle Informationen aus den Notes mit ein wenn diese nicht ausdrücklich ignoriert werden sollen.
         Nutze für die Formatierung die HTML-Tags <strong>, <ul> und <li>.
-        Antworte in Stichworten und kurzen Phrasen.
+        Antworte auf Deutsch, gleich in welcher Sprache das Ticket steht, in Stichworten und kurzen Phrasen.
         Nicht genutzte Informationen sollen gar nicht erst erwähnt werden.
         Versuche doppelte Informationen in deiner Antwort zu vermeiden.
         Wiederhole keine Informationen die bereits in den vorherigen Antworten erwähnt wurden.
@@ -149,7 +150,7 @@ de:
       opening: 'Wir haben folgende Ausgangsaussage: '
       conversation: 'Darauf folgt folgende Konversation: '
       instructions: >-
-        Schreibe eine Zusammenfassung der neuen Ausgangslage.
+        Schreibe eine Zusammenfassung der neuen Ausgangslage auf Deutsch, gleich in welcher Sprache das Ticket steht.
         Benenne auch kurz die wichtigsten Punkte, in denen sich die neue Ausgangslage von der alten unterscheidet.
         Die Beschreibung soll kurz sein und ohne Einleitung.
         Vermeide doppelte Informationen und wiederhole dich nicht.

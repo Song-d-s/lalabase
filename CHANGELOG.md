@@ -128,6 +128,10 @@ starts (`db:prepare lalabase:data_backfills`). Without Docker, run
 - The CSV files of the mail log and of the user activities in the admin area have German head
   lines, as the admin area is German. If you read such a file by program, go by the position
   of a column, which did not change, not by its name.
+- What the AI writes for people is English now, for everybody: the summaries of tickets,
+  documents and meetings, the analyses of a meeting, ticket suggestions, customer
+  descriptions and the AI answer in a ticket. Before, it was asked in German. The assistant
+  still answers in the language of its chat. Texts that exist stay as they are.
 - A person who signs up without a name for the organisation gets one in the language of the
   form, "Organisation von ..." in German.
 

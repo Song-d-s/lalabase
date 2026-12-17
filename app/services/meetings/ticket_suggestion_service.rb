@@ -149,8 +149,8 @@ module Meetings
     def chat_arguments(prompt)
       messages = if @run&.sources.present?
                    [{ role: 'system', content: prompt },
-                    { role: 'user', content: I18n.t('prompts.meetings.ticket_suggestions.task', instruction: @run.instruction) },
-                    { role: 'user', content: "#{I18n.t('prompts.meetings.ticket_suggestions.sources_heading')}\n#{source}" }]
+                    { role: 'user', content: Lalabase::Llm::Prompts.text('meetings.ticket_suggestions.task', instruction: @run.instruction) },
+                    { role: 'user', content: "#{Lalabase::Llm::Prompts.text('meetings.ticket_suggestions.sources_heading')}\n#{source}" }]
                  else
                    [{ role: 'system', content: prompt }]
                  end
@@ -161,12 +161,12 @@ module Meetings
     # System frame (squished) + the source appended RAW (no squish on the source, so
     # speaker-turn newlines survive — the review #235 lesson shared with summary).
     def build_prompt(source)
-      prompt = [I18n.t('prompts.meetings.ticket_suggestions.instructions', max: MAX_SUGGESTIONS),
-                I18n.t('prompts.meetings.ticket_suggestions.format')].join("\n\n")
-      return "#{prompt} #{I18n.t('prompts.meetings.ticket_suggestions.sources_only')}" if @run&.sources.present?
+      prompt = [Lalabase::Llm::Prompts.text('meetings.ticket_suggestions.instructions', max: MAX_SUGGESTIONS),
+                Lalabase::Llm::Prompts.text('meetings.ticket_suggestions.format')].join("\n\n")
+      return "#{prompt} #{Lalabase::Llm::Prompts.text('meetings.ticket_suggestions.sources_only')}" if @run&.sources.present?
 
       capped, truncated = cap_source(source)
-      prompt += "\n\n#{I18n.t('prompts.meetings.source_truncated')}" if truncated
+      prompt += "\n\n#{Lalabase::Llm::Prompts.text('meetings.source_truncated')}" if truncated
       "#{prompt}\n\n#{capped}"
     end
 

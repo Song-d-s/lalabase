@@ -111,7 +111,7 @@ class SummaryProcessingService
   end
 
   def build_prompt
-    I18n.t('prompts.document_summary', text: @text).squish
+    Lalabase::Llm::Prompts.text('document_summary', text: @text).squish
   end
 
   # Logs the real (English, internal) provider message for ops and persists the
