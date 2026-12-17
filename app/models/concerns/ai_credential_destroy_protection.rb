@@ -70,8 +70,8 @@ module AiCredentialDestroyProtection
     AiPackage.references_by_credential([id]).fetch(id, []).map { |reference| reference[:package] }.uniq
   end
 
-  # Model-neutral by necessity: Admin::AiCredential has no for_provider scope
-  # (only by_provider), so the condition is spelled as a plain where. Semantics
+  # Model-neutral by necessity: Admin::AiCredential has no for_provider scope,
+  # so the condition is spelled as a plain where. Semantics
   # are unchanged from the runtime-only version — protected is exactly the row
   # that is active AND the last active one of its provider; inactive or disabled
   # rows stay freely deletable.

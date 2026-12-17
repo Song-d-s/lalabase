@@ -29,17 +29,21 @@ module Admin
       if @prompt_persona.save
         redirect_to admin_prompt_personas_path, notice: t('flash.admin.prompt_personas.created')
       else
-        render :new, status: :unprocessable_entity
+        render :new, status: :unprocessable_content
       end
     end
 
-    def edit; end
+    # The panel beside the list, and the same panel on a page of its own.
+    def edit
+      render_panel
+    end
 
     def update
-      if @prompt_persona.update(update_params)
+      saved = @prompt_persona.update(update_params)
+      if saved && !turbo_frame_request?
         redirect_to admin_prompt_personas_path, notice: t('flash.admin.prompt_personas.updated')
       else
-        render :edit, status: :unprocessable_entity
+        render_panel(written: saved, notice: (t('admin.directory.saved') if saved))
       end
     end
 
@@ -54,6 +58,14 @@ module Admin
     end
 
     private
+
+    # written: the request changed something, so the answer brings the row of the
+    # list along.
+    def render_panel(written: false, notice: nil)
+      @panel = { persona: @prompt_persona, written: written, notice: notice }
+      render :edit, formats: [:html], layout: !turbo_frame_request?,
+                    status: @prompt_persona.errors.any? ? :unprocessable_content : :ok
+    end
 
     def set_prompt_persona
       @prompt_persona = PromptPersona.find(params[:id])
@@ -74,10 +86,11 @@ module Admin
     # guaranteed fallback). Operators may edit its content, position and active
     # flag, but not rename it — so drop :key from the update for system rows.
     # (Deactivating the global default is additionally blocked at the model layer.)
+    # The panel sends the edited fields alone: a language it leaves out keeps its text.
     def update_params
-      return prompt_persona_params unless @prompt_persona.system?
-
-      prompt_persona_params.except(:key)
+      written = prompt_persona_params
+      written = written.except(:key) if @prompt_persona.system?
+      written.merge(written.slice(:labels, :prompt_fragments).to_h.to_h { |name, texts| [name, @prompt_persona[name].to_h.merge(texts)] })
     end
   end
 end

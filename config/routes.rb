@@ -127,6 +127,7 @@ Rails.application.routes.draw do
     get 'monitoring', to: 'monitoring#index'
     resources :ai_credentials do
       member do
+        get :panel
         patch :activate
         patch :toggle_enabled
         post :test_connection
@@ -146,6 +147,7 @@ Rails.application.routes.draw do
     # is POST because it probes: a GET must only ever read the probe cache.
     resources :ai_packages do
       member do
+        get :panel
         post :vertex_check
       end
     end

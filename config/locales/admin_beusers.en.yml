@@ -1,0 +1,41 @@
+en:
+  admin:
+    beusers:
+      password_hint: "At least %{count} characters"
+      directory:
+        title: "Backend Admins"
+        create: "Create account"
+        search: "Search name or email"
+        no_hits: "No accounts found"
+        empty: "There are no accounts yet."
+        load_failure: "Unable to load this account. Please try again."
+        all_roles: "All roles"
+        all_states: "All accounts"
+        you: "signed in"
+        statistics: "Statistics"
+        active_accounts: "Active accounts"
+        inactive_accounts: "Inactive accounts"
+        columns:
+          name: "Account"
+          role: "Role"
+          status: "Status"
+          created: "Created on"
+      panel:
+        since: "Since %{date}"
+        account: "Account"
+        active_hint: "Inactive accounts cannot sign in"
+        role_hint: "Only administrators can sign in to the backend."
+        access: "Access"
+        change_password: "Change password"
+        delete: "Delete account …"
+      new:
+        title: "Create backend account"
+        person: "Person"
+        password: "Password"
+        access: "Access"
+        submit: "Create account"
+      edit_password:
+        title: "Change password"
+        about: "The previous password stops working."
+        new_password: "New password"
+        submit: "Change password"

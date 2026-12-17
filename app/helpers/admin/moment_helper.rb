@@ -10,5 +10,12 @@ module Admin
 
       t('views.common.relative_time_ago', time: time_ago_in_words(time))
     end
+
+    # Where the second counts (how long a mail was on its way). The clock names its
+    # zone, so it is not taken for the operator's own.
+    def admin_timestamp(time)
+      time = time.utc
+      "#{l(time.to_date)}, #{time.strftime('%H:%M:%S')} UTC"
+    end
   end
 end

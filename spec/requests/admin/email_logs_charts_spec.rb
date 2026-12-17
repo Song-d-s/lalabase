@@ -5,13 +5,13 @@ require 'rails_helper'
 # Request spec (not controller spec) on purpose -- exercises the real admin path
 # + the beuser session, matching spec/requests/admin/accounts_spec.rb.
 #
-# Guards the email dashboard's two stat panels ("Statusverteilung" +
-# "Sendevolumen"). They used to be dead: the view rendered empty <canvas>
-# elements that depended on Chart.js, which was never bundled into the asset
-# pipeline -> permanently blank boxes, no JS error. The panels are now
-# server-rendered bars derived from @stats[:by_status] / @stats[:by_day].
-# These tests assert the rendered bars/values appear, so a regression back to
-# empty canvases (or a broken aggregation) fails here instead of shipping blank.
+# Guards the two distributions of the mail log (per status, per day). They used to
+# be dead: the view rendered empty <canvas> elements that depended on Chart.js,
+# which was never bundled into the asset pipeline -> permanently blank boxes, no
+# JS error. They are server-rendered bars derived from @stats[:by_status] /
+# @stats[:by_day]. These tests assert the rendered bars/values appear, so a
+# regression back to empty canvases (or a broken aggregation) fails here instead
+# of shipping blank.
 #
 # The full request path also runs under Prosopite (N+1 detection). The dashboard
 # resolves organisation names via a preloaded hash (@organisation_names) because
@@ -25,6 +25,16 @@ RSpec.describe 'Admin::EmailLogs dashboard charts', type: :request do
   def log_in_admin
     post admin_log_in_path, params: { email: admin_beuser.email, password: admin_beuser.password }
     expect(response).to redirect_to(admin_dashboard_path)
+  end
+
+  # The bars of one distribution: label => [count beside the bar, length, full length].
+  def distributions
+    Nokogiri::HTML(response.body).css('dl.distribution').map do |list|
+      list.css('div').to_h do |entry|
+        bar = entry.at_css('meter')
+        [entry.at_css('dt').text.strip, [entry.at_css('dd').text.strip, bar['value'], bar['max']]]
+      end
+    end
   end
 
   describe 'GET /admin/email_logs' do
@@ -49,13 +59,12 @@ RSpec.describe 'Admin::EmailLogs dashboard charts', type: :request do
         get admin_email_logs_path
 
         expect(response).to have_http_status(:ok)
-        # Server-rendered bars carry an inline width; the dead canvas + its
-        # window.Chart guard must be gone.
-        expect(response.body).to include('style="width:')
-        expect(response.body).not_to include('statusChartCanvas')
-        expect(response.body).not_to include('window.Chart')
-        # 3 delivered of 4 total -> 75.0% must be computed and rendered.
-        expect(response.body).to include('75.0%')
+        expect(response.body).not_to include('<canvas')
+        # Most first, each against the largest.
+        expect(distributions.first).to eq(
+          I18n.t('admin.email_logs.statuses.delivered') => %w[3 3 3],
+          I18n.t('admin.email_logs.statuses.failed') => %w[1 1 3]
+        )
       end
 
       it 'server-renders the daily volume as bars with a label for today' do
@@ -64,9 +73,11 @@ RSpec.describe 'Admin::EmailLogs dashboard charts', type: :request do
         get admin_email_logs_path
 
         expect(response).to have_http_status(:ok)
-        expect(response.body).to include('style="height:')
-        expect(response.body).to include(Date.current.strftime('%d.%m'))
-        expect(response.body).not_to include('volumeChartCanvas')
+        per_day = distributions.second
+        # Every day of the window, the ones without a mail too.
+        expect(per_day.size).to eq(Admin::EmailLogsController::STATISTICS_DAYS)
+        expect(per_day.to_a.last).to eq([I18n.l(Date.current, format: :short), %w[4 4 4]])
+        expect(per_day.values.first(6)).to all(eq(%w[0 0 4]))
       end
     end
 
@@ -78,7 +89,7 @@ RSpec.describe 'Admin::EmailLogs dashboard charts', type: :request do
 
         expect(response).to have_http_status(:ok)
         expect(response.body).to include(
-          I18n.t('views.admin.email_logs.index.no_chart_data')
+          I18n.t('admin.email_logs.directory.no_statistics')
         )
       end
     end

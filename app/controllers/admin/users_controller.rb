@@ -73,9 +73,10 @@ module Admin
       @deleted_users = Admin::User.unscoped
                                   .where.not(deleted_at: nil)
                                   .order(deleted_at: :desc)
+                                  .load
 
       # Get deletion audit records for additional info
-      user_ids = @deleted_users.pluck(:id)
+      user_ids = @deleted_users.map(&:id)
       @deletion_records = UserDeletion.where(deleted_user_id: user_ids)
                                       .includes(:deleter)
                                       .order(deleted_at: :desc)
@@ -85,7 +86,6 @@ module Admin
 
       # Calculate deletion statistics
       @deletion_stats = {
-        total_deleted: @deleted_users.count,
         deleted_today: @deleted_users.where('deleted_at >= ?', Date.current).count,
         deleted_this_week: @deleted_users.where('deleted_at >= ?', 1.week.ago).count,
         deleted_this_month: @deleted_users.where('deleted_at >= ?', 1.month.ago).count,

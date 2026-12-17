@@ -273,10 +273,6 @@ en:
       time_session: Time Entry
       user: User
   admin:
-    ai_credentials:
-      index:
-        subtitle: Manage all AI provider access credentials and configurations
-        title: AI Credentials
     deletion_registers:
       show:
         title: Deletion register
@@ -285,11 +281,7 @@ en:
         register_empty: The register does not contain an entry yet.
         scope_hint: Files without a link in the database are not recorded either. They are not deleted as an attachment of a record but as a file, and they carry no organisation to attribute them to.
         retention_hint: Entries are removed automatically %{years} years after the deletion in production.
-        organisation_label: Organisation
         all_organisations: All organisations
-        apply: Show
-        reset: Reset filter
-        stat_total: Entries
         stat_pending: Without confirmation
         stat_pending_hint: The backup expiry has not been confirmed for these entries.
         stat_without_organisation: Without organisation
@@ -306,14 +298,6 @@ en:
           size: Size
           deleted_at: Deleted at
           backup: Backup
-    beusers:
-      index:
-        active_admins: Active Admins
-        add_new_admin: Add New Admin
-        administrator_users: Administrator Users
-        subtitle: Manage all administrator users of the system
-        title: Admin Users
-        total_admins: Total Admins
     billing_interval:
       monthly: Monthly payment
       yearly: Yearly payment
@@ -398,22 +382,17 @@ en:
         history_section: Usage history
     system_settings:
       index:
-        deletion_settings_section: Account Deletion Settings
-        registration_settings_section: Registration Settings
-        subtitle: Manage global application settings
         title: System Settings
         ai_quota_section: AI quota (default)
         ai_quota_hint: "System-wide default for the monthly included AI quota and grace buffer (in credits). Overridable per organisation on its detail page."
         ai_quota_monthly_label: Monthly quota (credits)
         ai_quota_buffer_label: Grace buffer (credits)
-        ai_quota_save: Save quota
         legal_identity_section: Operator and legal pages
         legal_identity_hint: Lalabase shows these details in the footer of the sign-in page and the pages without sign-in, in the consent when someone accepts an invitation, when AI is switched on and in the data export. Without an operator it shows "powered by Lalabase"; an empty address field shows no link.
         legal_identity_missing: 'No address for: %{pages}. No link appears for it, including in the consent when someone accepts an invitation.'
         legal_identity_errors_title: 'Not saved:'
         legal_identity_operator_placeholder: leave blank for "powered by Lalabase"
         legal_identity_url_placeholder: https://
-        legal_identity_save: Save details
   application:
     title: Project Management
   attributes:
@@ -2627,9 +2606,6 @@ en:
       all_organisations: Every organisation you are active in, including future ones, each with all projects
       no_projects: "%{org}: no projects selected"
       projects_count: "%{org}, %{count} project(s): %{names}"
-    registration_toggle:
-      disabled: New registrations are disabled. Only invitations work.
-      enabled: New users can register themselves.
     search:
       no_results: No results found
       searching: Searching...

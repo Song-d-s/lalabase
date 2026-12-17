@@ -329,10 +329,6 @@ de:
         one: Vor einer Woche
         other: Vor %{count} Wochen
   admin:
-    ai_credentials:
-      index:
-        subtitle: Verwalten Sie alle KI-Anbieter-Zugangsdaten und Konfigurationen
-        title: KI-Zugangsdaten
     deletion_registers:
       show:
         title: Löschverzeichnis
@@ -341,11 +337,7 @@ de:
         register_empty: Das Verzeichnis enthält noch keinen Eintrag.
         scope_hint: Ebenfalls nicht erfasst sind Dateien ohne Verknüpfung in der Datenbank. Sie werden nicht als Anhang eines Datensatzes gelöscht, sondern als Datei, und tragen keine Zuordnung zu einer Organisation.
         retention_hint: Einträge werden %{years} Jahre nach der Löschung im Produktivsystem automatisch entfernt.
-        organisation_label: Organisation
         all_organisations: Alle Organisationen
-        apply: Anzeigen
-        reset: Filter zurücksetzen
-        stat_total: Einträge
         stat_pending: Ohne Nachtrag
         stat_pending_hint: Der Ablauf der Sicherungskopien ist für diese Einträge nicht bestätigt.
         stat_without_organisation: Ohne Organisation
@@ -362,14 +354,6 @@ de:
           size: Größe
           deleted_at: Gelöscht am
           backup: Sicherung
-    beusers:
-      index:
-        active_admins: Aktive Admins
-        add_new_admin: Neuen Admin hinzufügen
-        administrator_users: Administrator-Benutzer
-        subtitle: Verwalten Sie alle Administrator-Benutzer des Systems
-        title: Admin-Benutzer
-        total_admins: Admins gesamt
     billing_interval:
       monthly: Monatliche Zahlung
       yearly: Jährliche Zahlung
@@ -454,22 +438,17 @@ de:
         history_section: Verbrauchshistorie
     system_settings:
       index:
-        deletion_settings_section: Löschungseinstellungen
-        registration_settings_section: Registrierungseinstellungen
-        subtitle: Konfigurieren Sie systemweite Einstellungen und Optionen
         title: Systemeinstellungen
         ai_quota_section: KI-Kontingent (Standard)
         ai_quota_hint: "Systemweiter Standard für monatliches KI-Inklusiv-Kontingent und Kulanz-Puffer (in Credits). Pro Organisation auf deren Detailseite überschreibbar."
         ai_quota_monthly_label: Monatliches Kontingent (Credits)
         ai_quota_buffer_label: Kulanz-Puffer (Credits)
-        ai_quota_save: Kontingent speichern
         legal_identity_section: Betreiber und Rechtsseiten
         legal_identity_hint: Diese Angaben zeigt Lalabase in der Fußzeile der Anmeldeseite und der Seiten ohne Anmeldung, in der Zustimmung beim Annehmen einer Einladung, beim Einschalten der KI und im Datenexport. Ohne Betreiber steht dort „powered by Lalabase“, ein leeres Adressfeld zeigt keinen Link.
         legal_identity_missing: 'Keine Adresse für: %{pages}. Dafür erscheint kein Link, auch nicht in der Zustimmung beim Annehmen einer Einladung.'
         legal_identity_errors_title: 'Nicht gespeichert:'
         legal_identity_operator_placeholder: leer lassen = „powered by Lalabase“
         legal_identity_url_placeholder: https://
-        legal_identity_save: Angaben speichern
   application:
     title: Projektmanagement
   attributes:
@@ -2848,9 +2827,6 @@ de:
       all_organisations: Alle Organisationen, in denen du aktiv bist, auch künftige, jeweils mit allen Projekten
       no_projects: "%{org}: keine Projekte ausgewählt"
       projects_count: "%{org}, %{count} Projekt(e): %{names}"
-    registration_toggle:
-      disabled: Neue Registrierungen sind deaktiviert. Nur Einladungen funktionieren.
-      enabled: Neue Benutzer können sich selbst registrieren.
     search:
       no_results: Keine Ergebnisse gefunden
       searching: Suche läuft...

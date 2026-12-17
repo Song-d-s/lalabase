@@ -175,10 +175,12 @@ RSpec.describe 'Admin::Users directory', :ci_guard, type: :request do
       expect(count_queries { get admin_users_path }).to eq(few)
     end
 
-    it 'answers in English for an operator who reads English' do
-      get admin_users_path, headers: { 'Accept-Language' => 'en' }, params: { locale: 'en' }
+    # The admin area sets no language of its own: it answers in the one of the process.
+    it 'has every text in English' do
+      I18n.with_locale(:en) { get admin_users_path }
 
       expect(response).to have_http_status(:ok)
+      expect(page.at_css('#dir-title').text).to eq(I18n.t('admin.users.directory.title', locale: :en))
       expect(response.body).not_to include('translation missing', 'translation_missing')
     end
   end

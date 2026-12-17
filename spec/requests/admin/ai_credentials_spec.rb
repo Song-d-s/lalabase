@@ -32,22 +32,19 @@ RSpec.describe 'Admin::AiCredentials', type: :request do
       get admin_ai_credentials_path
 
       expect(response).to have_http_status(:ok)
-      # New information-dense columns replace the useless full-width masked key
-      expect(response.body).to include(I18n.t('views.admin.ai_credentials.index.th_purpose'))
-      expect(response.body).to include(I18n.t('views.admin.ai_credentials.index.th_billing'))
-      expect(response.body).to include(I18n.t('views.admin.ai_credentials.index.th_usage_30d'))
-      expect(response.body).to include(I18n.t('views.admin.ai_credentials.index.billing_metered'))
+      row = Nokogiri::HTML(response.body).at_css('tbody tr')
+      cell = ->(column) { row.at_css(%([data-column="#{column}"])).text.squish }
+      expect(cell.call(:purpose)).to include(I18n.t('views.admin.ai_credentials.seam.purpose_both'))
       # Per-1M prices for the metered credential are surfaced
-      expect(response.body).to include('10/30 ct/1M')
-      # Compact fingerprint instead of the old scroll-breaking wall of asterisks
-      expect(response.body).to include(credential.key_fingerprint)
-      expect(response.body).not_to match(/\*{20,}/)
+      expect(cell.call(:billing)).to include(I18n.t('admin.ai_credentials.billing.metered'))
+        .and include(I18n.t('admin.ai_credentials.billing.chat', in: 10, out: 30))
       # 30d consumption is rendered per credential
-      expect(response.body).to include(ActiveSupport::NumberHelper.number_to_delimited(60_328))
-      # A Details (GET) link to the show page — where the availability matrix
-      # lives — is offered per row, so the detail page is reachable from the list.
-      expect(response.body).to include('bi-eye')
-      expect(response.body).to include(I18n.t('views.admin.ai_credentials.index.tooltip_details'))
+      expect(cell.call(:usage)).to include('60.328')
+      # Compact fingerprint instead of the old scroll-breaking wall of asterisks
+      expect(cell.call(:name)).to include(credential.key_fingerprint)
+      expect(response.body).not_to match(/\*{20,}/)
+      # The row opens the panel, and the panel leads to the page with the availability matrix.
+      expect(row.at_css('a.dir-link')['href']).to eq(panel_admin_ai_credential_path(credential))
       expect(response.body).not_to include('translation missing')
     end
   end
@@ -291,32 +288,158 @@ RSpec.describe 'Admin::AiCredentials', type: :request do
     end
   end
 
+  # What the panel offers is what the model would do (AiCredentialDestroyProtection).
+  describe 'GET /admin/ai_credentials/:id/panel' do
+    let(:frame) { { 'Turbo-Frame' => Admin::DirectoryHelper::DIRECTORY_FRAME } }
+
+    before { log_in_admin }
+
+    def open_panel(credential)
+      get panel_admin_ai_credential_path(credential), headers: frame
+      Nokogiri::HTML(response.body)
+    end
+
+    def deletes(panel, credential)
+      panel.css(%(form[action="#{admin_ai_credential_path(credential)}"] input[name=_method][value=delete]))
+    end
+
+    def toggles(panel, credential)
+      panel.css(%(form[action="#{toggle_enabled_admin_ai_credential_path(credential)}"]))
+    end
+
+    it 'asks for the sign-in of the backend' do
+      credential = create(:admin_ai_credential)
+      get admin_log_out_path
+
+      get panel_admin_ai_credential_path(credential), headers: frame
+
+      expect(response).to redirect_to(admin_log_in_path)
+    end
+
+    it 'offers every action for a credential nothing holds on to, and asks before the delete' do
+      credential = create(:admin_ai_credential, active: false)
+
+      panel = open_panel(credential)
+
+      expect(panel.at_css('#dir-panel')['data-id']).to eq(credential.id)
+      expect(panel.at_css('.admin-directory')).to be_nil
+      expect(response.body).not_to include('<body')
+      expect(deletes(panel, credential).size).to eq(1)
+      expect(deletes(panel, credential).first.parent['data-turbo-confirm']).to be_present
+      expect(toggles(panel, credential).size).to eq(1)
+      expect(panel.css(%(form[action="#{activate_admin_ai_credential_path(credential)}"])).size).to eq(1)
+    end
+
+    it 'keeps the default of a provider and says why' do
+      credential = create(:admin_ai_credential, active: true)
+
+      panel = open_panel(credential)
+
+      expect(deletes(panel, credential)).to be_empty
+      expect(panel.css(%(form[action="#{activate_admin_ai_credential_path(credential)}"]))).to be_empty
+      expect(panel.text).to include(I18n.t('admin.ai_credentials.panel.default_kept'))
+    end
+
+    it 'keeps what a package uses, switched on, and says why' do
+      credential = create(:admin_ai_credential, active: false, region: 'eu')
+      create(:ai_package, embedding_credential_id: credential.id)
+
+      panel = open_panel(credential)
+
+      expect(deletes(panel, credential)).to be_empty
+      expect(toggles(panel, credential)).to be_empty
+      expect(panel.text).to include(I18n.t('admin.ai_credentials.panel.in_use'))
+    end
+
+    # A credential that is off can be switched on again, whatever uses it: only
+    # switching it off is refused (AiCredentialDestroyProtection).
+    it 'offers to switch on what a package uses while it is off, and names the package before the default' do
+      credential = create(:admin_ai_credential, :active, region: 'eu')
+      create(:ai_package, embedding_credential_id: credential.id)
+      credential.update_column(:enabled, false)
+
+      panel = open_panel(credential)
+
+      expect(toggles(panel, credential).size).to eq(1)
+      expect(toggles(panel, credential).first.text).to include(I18n.t('admin.ai_credentials.panel.enable'))
+      expect(deletes(panel, credential)).to be_empty
+      expect(panel.text).to include(I18n.t('admin.ai_credentials.panel.in_use'))
+      expect(panel.text).not_to include(I18n.t('admin.ai_credentials.panel.default_kept'))
+    end
+
+    %w[de en].each do |locale|
+      it "never holds the key, and has every text in #{locale}" do
+        credential = create(:admin_ai_credential, active: false, access_token: "sk-test-#{'x' * 24}")
+
+        I18n.with_locale(locale) { get panel_admin_ai_credential_path(credential) }
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).not_to include(credential.access_token)
+        expect(response.body).not_to match(/translation[ _]missing/i)
+      end
+    end
+  end
+
+  # The default of a provider that is switched off is what somebody has to see.
+  describe 'the state of a credential in the list' do
+    {
+      [true, true] => %i[default],
+      [true, false] => %i[default disabled],
+      [false, true] => %i[enabled],
+      [false, false] => %i[disabled]
+    }.each do |(active, enabled), states|
+      it "names #{states.join(' and ')} for a credential #{active ? 'that is the default' : 'beside the default'}, " \
+         "switched #{enabled ? 'on' : 'off'}" do
+        credential = create(:admin_ai_credential, active: active, enabled: enabled)
+        log_in_admin
+
+        get admin_ai_credentials_path
+
+        cell = Nokogiri::HTML(response.body).at_css(%(tr[data-id="#{credential.id}"] [data-column="status"]))
+        expect(cell.text.squish).to eq(states.map { |state| I18n.t("admin.ai_credentials.states.#{state}") }.join(', '))
+      end
+    end
+  end
+
   # The credential list answers "which of these three openai_compatible rows is
   # which?" by what uses them — the packages column (§7b.2).
   describe 'package references in the credential masks' do
-    it 'renders a linked package badge per reference on the index, with the role' do
-      embedding_credential = create(:admin_ai_credential, active: false, region: 'eu', name: 'Mistral EU')
-      chat_credential = create(:admin_ai_credential, active: false, region: 'eu', name: 'Vertex Frankfurt')
-      package = create(:ai_package, embedding_credential_id: embedding_credential.id)
-      create(:ai_package_tier, ai_package: package, chat_credential_id: chat_credential.id,
-                               key: 'thorough', label: AiPackageTier::DEFAULT_LABELS.fetch('thorough'))
-      log_in_admin
+    describe 'of a package' do
+      let(:embedding_credential) { create(:admin_ai_credential, active: false, region: 'eu', name: 'Mistral EU') }
+      let(:chat_credential) { create(:admin_ai_credential, active: false, region: 'eu', name: 'Vertex Frankfurt') }
+      let!(:package) do
+        create(:ai_package, embedding_credential_id: embedding_credential.id).tap do |package|
+          create(:ai_package_tier, ai_package: package, chat_credential_id: chat_credential.id,
+                                   key: 'thorough', label: AiPackageTier::DEFAULT_LABELS.fetch('thorough'))
+        end
+      end
 
-      get admin_ai_credentials_path
+      before { log_in_admin }
 
-      expect(response).to have_http_status(:ok)
-      expect(response.body).to include(I18n.t('views.admin.ai_credentials.index.th_packages'))
-      # Embedding slot and chat tier are told apart by the badge's second half.
-      expect(response.body).to include(
-        I18n.t('views.admin.ai_credentials.shared.package_badge', package: package.name,
-                                                                  role: I18n.t('views.admin.ai_credentials.shared.package_role_embedding'))
-      )
-      expect(response.body).to include(
-        I18n.t('views.admin.ai_credentials.shared.package_badge', package: package.name,
-                                                                  role: AiPackageTier::DEFAULT_LABELS.fetch('thorough'))
-      )
-      expect(response.body).to include(admin_ai_package_path(package))
-      expect(response.body).not_to include('translation missing')
+      it 'names the package on the list, at each credential it uses' do
+        get admin_ai_credentials_path
+
+        cells = Nokogiri::HTML(response.body).css('tbody [data-column="packages"]').map { |cell| cell.text.strip }
+        expect(cells).to eq([package.name, package.name])
+      end
+
+      # Embedding slot and chat tier are told apart by the role beside the package.
+      it 'links the package in the panel of the embedding credential, with that role' do
+        expect_package_in_panel(embedding_credential, I18n.t('views.admin.ai_credentials.shared.package_role_embedding'))
+      end
+
+      it 'links the package in the panel of the chat credential, with its tier' do
+        expect_package_in_panel(chat_credential, AiPackageTier::DEFAULT_LABELS.fetch('thorough'))
+      end
+
+      def expect_package_in_panel(credential, role)
+        get panel_admin_ai_credential_path(credential)
+
+        entry = Nokogiri::HTML(response.body).at_css('#credential-packages li')
+        expect(entry.at_css('a')['href']).to eq(admin_ai_package_path(package))
+        expect(entry.at_css('small').text.strip).to eq(role)
+        expect(response.body).not_to include('translation missing')
+      end
     end
 
     it 'shows the effective name next to the routing key (three EU presets share one provider)' do
@@ -337,7 +460,7 @@ RSpec.describe 'Admin::AiCredentials', type: :request do
       get admin_ai_credentials_path
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include(I18n.t('views.admin.ai_credentials.index.th_packages'))
+      expect(Nokogiri::HTML(response.body).at_css('tbody [data-column="packages"]').text.strip).to eq('–')
       expect(response.body).not_to include('translation missing')
     end
 

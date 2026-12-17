@@ -7,7 +7,5 @@
     <div><dt><%= t('admin.users.directory.seen') %></dt><dd><%= users.count { |user| user.last_seen_at&.after?(since) } %></dd></div>
     <div><dt><%= t('admin.users.directory.created') %></dt><dd><%= users.count { |user| user.created_at.after?(since) } %></dd></div>
   </dl>
-  <%= link_to deleted_admin_users_path, class: 'plain more' do %>
-    <%= t('admin.users.directory.show_deleted') %><i class="bi bi-chevron-right" aria-hidden="true"></i>
-  <% end %>
+  <%= admin_more_link t('admin.users.directory.show_deleted'), deleted_admin_users_path %>
 <% end %>

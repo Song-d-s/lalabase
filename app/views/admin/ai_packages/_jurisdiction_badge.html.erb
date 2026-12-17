@@ -5,14 +5,14 @@
 
     Colours come from AiPackage::JURISDICTION_BADGE_STYLES, so a new rung cannot
     quietly acquire a grey fallback here while the select next door renders it
-    from JURISDICTIONS. Rendered from BOTH index and show, hence the
-    partial-neutral locale scope for the blank state. %>
+    from JURISDICTIONS. The words are those of the list and the panel
+    (Admin::AiPackagesHelper#ai_package_jurisdiction). %>
 <% if jurisdiction.present? %>
   <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium <%= AiPackage::JURISDICTION_BADGE_STYLES.fetch(jurisdiction, 'bg-gray-100 text-gray-800') %>">
-    <%= t("views.admin.ai_packages.jurisdictions.#{jurisdiction}", default: jurisdiction) %>
+    <%= ai_package_jurisdiction(jurisdiction) %>
   </span>
 <% else %>
   <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-500">
-    <%= t('views.admin.ai_packages.jurisdictions.blank') %>
+    <%= ai_package_jurisdiction(jurisdiction) %>
   </span>
 <% end %>

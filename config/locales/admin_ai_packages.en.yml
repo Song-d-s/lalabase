@@ -1,0 +1,30 @@
+en:
+  admin:
+    ai_packages:
+      directory:
+        title: "AI Packages"
+        intro: "A package bundles jurisdiction, vector space and chat tiers into one offering an organisation picks as a whole."
+        create: "New package"
+        search: "Search name or region"
+        no_hits: "No packages found"
+        empty: "There are no AI packages yet."
+        load_failure: "The package could not be loaded. Please try again."
+        all_jurisdictions: "All jurisdictions"
+        all_states: "All"
+        tier_count:
+          one: "%{count} tier"
+          other: "%{count} tiers"
+        columns:
+          name: "Name"
+          jurisdiction: "Jurisdiction"
+          tiers: "Tiers"
+          status: "Status"
+          position: "Position"
+      panel:
+        region: "Region"
+        description: "Description"
+        provider_note: "Provider note"
+        credential: "Credentials"
+        model: "Model"
+        dimensions: "Dimensions"
+        details: "All details and model availability"

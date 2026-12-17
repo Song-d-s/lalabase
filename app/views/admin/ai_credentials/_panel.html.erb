@@ -1,0 +1,57 @@
+<%# locals: (credential:, references:, usage:) %>
+<% scope = 'admin.ai_credentials.panel' %>
+<% kept_for = ai_credential_kept_for(credential, references) %>
+<%= render layout: 'admin/directory/panel_frame', locals: {
+      id: credential.id, name: credential.display_label, back: admin_ai_credentials_path,
+      meta: [credential.provider_display_name, (credential.name if credential.display_name.present?)].compact.join(' · ')
+    } do %>
+  <div id="dir-scroll">
+    <% if credential.description.present? %>
+      <p class="whitespace-pre-line"><%= credential.description %></p>
+    <% end %>
+    <div class="actions">
+      <%= admin_action_link t('views.common.edit'), edit_admin_ai_credential_path(credential), icon: 'pencil' %>
+      <%= admin_action t("#{scope}.test"), test_connection_admin_ai_credential_path(credential), icon: 'wifi' %>
+      <% unless credential.active? %>
+        <%= admin_action t("#{scope}.set_default"), activate_admin_ai_credential_path(credential), method: :patch, icon: 'star' %>
+      <% end %>
+      <%# AiCredentialDestroyProtection refuses to disable what a package offers. %>
+      <% if references.empty? || !credential.enabled? %>
+        <%= admin_action t(credential.enabled? ? "#{scope}.disable" : "#{scope}.enable"), toggle_enabled_admin_ai_credential_path(credential),
+                         method: :patch, icon: credential.enabled? ? 'toggle-off' : 'toggle-on' %>
+      <% end %>
+      <% unless kept_for %>
+        <%= admin_action t("#{scope}.delete"), admin_ai_credential_path(credential), method: :delete, icon: 'trash', danger: true,
+                         confirm: t('views.confirm.delete_ai_credential') %>
+      <% end %>
+    </div>
+    <% if kept_for %>
+      <p class="hint"><%= kept_for %></p>
+    <% end %>
+    <%= render 'admin/directory/details', entries: ai_credential_entries(credential) %>
+    <section class="section">
+      <h3><%= t("#{scope}.costs_title") %></h3>
+      <%= render 'admin/directory/details', entries: ai_credential_costs(credential, usage) %>
+    </section>
+    <section class="section" id="credential-packages">
+      <h3><%= ai_credential_column_label(:packages) %></h3>
+      <% if references.any? %>
+        <ul class="entries mt-3">
+          <% references.group_by { |reference| reference[:package] }.each do |package, roles| %>
+            <li>
+              <div>
+                <%= link_to package.name, admin_ai_package_path(package), data: { turbo_frame: '_top' } %>
+                <small><%= roles.map { |reference| ai_credential_package_role(reference) }.join(', ') %></small>
+              </div>
+            </li>
+          <% end %>
+        </ul>
+      <% else %>
+        <p class="hint mt-2"><%= t('views.admin.ai_credentials.show.packages_none') %></p>
+      <% end %>
+    </section>
+    <section class="section">
+      <%= admin_more_link t("#{scope}.details"), admin_ai_credential_path(credential), id: 'credential-details' %>
+    </section>
+  </div>
+<% end %>

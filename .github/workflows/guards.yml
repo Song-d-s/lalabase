@@ -354,6 +354,12 @@ jobs:
           spec/requests/admin/users_show_spec.rb
           spec/requests/admin/users_membership_removal_spec.rb
           spec/requests/admin/users_directory_spec.rb
+          spec/requests/admin/beusers_spec.rb
+          spec/requests/admin/ai_credentials_spec.rb
+          spec/requests/admin/ai_packages_spec.rb
+          spec/requests/admin/deleted_users_spec.rb
+          spec/requests/admin/email_logs_directory_spec.rb
+          spec/requests/admin/system_settings_sections_spec.rb
           spec/requests/admin/system_settings_assistant_instructions_spec.rb
           spec/requests/admin/system_settings_push_delivery_spec.rb
           spec/requests/admin/without_operator_extensions_spec.rb
@@ -552,6 +558,7 @@ jobs:
           spec/system/inbox_spec.rb
           spec/system/all_inboxes_spec.rb
           spec/system/admin_organisations_spec.rb
+          spec/system/admin_directory_pages_spec.rb
           spec/system/admin_sidebar_spec.rb
           spec/system/admin_users_spec.rb
           spec/system/all_people_spec.rb
