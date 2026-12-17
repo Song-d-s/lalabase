@@ -23,6 +23,9 @@ module Lalabase
   # The slot list is a closed constant on purpose. A misspelled slot name would
   # otherwise render nothing, on a page where "nothing" is a legitimate state,
   # and nobody would ever see the section go missing.
+  #
+  # `dashboard_management_tiles` is rendered nowhere since the dashboard has no tiles. The
+  # name stays until the operator engine stops registering it: an unknown slot raises.
   module AdminExtensions
     SLOTS = %i[
       dashboard_management_tiles

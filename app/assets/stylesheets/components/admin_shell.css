@@ -1,0 +1,139 @@
+/* The frame of the admin area (layouts/admin/backend_application) and its start page.
+ *
+ * The menu is ONE element, a native popover (admin/common/_navigation). From 1024 px on it
+ * is a sidebar that always stands: a display of its own outweighs the browser's rule that
+ * hides a closed popover. Below that it stays closed until the button of the top bar opens
+ * it as a drawer. Its rows are the application's (components/sidebar_nav.css). */
+:root { --admin-topbar: 0px; }
+
+.admin-sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: 224px;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-right: 1px solid rgb(var(--cream-300));
+  background: rgb(var(--cream-100));
+  color: rgb(var(--cream-900));
+  flex-direction: column;
+  overflow: visible;
+}
+.admin-sidebar:popover-open { display: flex; }
+.admin-sidebar__head { display: flex; align-items: center; gap: 10px; padding: 16px 14px 14px 20px; }
+.admin-sidebar__rows { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 0 8px 12px; }
+.admin-sidebar__rows .section-label { padding: 16px 12px 6px; color: rgb(var(--cream-700)); }
+.admin-sidebar__rows .sidebar-row { padding: 6px 12px; }
+.admin-sidebar__close, .admin-topbar__menu { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 6px; }
+.admin-sidebar__close { margin: -8px -6px -8px auto; }
+
+/* The operator's own menu opens upwards over the rows. */
+.admin-account { position: relative; padding: 8px; border-top: 1px solid rgb(var(--cream-300)); }
+.admin-account > summary { padding: 8px 12px; list-style: none; }
+.admin-account > summary::-webkit-details-marker { display: none; }
+.admin-account__chevron { font-size: 10px; }
+.admin-account[open] .admin-account__chevron { rotate: 180deg; }
+.admin-account__menu {
+  position: absolute;
+  inset: auto 8px 100%;
+  margin-bottom: 4px;
+  padding-block: 4px;
+  border: 1px solid rgb(var(--cream-300));
+  border-radius: 8px;
+  background: rgb(var(--white));
+  box-shadow: 0 4px 12px rgb(20 17 12 / .1);
+  font-size: 14px;
+}
+.admin-account__menu > * { display: block; padding: 8px 12px; }
+.admin-account__menu p { font-size: 12px; color: rgb(var(--cream-600)); border-bottom: 1px solid rgb(var(--cream-200)); }
+.admin-account__menu strong { font-weight: 550; color: rgb(var(--cream-900)); }
+
+.admin-topbar { display: none; }
+
+@media (min-width: 1024px) {
+  .admin-sidebar { display: flex; }
+  .admin-sidebar::backdrop { display: none; }
+  .admin-sidebar__close { display: none; }
+  .admin-main { margin-left: 224px; }
+}
+
+@media not all and (min-width: 1024px) {
+  :root { --admin-topbar: 52px; }
+  .admin-topbar {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    height: var(--admin-topbar);
+    padding-inline: 4px 16px;
+    border-bottom: 1px solid rgb(var(--cream-300));
+    background: rgb(var(--cream-100));
+    font-weight: 640;
+  }
+  .admin-topbar__menu { font-size: 22px; }
+  .admin-sidebar { width: min(288px, 86vw); }
+  .admin-sidebar::backdrop { background: rgb(20 17 12 / .35); }
+  .admin-sidebar__rows .sidebar-row { padding-block: 10px; }
+  .admin-main { padding-block: 8px 24px; }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .admin-account__menu a:hover { background: rgb(var(--cream-100)); }
+  .admin-sidebar__close:hover, .admin-topbar__menu:hover { background: rgb(var(--white) / .55); }
+}
+
+/* The start page, on the same frame as the lists (components/admin_directory.css). */
+html:has(.admin-overview), body:has(.admin-overview) { background: rgb(var(--white)); }
+.admin-overview {
+  --line: rgb(var(--cream-200));
+  max-width: 1376px;
+  margin: 12px auto;
+  font-size: 14px;
+  line-height: 1.45;
+  color: rgb(var(--cream-900));
+  font-variant-numeric: tabular-nums;
+}
+.admin-overview h1 { display: flex; align-items: center; min-height: 48px; font-size: clamp(24px, 3vw, 30px); letter-spacing: -.04em; font-weight: 710; line-height: 1.2; }
+.admin-overview__newest { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; margin: 16px 0 32px; }
+.admin-overview section > header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding-bottom: 10px; border-bottom: 1px solid rgb(var(--ink)); }
+.admin-overview h2 { font-size: 16px; font-weight: 640; letter-spacing: -.014em; }
+.admin-overview header a { flex: none; font-size: 13px; font-weight: 550; color: rgb(var(--text-action)); }
+.admin-overview section > p { padding: 16px 4px; color: rgb(var(--cream-600)); }
+.admin-overview li { border-bottom: 1px solid var(--line); }
+.admin-overview li a:focus-visible { outline-offset: -2px; }
+.admin-overview :is(strong, small, span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-overview strong { display: block; font-weight: 555; letter-spacing: -.012em; }
+.admin-overview time { flex: none; font-size: 13px; color: rgb(var(--cream-700)); }
+.admin-overview__account { display: flex; align-items: center; gap: 12px; min-height: 56px; padding-inline: 4px; }
+.admin-overview__account small { display: block; font-size: 12px; color: rgb(var(--cream-600)); }
+.admin-overview__avatar {
+  display: grid; place-items: center; flex: none; width: 31px; height: 31px; border-radius: 8px;
+  background: rgb(var(--cream-50)); color: rgb(var(--cream-600)); font-size: 13px; font-weight: 610;
+}
+.admin-overview__email { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; gap: 1px 12px; min-height: 56px; padding-inline: 4px; color: rgb(var(--cream-700)); }
+.admin-overview__email strong { color: rgb(var(--cream-900)); }
+.admin-overview__email time { grid-area: 1 / 2; }
+.admin-overview__email span { font-size: 12px; color: rgb(var(--cream-600)); }
+.admin-overview__email .admin-overview__organisation { display: none; }
+.admin-overview__deployment { display: flex; flex-wrap: wrap; gap: 6px 28px; margin-top: 36px; font-size: 13px; color: rgb(var(--cream-600)); }
+.admin-overview__deployment div { display: flex; gap: 6px; }
+.admin-overview__deployment dd { font-weight: 560; color: rgb(var(--cream-900)); }
+
+@media (min-width: 768px) {
+  .admin-overview__newest { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; }
+  .admin-overview__email { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(0, .8fr) 136px; align-items: center; gap: 20px; min-height: 48px; }
+  .admin-overview__email time { grid-area: auto; text-align: right; }
+  .admin-overview__email span { font-size: 14px; color: inherit; }
+  .admin-overview__email .admin-overview__organisation { display: block; }
+}
+@media (min-width: 1000px) {
+  .admin-overview { width: 96%; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .admin-overview li a:hover { background: rgb(var(--cream-50)); }
+  .admin-overview header a:hover { text-decoration: underline; text-underline-offset: 3px; }
+}

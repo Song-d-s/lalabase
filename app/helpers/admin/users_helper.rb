@@ -54,13 +54,16 @@ module Admin
       user.memberships.sort_by { |membership| membership.organisation.name.downcase }
     end
 
-    # The backend knows no time zone of its operator, so a clock here would be
-    # UTC and wrong for most: how long ago within a day, and the date before that.
-    def admin_user_moment(time)
-      return t('admin.users.directory.never') unless time
-      return l(time.to_date) if time < 1.day.ago
+    # In one line: the first organisation and how many more there are.
+    def admin_user_organisation_line(user)
+      first, *others = admin_user_memberships(user).map { |membership| membership.organisation.name }
+      return t('admin.users.directory.without_organisation') unless first
 
-      t('views.common.relative_time_ago', time: time_ago_in_words(time))
+      others.empty? ? first : "#{first} +#{others.size}"
+    end
+
+    def admin_user_moment(time)
+      time ? admin_moment(time) : t('admin.users.directory.never')
     end
 
     def admin_user_statistics(users, deleted)
@@ -74,11 +77,12 @@ module Admin
 
     def admin_user_organisations_cell(user)
       names = admin_user_memberships(user).map { |membership| membership.organisation.name }
-      return directory_cell(t('admin.users.directory.no_organisation'), tone: :muted, compact: t('admin.users.directory.without_organisation')) if names.empty?
+      compact = admin_user_organisation_line(user)
+      return directory_cell(t('admin.users.directory.no_organisation'), tone: :muted, compact: compact) if names.empty?
       return directory_cell(names.first) if names.one?
 
       directory_cell(safe_join([names.first, ' ', tag.span("+#{names.size - 1}", class: 'dir-muted', title: names.drop(1).join(', '))]),
-                     sort: names.first, compact: "#{names.first} +#{names.size - 1}")
+                     sort: names.first, compact: compact)
     end
 
     def admin_user_status_cell(user)

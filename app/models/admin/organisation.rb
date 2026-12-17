@@ -169,6 +169,11 @@ module Admin
     scope :ordered_by_creation, -> { order(:created_at) }
 
     # Admin-specific helper methods
+    # { id => name }, for rows that carry only the id of their organisation.
+    def self.names_by_id(ids)
+      where(id: ids.uniq).pluck(:id, :name).to_h
+    end
+
     def display_name
       name.presence || "Organisation #{id&.slice(0, 8)}"
     end

@@ -180,7 +180,6 @@
 0.2 spec/lib/tasks/organisations_backfill_code_indexing_spec.rb
 0.3 spec/lib/tasks/posts_redact_private_excerpts_spec.rb
 0.0 spec/lib/tasks/product_knowledge_sync_spec.rb
-0.4 spec/locales/admin_navigation_twin_keys_spec.rb
 0.4 spec/locales/ai_chat_keys_spec.rb
 0.0 spec/locales/ai_default_wording_guard_spec.rb
 5.2 spec/locales/ai_protocol_verbs_guard_spec.rb

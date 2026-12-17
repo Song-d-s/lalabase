@@ -349,45 +349,25 @@ en:
         not_reconstructible: The period lies before the seat stream was opened and cannot be reconstructed.
         not_billable: This month lies before the account's billing start. There is nothing to charge for here.
     common:
-      navigation:
-        ai_credentials: AI Credentials
-        change_password: Change Password
-        dashboard: Dashboard
-        dashboard_individual: Dashboard (individual)
-        deletion_register: Deletion register
-        logged_in_as: Logged in as
-        management: Management
-        my_profile: My Profile
-        organisations: Organisations
-        system_settings: System Settings
-        user_menu_right: User Menu (right)
-        users: Users
       pagination:
         label: Pagination
         previous: Previous
         next: Next
         page_of: Page %{page} of %{total}
     dashboard:
-      title: Admin Dashboard
-      subtitle: Overview and management of all system components
-      group_management: Management
-      group_monitoring: Monitoring
-      group_settings: Settings
-      organisations: Organisations
-      users: Users
-      admins: Admins
-      job_queue: Job Queue
-      job_queue_desc: Background jobs & queues
-      email_dashboard: Email dashboard
-      email_dashboard_desc: Delivery status & failures
-      system_monitoring: System monitoring
-      system_monitoring_desc: Deployment & runtime data
-      system_settings: System settings
-      system_settings_desc: Registration & deletion rules
-      ai_credentials: AI credentials
-      ai_credentials_desc: Providers & credentials
-      prompt_personas: Chat personas
-      prompt_personas_desc: Manage prompt personas
+      title: Dashboard
+      organisations: New organisations
+      organisations_all: All organisations
+      organisations_empty: No organisations yet
+      users: New users
+      users_all: All users
+      users_empty: No users yet
+      emails: Recently sent emails
+      emails_all: Email dashboard
+      emails_empty: No email sent yet
+      emails_no_subject: No subject
+      deployment: Last deployment
+      commit: Commit
     organisations:
       ai_routing:
         broken_hint: This credential cannot serve chat (disabled, wrong purpose or no endpoint) — every call fails.

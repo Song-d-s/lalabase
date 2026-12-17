@@ -183,6 +183,9 @@ class EmailLog < ApplicationRecord
   scope :failed_delivery, -> { where(status: %i[bounced complaint failed]) }
   scope :recent, -> { order(created_at: :desc) }
   scope :for_notification, ->(notification) { where(notification: notification) }
+  # What really left, latest first. The status alone does not say it: a log reads `sent`
+  # from the moment a run claims the delivery, and only `sent_at` says the mail went out.
+  scope :last_sent, -> { where.not(sent_at: nil).order(sent_at: :desc, id: :desc) }
   scope :within_days, ->(days) { where('email_logs.created_at > ?', days.days.ago) }
 
   # PERFORMANCE OPTIMIZED SCOPES - Include associations to prevent N+1

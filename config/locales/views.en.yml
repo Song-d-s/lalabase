@@ -324,27 +324,31 @@ en:
           current_commit: Current commit
       navigation:
         backend_admins: Backend Admins
-        monitoring: Monitoring
         all_activities: All Activities
         security_events: Security Events
         job_queue: Job Queue
         email_dashboard: Email Dashboard
         system_monitoring: System Monitoring
         deleted_users: Deleted Users
-        settings: Settings
         logout: Log out
-        open_main_menu: Open main menu
         dashboard: Dashboard
         management_section: Management
         organisations: Organisations
         users: Users
         monitoring_section: Monitoring
-        activities: Activities
         settings_section: Settings
         system_settings: System Settings
         ai_credentials: AI Credentials
         ai_packages: AI Packages
         deletion_register: Deletion register
+        open_main_menu: Open menu
+        close_main_menu: Close menu
+        main_menu: Main menu
+        brand: Lalabase Backend
+        backend: Backend
+        logged_in_as: Logged in as
+        my_profile: My Profile
+        change_password: Change Password
       ai_credentials:
         contract:
           section_title: Provider contract terms

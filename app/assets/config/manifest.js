@@ -6,6 +6,7 @@
 //= link lalabase-fonts.css
 //= link auth.css
 //= link components/admin_directory.css
+//= link components/admin_shell.css
 //= link slimselect.css
 //= link alpinejs.min.js
 //= link sortable.min.js

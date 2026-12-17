@@ -153,7 +153,7 @@ html:has(.admin-directory), body:has(.admin-directory) { background: rgb(var(--w
 
 /* The editor takes its own column. Only the form body scrolls. */
 .dir-panel {
-  position: sticky; top: 10px; min-width: 0; max-height: calc(100dvh - 24px);
+  position: sticky; top: calc(var(--admin-topbar) + 10px); min-width: 0; max-height: calc(100dvh - var(--admin-topbar) - 24px);
   display: flex; flex-direction: column; padding: 4px 20px 0 24px;
   overflow-wrap: anywhere; border-left: 1px solid var(--dir-line); background: white;
 }

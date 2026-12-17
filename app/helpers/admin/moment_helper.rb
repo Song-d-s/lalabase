@@ -1,0 +1,14 @@
+# frozen_string_literal: true
+
+module Admin
+  # A point in time in the admin area. It knows no time zone of its operator, so a
+  # clock here would be UTC and wrong for most: how long ago within a day, and the
+  # date before that.
+  module MomentHelper
+    def admin_moment(time)
+      return l(time.to_date) if time < 1.day.ago
+
+      t('views.common.relative_time_ago', time: time_ago_in_words(time))
+    end
+  end
+end

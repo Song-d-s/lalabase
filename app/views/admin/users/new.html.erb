@@ -71,7 +71,7 @@
           </h2>
 
           <%# Radio Toggle %>
-          <div class="flex gap-4 mb-6">
+          <div class="flex flex-wrap gap-4 mb-6">
             <label class="inline-flex items-center cursor-pointer px-4 py-2 border-2 border-black rounded-md has-[:checked]:bg-blue-100 has-[:checked]:border-blue-600 has-[:checked]:shadow-[2px_2px_0_0_#000000] transition-all">
               <input type="radio" name="organisation_mode" value="new" checked
                      class="mr-2 text-blue-600 focus:ring-blue-500"
@@ -132,7 +132,7 @@
         </div>
 
         <%# === Submit Section === %>
-        <div class="px-6 py-4 bg-gray-50 border-t-2 border-black flex justify-between items-center">
+        <div class="px-6 py-4 bg-gray-50 border-t-2 border-black flex flex-wrap justify-between items-center gap-4">
           <%= link_to admin_users_path,
                 class: "inline-flex items-center px-4 py-2 border-2 border-black shadow-sm text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 hover:shadow-[2px_2px_0_0_#000000] transition-shadow" do %>
             <i class="bi bi-arrow-left mr-2"></i>
