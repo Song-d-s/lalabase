@@ -1,0 +1,107 @@
+/* What every page of the admin area in the new layout shares: the white surface,
+   the colours, buttons, fields and switches. The lists (admin_directory.css) and
+   the pages made of sections (admin_sheet.css) stand on it. */
+html:has(.admin-ui), body:has(.admin-ui) { background: rgb(var(--white)); }
+.admin-ui {
+  --dir-line: rgb(var(--cream-300) / .7);
+  --dir-muted: rgb(var(--cream-600));
+  --dir-green: rgb(var(--text-action));
+  --dir-selected: color-mix(in srgb, var(--dir-green) 10%, white);
+  --dir-soft: rgb(var(--cream-50));
+  --dir-attention: #994907;
+  max-width: 1376px;
+  margin: 12px auto;
+  font: 14px/1.45 'Inter var', system-ui, sans-serif;
+  color: rgb(var(--cream-900));
+  font-variant-numeric: tabular-nums;
+}
+.admin-ui [hidden] { display: none !important; }
+.admin-ui h1 { font-size: clamp(24px, 3vw, 30px); letter-spacing: -.04em; font-weight: 710; line-height: 1.2; }
+.admin-ui .hint { color: var(--dir-muted); font-size: 12px; }
+.admin-ui .avatar {
+  display: grid; place-items: center; flex: none; width: 31px; height: 31px;
+  color: var(--dir-muted); background: var(--dir-soft); border-radius: 8px; font-size: 13px; font-weight: 610;
+}
+.admin-ui .warn:not([hidden]) { display: block; color: var(--dir-attention); font-size: 12px; font-weight: 540; margin-top: 2px; }
+.admin-ui .notice { margin-block: 12px; }
+.admin-ui .notice .bi { margin-right: 5px; }
+
+/* Buttons */
+.admin-ui :is(.dir-tool, .primary, .icon, .plain, .dir-pages button) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 36px; padding-inline: 10px; border-radius: 7px;
+  font-size: 13px; font-weight: 530; line-height: 1.3; white-space: nowrap; cursor: pointer;
+}
+.admin-ui .dir-tool { border: 1px solid rgb(var(--cream-300)); }
+.admin-ui .primary { padding-inline: 15px; background: rgb(var(--btn-primary)); font-weight: 610; border: 1px solid var(--dir-green); }
+.admin-ui :is(.icon, .plain, .dir-pages) { color: var(--dir-muted); }
+.admin-ui :is(.icon, .dir-pages button) { min-width: 32px; min-height: 32px; padding: 0; }
+.admin-ui :is(.dir-tool, .icon, .plain) .bi { font-size: 15px; }
+/* .plain as well: it outweighs the padding of the buttons above. */
+.admin-ui .plain.more { color: var(--dir-green); padding: 0; }
+.admin-ui .danger { color: var(--dir-attention); }
+.admin-ui button:disabled { opacity: .4; cursor: default; }
+
+/* Fields. The label is a span inside a label, or a label with this class. */
+.admin-ui .field { display: block; min-width: 0; flex: 1; }
+.admin-ui .field :is(span, .label) { display: block; font-size: 13px; font-weight: 550; margin-bottom: 6px; }
+.admin-ui .field :is(select, input, textarea) {
+  width: 100%; min-width: 0; border: 1px solid rgb(var(--cream-500)); background-color: white;
+  border-radius: 6px; padding: 6px 9px; min-height: 36px; font-size: 14px;
+}
+.admin-ui .field textarea { display: block; line-height: 1.5; resize: vertical; }
+.admin-ui .field :is(select, input, textarea):focus { border-color: rgb(var(--ink)); }
+.admin-ui .field :is(select, input, textarea):read-only:not(select) { background-color: var(--dir-soft); color: var(--dir-muted); }
+.admin-ui .field select { padding-right: 32px; }
+.admin-ui .field :is(input, textarea)::placeholder { color: var(--dir-muted); }
+.admin-ui .field .hint { margin-top: 5px; }
+
+/* A switch: the checkbox stays the control, the track draws it. */
+.admin-ui .fields { display: grid; gap: 16px; margin-block: 6px 16px; }
+.admin-ui .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 12px; }
+.admin-ui .switches { margin-top: 8px; }
+.admin-ui .switch {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0;
+  position: relative; cursor: pointer; font-size: 14px; font-weight: 520;
+}
+.admin-ui .switch small { display: block; font-size: 12px; color: var(--dir-muted); font-weight: 410; margin-top: 2px; }
+.admin-ui .switch input[type=checkbox] { position: absolute; opacity: 0; }
+.admin-ui .track {
+  display: block; width: 36px; height: 21px; border-radius: 16px; flex: none;
+  position: relative; background: var(--dir-muted);
+}
+.admin-ui .track::after {
+  content: ""; position: absolute; width: 15px; height: 15px; border-radius: 50%;
+  top: 3px; left: 3px; background: white;
+}
+.admin-ui .track .bi { color: white; position: absolute; left: 2px; font-size: 16px; line-height: 21px; opacity: 0; }
+.admin-ui input:checked + .track { background: var(--dir-green); }
+.admin-ui input:checked + .track::after { transform: translateX(15px); }
+.admin-ui input:checked + .track .bi { opacity: 1; }
+.admin-ui input:focus-visible + .track { outline: 2px solid rgb(var(--ink)); outline-offset: 3px; }
+
+/* Names and their values, one per line. */
+.admin-ui .details { margin: 14px 0; font-size: 13px; display: grid; gap: 11px; }
+.admin-ui .details div { display: grid; grid-template-columns: minmax(30%, max-content) minmax(0, 1fr); gap: 8px; }
+.admin-ui .details dd { font-weight: 510; text-align: right; }
+.admin-ui .details dt { color: var(--dir-muted); }
+
+@media (min-width: 1000px) {
+  .admin-ui { width: 96%; }
+}
+@media (max-width: 699px) {
+  .admin-ui .field :is(input, select, textarea) { font-size: 16px; }
+  .admin-ui .switch { min-height: 65px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .admin-ui .track::after { transition: transform .15s ease-out; }
+  .admin-ui .track { transition: background .15s ease-out; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .admin-ui :is(.dir-tool, .icon, .plain, .dir-pages a, .dir-pages button:enabled):hover { background: var(--dir-soft); color: rgb(var(--ink)); }
+  .admin-ui .primary:hover { filter: brightness(.96); }
+}
+@media (forced-colors: active) {
+  .admin-ui .switch input[type=checkbox] { position: static; opacity: 1; }
+  .admin-ui .track { display: none; }
+}

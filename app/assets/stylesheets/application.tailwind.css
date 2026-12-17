@@ -737,6 +737,36 @@
   .people-columns__link { @apply inline-flex items-center gap-0.5 text-muted no-underline hover:text-heading; }
   .people-columns__link--active { @apply text-heading; }
   .people-row__last { @apply w-[120px] flex-none whitespace-nowrap text-end text-xs tabular-nums text-muted; }
+
+  /* A pair occupies the same column as one avatar. The unread dot keeps
+     its own place, even on a narrow phone or beside an open conversation. */
+  [data-conversation-list] { container: conversation-list / inline-size; }
+  .conversation-row { @apply gap-2.5; }
+  .conversation-row__avatars { @apply grid h-8 w-8 flex-none; }
+  .conversation-row__avatars > * { grid-area: 1 / 1; }
+  /* Give initials enough room to clear the overlapping corner. */
+  .conversation-row__avatars > .neo-user-avatar:not(:only-child):not(:has(img:not([hidden]))) {
+    width: 22px;
+    height: 17px;
+  }
+  .conversation-row__avatars > :last-child:not(:only-child) {
+    place-self: end;
+    box-shadow: 0 0 0 1px rgb(var(--cream-50));
+  }
+  .conversation-row__compact { display: none; }
+  @container conversation-list (max-width: 32rem) {
+    .conversation-row__stamp { display: none; }
+    .conversation-row__compact { display: inline; }
+    .conversation-row .people-row__name,
+    .conversation-row .people-row__sub {
+      @apply line-clamp-2 whitespace-normal break-words;
+    }
+  }
+  @container conversation-list (max-width: 22rem) {
+    .conversation-row { @apply gap-2; }
+    .conversation-row .people-row__name { -webkit-line-clamp: 3; }
+  }
+
   /* The meetings: one line each, date and title. Without one the title and
      "Noch kein Meeting." share a line. */
   .people-meetings { @apply flex flex-col border-t border-cream-200 pt-4; }

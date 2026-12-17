@@ -168,7 +168,8 @@ RSpec.describe 'The open list of conversations follows what others write', type:
     expect(page).to have_css("#{row(started)}[data-unread] [data-conversation-dot]")
     expect(page).to have_no_css('[data-conversation-empty]')
     expect(page).to have_css("#{row(started)} [data-conversation-unread]", text: unread_one)
-    expect(page).to have_css("#{row(started)} [data-conversation-last]", text: 'Ada Autorin: Guten Morgen Ben')
+    expect(page).to have_css("#{row(started)} .people-row__sub", exact_text: 'Ada Autorin')
+    expect(page).to have_css("#{row(started)} [data-conversation-last]", exact_text: 'Guten Morgen Ben')
     expect(shown_rows).to eq([started.id])
     expect_asked(1)
     # Nobody reloaded: the page and its address are the ones Ben opened.
@@ -219,7 +220,8 @@ RSpec.describe 'The open list of conversations follows what others write', type:
     expect_messages_count('1')
     expect(page).to have_css("#{row(older)} [data-conversation-unread]", text: unread_one)
     expect(shown_rows).to eq([older.id, newer.id])
-    expect(page).to have_css("#{row(older)} [data-conversation-last]", text: 'Ada Autorin: Ich bringe den Akkuschrauber mit')
+    expect(page).to have_css("#{row(older)} .people-row__sub", exact_text: 'Ada Autorin')
+    expect(page).to have_css("#{row(older)} [data-conversation-last]", exact_text: 'Ich bringe den Akkuschrauber mit')
     expect(page).to have_no_css("#{row(newer)} [data-conversation-unread]")
     expect_asked(1)
     expect(page_marks).to eq(%w[kept kept])
@@ -306,7 +308,8 @@ RSpec.describe 'The open list of conversations follows what others write', type:
     # The list followed: the other conversation is unread, and it asked once.
     expect_messages_count('1')
     expect(page).to have_css("#{row(second)} [data-conversation-unread]", text: unread_one)
-    expect(page).to have_css("#{row(second)} [data-conversation-last]", text: 'Ada Autorin: Bitte bis Freitag freigeben.')
+    expect(page).to have_css("#{row(second)} .people-row__sub", exact_text: 'Ada Autorin')
+    expect(page).to have_css("#{row(second)} [data-conversation-last]", exact_text: 'Bitte bis Freitag freigeben.')
     expect_asked(1)
 
     # The lane is the one that stood there, with the draft as it was typed.

@@ -89,7 +89,7 @@
         head above, the lane beside it and a draft in it stay as they are). %>
     <div <%= tag.attributes(data: conversation_list_live_data) %>>
       <%= render 'organisations/conversations/list',
-                 conversations: @conversations, unread: @unread, last_messages: @last_messages, pagy: @pagy,
+                 conversations: @conversations, row_people: @row_people, unread: @unread, last_messages: @last_messages, pagy: @pagy,
                  viewport_mode: @viewport_mode, open: (@lane_kind&.target if lane_open) %>
     </div>
   <% end %>

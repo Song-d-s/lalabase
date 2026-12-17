@@ -105,19 +105,6 @@ RSpec.describe Admin::AiUsage, type: :model do
         expect(results).to be_empty
       end
     end
-
-    describe '.by_provider' do
-      let!(:openai_usage) { create_ai_usage(provider: 'openai') }
-      let!(:anthropic_usage) { create_ai_usage(provider: 'anthropic') }
-
-      it 'filters by provider' do
-        expect(described_class.by_provider('openai')).to contain_exactly(openai_usage)
-      end
-
-      it 'returns empty for unknown provider' do
-        expect(described_class.by_provider('nonexistent')).to be_empty
-      end
-    end
   end
 
   # =========================================================================

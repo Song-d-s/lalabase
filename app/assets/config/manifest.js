@@ -5,7 +5,9 @@
 //= link_tree ../../../vendor/javascript .js
 //= link lalabase-fonts.css
 //= link auth.css
+//= link components/admin_controls.css
 //= link components/admin_directory.css
+//= link components/admin_sheet.css
 //= link components/admin_shell.css
 //= link slimselect.css
 //= link alpinejs.min.js

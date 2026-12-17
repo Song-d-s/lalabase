@@ -36,7 +36,7 @@ RSpec.describe 'Admin::SystemSettings push delivery', :ci_guard, type: :request 
   end
 
   it 'has every text of the section in German and in English' do
-    keys = %w[title intro hosts_hint label status_enabled status_disabled btn_save]
+    keys = %w[title intro hosts hosts_hint label status_enabled status_disabled]
     %i[de en].each do |locale|
       keys.each do |key|
         expect(I18n.exists?("views.admin.system_settings.push_delivery.#{key}", locale)).to be(true), "#{locale} #{key}"

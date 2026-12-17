@@ -223,7 +223,6 @@ en:
       unfollow_ticket: 'Stop following #%{number}?'
       change_password: Are you sure you want to change the password? The user will need to log in with the new password.
       resend_email: Are you sure you want to resend this email?
-      resend_email_short: Resend this email?
       toggle_user_status: Change status of %{email} to %{action}?
       toggle_user_deactivate: deactivate
       toggle_user_activate: activate
@@ -240,84 +239,12 @@ en:
       delete_admin_user: Are you sure you want to delete this admin user?
       split_merged_person: "Undo the merge of %{name}? The entries will stand on their own in your list again. Nothing changes in the organisations."
     admin:
-      email_logs:
-        index:
-          title: Email Dashboard
-          export_csv: Export CSV
-          refresh: Refresh
-          recent_failures: Recent Email Failures
-          failures_last_24h: "%{count} emails failed in the last 24 hours"
-          unknown_recipient: Unknown recipient
-          ago: "%{time} ago"
-          status_distribution_chart: Email Status Distribution (7 Days)
-          daily_volume_chart: Daily Send Volume (7 Days)
-          emails_sent: Emails Sent
-          no_chart_data: No data in this period
-          filter_status_all: All
-          recipient_email: Recipient Email
-          search_placeholder: Search by email...
-          from_date: From Date
-          to_date: To Date
-          table_recipient: Recipient
-          table_subject: Subject
-          table_organisation: Organisation
-          table_status: Status
-          table_kind: Kind
-          table_sent_at: Sent At
-          table_actions: Actions
-          email_preview: Email Preview
-          failed_to_load: Failed to load preview
-        show:
-          from: From
-          to: To
-          kind: Kind
-          subject: Subject
-          sent: Sent
-          delivery_status: Delivery Status
-          message_id: Message ID
-          timeline: Timeline
-          queued: Queued
-          delivered: Delivered
-          opened: Opened
-          times: "%{count} times"
-          bounced: Bounced
-          email_content: Email Content
-          preview_label: Preview
-          html_content: HTML Content
-          text_content: Text Content
-          no_content: No email content available
-          body_not_stored: "The text of this kind of mail is not stored: it can carry a link that works like a key (invitation, password, confirmation)."
-          additional_info: Additional Information
-          resend_email: Resend Email
-        # Kind of a mail: EmailLog#source_key ("notification" or the mailer and
-        # its action). A source without a key here shows as "Class#action".
-        sources:
-          notification: Notification
-          invitation_mailer_invite_email: Invitation
-          devise_mailer_confirmation_instructions: Confirm address
-          devise_mailer_reset_password_instructions: Reset password
-          devise_mailer_unlock_instructions: Unlock account
-          devise_mailer_email_changed: Email address changed
-          devise_mailer_password_change: Password changed
-          user_data_export_mailer_ready: Data export ready
-          founder_signup_mailer_new_request: Founder request
-        csv:
-          id: ID
-          organisation: Organisation
-          recipient: Recipient
-          subject: Subject
-          status: Status
-          sent_at: Sent at
-          delivered_at: Delivered at
-          opened_at: Opened at
-          bounced_at: Bounced at
-          open_count: Open count
-          click_count: Click count
-          bounce_type: Bounce type
-          failure_reason: Failure reason
-          kind: Kind
-          unknown_organisation: Unknown
-          row_limit: "[Export limited to the first %{limit} rows. Please use filters to narrow the results.]"
+      shared:
+        placeholders:
+          firstname: Jane
+          lastname: Doe
+          email: jane.doe@example.com
+          company: Example Ltd
       sessions:
         new:
           title: Backend Login
@@ -466,45 +393,6 @@ en:
           label_input_cost: Input (cents/1M)
           label_output_cost: Output (cents/1M)
           label_embedding_cost: Embedding (cents/1M)
-        index:
-          active_count: "%{enabled}/%{total} enabled"
-          no_active_credential: No default credential
-          tokens_30d: "%{count} Tokens (30d)"
-          total_credentials: Total Credentials
-          active_providers: Providers with default credential
-          add_credential: Add new AI credential
-          table_title: AI Credentials
-          th_credential: Credential
-          th_provider_model: Provider & Model
-          th_purpose: Purpose
-          th_packages: Packages
-          th_billing: Billing
-          th_usage_30d: Usage (30d)
-          th_status: Status
-          th_actions: Actions
-          badge_active: Default
-          purpose:
-            chat: Chat
-            embedding: Embedding
-            both: Both
-          packages_none: "—"
-          billing_metered: Quota
-          billing_unmetered: Not metered
-          price_in_out: "%{in}/%{out} ct/1M"
-          price_embedding: "Emb %{emb} ct/1M"
-          usage_tokens: "%{count} tok"
-          usage_cost: "≈ %{cost}"
-          usage_none: "—"
-          status_enabled: Enabled
-          status_disabled: Disabled
-          tooltip_test_connection: Test connection
-          tooltip_details: Show details
-          btn_set_default: Set as default
-          empty_title: No AI credentials found
-          empty_description: Create AI credentials to work with different AI providers.
-          empty_add_first: Add first AI credential
-          organization_id: 'Org: %{id}'
-          model: 'Model: %{model}'
         show:
           badge_active: Default
           badge_disabled: Disabled
@@ -689,26 +577,6 @@ en:
           eu_provider_foreign_region: EU provider, third-country region — provider in the EU, servers outside
           non_eu: Outside the EU — provider and servers outside the EU
           self_hosted: Own server — self-hosted, the operator is the processor
-        index:
-          title: AI Packages
-          subtitle: Curated offerings for the customer catalogue. Credentials are the stock room, packages the shop window.
-          add: New package
-          table_title: All packages
-          th_name: Name
-          th_jurisdiction: Jurisdiction
-          th_tiers: Tiers
-          th_published: Published
-          th_position: Position
-          th_actions: Actions
-          tier_count:
-            one: "%{count} tier"
-            other: "%{count} tiers"
-          tooltip_details: Details
-          tooltip_edit: Edit
-          tooltip_delete: Delete
-          empty_title: No AI packages yet
-          empty_description: A package bundles jurisdiction, vector space and chat tiers into one offering an organisation picks as a whole.
-          empty_add_first: Create the first package
         new:
           title: New AI package
           subtitle: Name, description, jurisdiction and provider note appear verbatim on the customer side.
@@ -795,50 +663,35 @@ en:
           btn_vertex_check: Check again
       system_settings:
         registration:
-          title: Registration Settings
-          status_title: Registration Status
-          status_enabled: New users can register themselves.
-          status_disabled: New registrations are disabled. Only invitations work.
-          btn_disable: Disable registrations
-          btn_enable: Enable registrations
-          click_to_lock: Click to lock
-          click_to_unlock: Click to unlock
-          btn_save: Save changes
-          message_label: Message when registration is disabled
-          message_placeholder: Message displayed to users...
-          message_help: This message is displayed to users when they try to register.
-          btn_save_message: Save message
-          status_active: 'Status: Registrations enabled'
-          status_inactive: 'Status: Registrations disabled'
+          title: Registration
+          label: New users can register themselves
+          hint: Switched off, new users join by invitation only.
+          message_label: Message while registration is off
+          message_hint: Shown on the registration page. An empty field keeps the message as it is.
+        deletion:
+          title: Account deletion
+          grace_period_label: Grace period before the final deletion (days)
+          grace_period_hint: 0 to 365 days. With 0 an account is deleted at once and for good.
+          no_grace_period: "There is no grace period: a user who deletes their account loses it at once and for good."
+          facts:
+            cancel: During the grace period users can cancel their deletion.
+            job: Every night a job deletes the accounts whose grace period is over.
+            admin: Deletions in the backend always take effect at once.
         # Push notifications to clients (SystemSetting push_delivery_enabled).
         push_delivery:
           title: Push notifications
-          intro: 'When push is on, this instance sends a short request to the push address a client named when it signed up for push, whenever there is a new notification. The request carries no text of the notification. Only addresses on these hosts are allowed:'
+          intro: 'When push is on, this instance sends a short request to the push address a client named when it signed up for push, whenever there is a new notification. The request carries no text of the notification.'
+          hosts: Allowed hosts
           hosts_hint: The list comes from the environment variable LALABASE_PUSH_HOSTS.
           label: Send push notifications to clients
           status_enabled: Push is on.
           status_disabled: Push is off. Clients cannot sign up for push, and nothing is sent.
-          btn_save: Save
         assistant_instructions:
           title: Additional instructions for the assistant
           intro: These instructions apply to all organisations and supplement the standard rules. Leave a field blank to use only the standard rules for chats in that language.
           recipient: Do not enter confidential information. Lalabase sends the text to each organisation’s configured AI provider or its own endpoint.
           de: Chats in German
           en: Chats in English
-          btn_save: Save instructions
-        deletion:
-          title: Account Deletion
-          grace_period_label: Grace Period (waiting time before permanent deletion)
-          days: Days
-          grace_period_help_html: 'Time in days a user has to undo their account deletion.<br><strong>0 days</strong> = Immediate deletion (no grace period)<br><strong>Max: 365 days</strong>'
-          info_title: Important Information
-          info_immediate: With 0 days, accounts are deleted immediately and irreversibly
-          info_cancel: During the grace period, users can cancel their deletion
-          info_job: A background job checks hourly for overdue deletions
-          info_admin: Backend deletions by admins are always immediate
-          current_setting_html: 'Current setting: Users have <strong>%{days} days</strong> to undo their account deletion.'
-          warning_no_grace_html: "<strong>Warning:</strong> Grace period is disabled. Account deletions are immediate and irreversible!"
-          btn_save: Save settings
       user_activities:
         index:
           title: User Activities
@@ -947,99 +800,6 @@ en:
           reason_optional: 'Reason (optional):'
           reason_placeholder: e.g. GDPR request
           delete_permanently: Delete permanently
-        deleted:
-          breadcrumb_users: Users
-          title: Deleted Users
-          subtitle: Overview of all deleted user accounts with audit trail
-          active_users: Active Users
-          total_deleted: Total deleted
-          today: Today
-          this_week: This Week
-          this_month: This Month
-          backend_deletions: Backend Deletions
-          self_service: Self-Service
-          deleted_users_count: Deleted Users (%{count})
-          user_anonymized: User (anonymized)
-          deleted_at: Deleted at
-          deleted_by: Deleted by
-          source: Source
-          reason: Reason
-          backend: Backend
-          no_reason: No reason provided
-          recommended_deletion: Recommended for deletion
-          no_deleted_users: No deleted users
-          no_users_deleted_yet: No users have been deleted yet.
-          info_title: Note about deleted users
-          info_text: 'Deleted users are stored anonymized for compliance reasons:'
-          info_anonymized: Personal data (name, email) is anonymized
-          info_memberships_removed: All organisation memberships are removed
-          info_audit_trail: A complete audit trail is created for each deletion
-          info_email_in_audit: The original email address is stored in the audit log
-          clock: "%{time}"
-      beusers:
-        index:
-          admin_user: Admin User
-          email_header: Email
-          role_and_status: Role & Status
-          created: Created
-          no_admins: No admin users found
-          no_admins_created: No admin users have been created yet.
-          add_first_admin: Add first admin
-        new:
-          title: Create New Admin
-          subtitle: Create a new administrator account for the system.
-          personal_info: Personal Information
-          security: Security
-          permissions: Permissions
-          activate_account: Activate account
-          user_can_login: The user can log in immediately
-          create_admin: Create admin
-          role_user: User
-          role_admin: Administrator
-        edit:
-          breadcrumb_admins: Backend Admins
-          breadcrumb_edit: Edit
-          title: Edit Admin
-          subtitle_html: Edit the information for <strong>%{email}</strong>
-          personal_info: Personal Information
-          account_status: Account Status
-          account_activated: Account activated
-          deactivated_hint: When deactivated, the user cannot log in
-          permissions: Permissions
-          admin_area_warning_html: "<strong>Admin area:</strong> Only admins can edit these settings."
-          special_permissions: Special Permissions
-          manage_user_list: Manage user list
-          manage_user_list_hint: Can view and manage all users
-          change_password: Change password
-          save_changes: Save changes
-          account_info: Account Information
-          current_role: Current Role
-          role_admin: Administrator
-          role_user: User
-        edit_password:
-          title: Change Password
-          subtitle_html: Set a new password for <strong>%{email}</strong>
-          security_warning_title: Important Security Notice
-          security_warning_text: The new password should be at least 8 characters long and contain a combination of letters, numbers and special characters.
-          set_new_password: Set New Password
-          new_password: New Password
-          password_hint: The password should be secure and unique.
-          confirm_password_hint: Enter the password again to confirm.
-          submit: Change password
-          security_tips_title: Password Security Tips
-          tip_mixed_case: Use a combination of uppercase and lowercase letters
-          tip_special_chars: Add numbers and special characters
-          tip_min_length: Use at least 8 characters
-          tip_no_personal: Avoid personal information or common words
-        roles:
-          admin: Administrator
-          user: User
-      shared:
-        placeholders:
-          firstname: Jane
-          lastname: Doe
-          email: jane.doe@example.com
-          company: Example Ltd
     layouts:
       deletion_warning:
         title: Account deletion scheduled!

@@ -51,6 +51,7 @@ en:
           delete: Delete conversation
         index:
           title: Messages
+          more_people: "%{count} more"
           list_label: Your conversations
           empty_title: No messages yet
           empty_text: Write to somebody in this organisation.

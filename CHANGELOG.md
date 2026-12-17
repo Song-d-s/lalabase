@@ -79,6 +79,13 @@ starts (`db:prepare lalabase:data_backfills`). Without Docker, run
   On a phone a button opens it as a drawer; the button of the old menu opened nothing there.
   The dashboard shows the three newest organisations, the three newest users, the five mails
   sent last and the deployment that runs, instead of repeating the menu as tiles.
+- Eight more pages of the admin area have the layout of the organisations and the users. The
+  accounts of the admin area, the e-mail dashboard, the AI credentials, the AI packages and
+  the chat personas are lists with a search, filters and columns to choose, and open a row in
+  a panel beside the list. The deletion register and the deleted users are such lists without
+  a panel, and the system settings are one page of plain sections. The list of the AI
+  credentials offers "delete" and "disable" only where they are possible, and the panel says
+  why where they are not.
 - The users in the admin area have the list of the organisations: search by name or address,
   filters for the state and the organisation, columns to choose, and a panel beside the list
   that switches an account on or off and takes somebody out of an organisation. The list
@@ -149,6 +156,11 @@ starts (`db:prepare lalabase:data_backfills`). Without Docker, run
   moment. It leads to the list now.
 - On a phone, a list that opened in its desktop layout took taps for a moment before the
   phone's layout replaced it, and they were lost. It is replaced at once now.
+- The preview of a mail in the e-mail dashboard opens again; an error in the script of the
+  page had stopped it. The sections for the registration and the deletion of accounts in the
+  system settings show what was saved after every save, not only after the first one. The text
+  beside the deletion says what the job does: it deletes overdue accounts once a night, not
+  once an hour.
 - The admin area can take a user out of an organisation again. The removal failed with an
   error for every organisation that has an admin. The last active admin of an organisation
   still cannot be removed.

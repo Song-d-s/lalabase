@@ -23,7 +23,5 @@
         t("#{scope}.confirmed") => user.confirmed_at ? l(user.confirmed_at.to_date) : t("#{scope}.not_confirmed"),
         t("#{scope}.language") => invitation_language_name(user.language_preference)
       } %>
-  <%= link_to admin_user_path(user), id: 'user-details', class: 'plain more', data: { turbo_frame: '_top' } do %>
-    <%= t("#{scope}.details") %><i class="bi bi-chevron-right" aria-hidden="true"></i>
-  <% end %>
+  <%= admin_more_link t("#{scope}.details"), admin_user_path(user), id: 'user-details' %>
 </section>

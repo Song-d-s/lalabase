@@ -126,7 +126,8 @@ RSpec.describe 'All messages above the organisations', type: :system do
     expect(page).to have_css("#{row(in_south)} [data-conversation-organisation]", text: 'Suedhang AG')
     expect(page).to have_css("#{row(in_north)} [data-conversation-organisation]", text: 'Nord GmbH')
     expect(page).to have_css("#{row(in_north)}[data-unread] [data-conversation-dot]")
-    expect(page).to have_css("#{row(in_north)} [data-conversation-last]", text: 'Ben Schreiber: Guten Morgen Ada')
+    expect(page).to have_css("#{row(in_north)} .people-row__sub", text: 'Ben Schreiber')
+    expect(page).to have_css("#{row(in_north)} [data-conversation-last]", exact_text: 'Guten Morgen Ada')
 
     open_row(in_north)
 

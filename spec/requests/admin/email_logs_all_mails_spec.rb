@@ -36,7 +36,7 @@ RSpec.describe 'Admin::EmailLogs for mails other than notifications', type: :req
 
     expect(response).to have_http_status(:ok)
     expect(response.body).to include('Einladung')
-      .and include(I18n.t('views.admin.email_logs.show.body_not_stored', locale: :de))
+      .and include(I18n.t('admin.email_logs.show.body_not_stored', locale: :de))
   end
 
   it 'offers no resend for it' do

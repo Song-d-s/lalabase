@@ -3,13 +3,12 @@
 module Admin
   class AiCredentialsController < ApplicationController
     before_action :set_ai_credential,
-                  only: %i[show edit update destroy activate toggle_enabled test_connection vertex_availability]
+                  only: %i[show panel edit update destroy activate toggle_enabled test_connection vertex_availability]
 
     def index
-      @ai_credentials = Admin::AiCredential.ordered_by_provider
-      @providers = Admin::AiCredential.providers
-      @provider_stats = build_provider_stats
-      credential_ids = @ai_credentials.ids
+      @ai_credentials = Admin::AiCredential.ordered_by_provider.load
+      @tokens_by_provider = Admin::AiUsage.recent(30).group(:provider).sum(:tokens_used)
+      credential_ids = @ai_credentials.map(&:id)
       @usage_by_credential = usage_30d_by_credential(credential_ids)
       # Which packages use which credential — resolved for the whole page up
       # front (two queries), never per row. Since three EU presets can share the
@@ -24,9 +23,7 @@ module Admin
     def show
       @usage_stats = @ai_credential.usage_stats(30)
       @recent_usages = @ai_credential.ai_usages.recent(7).limit(10)
-      # Flat list here (the index hands the view a hash keyed by credential):
-      # drives both the "referenced by" section and the disabled delete button.
-      @package_references = AiPackage.references_by_credential([@ai_credential.id]).fetch(@ai_credential.id, [])
+      @package_references = package_references
       # Contract data (doc/ki_vertragsdaten_plan.md T3/T4). Documents with their
       # attachment preloaded: the list links every PDF, and without the preload
       # that is one blob query per row.
@@ -41,6 +38,14 @@ module Admin
       return unless @ai_credential.provider == ::AiCredential::PROVIDER_GOOGLE
 
       @vertex_availability = Lalabase::Llm::VertexAvailabilityProbe.cached(credential_id: @ai_credential.id)
+    end
+
+    # What the list shows beside a row: the key facts and the actions. The page
+    # of the credential (#show) holds the contract data and the availability.
+    def panel
+      @package_references = package_references
+      @usage = usage_30d_by_credential([@ai_credential.id]).fetch(@ai_credential.id)
+      render layout: !turbo_frame_request?
     end
 
     def new
@@ -172,6 +177,12 @@ module Admin
       @ai_credential = Admin::AiCredential.find(params[:id])
     end
 
+    # Flat list here (the index hands the view a hash keyed by credential):
+    # drives both the "referenced by" section and the missing delete button.
+    def package_references
+      AiPackage.references_by_credential([@ai_credential.id]).fetch(@ai_credential.id, [])
+    end
+
     def ai_credential_params
       params.require(:ai_credential).permit(
         :name, :provider, :access_token, :organization_id,
@@ -198,25 +209,6 @@ module Admin
       credential_ids.index_with do |id|
         { tokens: tokens[id].to_i, cost_cents: costs[id] || 0 }
       end
-    end
-
-    def build_provider_stats
-      stats = {}
-
-      Admin::AiCredential.providers.each do |provider|
-        credentials = Admin::AiCredential.by_provider(provider)
-        active_credential = credentials.active.first
-
-        stats[provider] = {
-          total: credentials.count,
-          enabled: credentials.enabled.count,
-          active: active_credential,
-          usage_30d: Admin::AiUsage.by_provider(provider).recent(30).sum(:tokens_used),
-          cost_30d: Admin::AiUsage.by_provider(provider).recent(30).sum(:cost_cents)
-        }
-      end
-
-      stats
     end
   end
 end

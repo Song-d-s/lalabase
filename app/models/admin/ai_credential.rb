@@ -133,13 +133,8 @@ module Admin
     scope :inactive, -> { where(active: false) }
     scope :enabled, -> { where(enabled: true) }
     scope :disabled, -> { where(enabled: false) }
-    scope :by_provider, ->(provider) { where(provider: provider) }
     scope :ordered_by_name, -> { order(:name) }
     scope :ordered_by_provider, -> { order(:provider, :name) }
-
-    def self.providers
-      distinct.pluck(:provider).compact.sort
-    end
 
     def self.activate!(credential_id)
       transaction do

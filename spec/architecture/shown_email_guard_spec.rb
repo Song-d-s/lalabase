@@ -24,7 +24,7 @@ module ShownEmailGuard
   # and the instance admin area keep the login address on purpose
   # (User::EmailDisplay header). Anchored, so a file elsewhere whose name only
   # contains one of these words is still read.
-  EXCLUDED = %r{\Aapp/(?:views|controllers|services|models)/admin/|\Aapp/views/devise/|\Aapp/controllers/users/|
+  EXCLUDED = %r{\Aapp/(?:views|controllers|helpers|services|models)/admin/|\Aapp/views/devise/|\Aapp/controllers/users/|
                 \Aapp/mailers/|\Aapp/views/[a-z_]+_mailer/|\Aapp/views/layouts/[a-z_]*mailer|
                 \Aapp/views/user_data_exports/|\Aapp/services/user_data_exports/}x
 

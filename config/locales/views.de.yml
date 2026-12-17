@@ -224,7 +224,6 @@ de:
       unfollow_ticket: 'Nicht mehr #%{number} folgen?'
       change_password: Sind Sie sicher, dass Sie das Passwort ändern möchten? Der Benutzer muss sich mit dem neuen Passwort anmelden.
       resend_email: Sind Sie sicher, dass Sie diese E-Mail erneut senden möchten?
-      resend_email_short: Diese E-Mail erneut senden?
       toggle_user_status: Status von %{email} %{action}?
       toggle_user_deactivate: deaktivieren
       toggle_user_activate: aktivieren
@@ -241,84 +240,12 @@ de:
       delete_admin_user: Sind Sie sicher, dass Sie diesen Admin-Benutzer löschen möchten?
       split_merged_person: "Zusammenführung von %{name} aufheben? Die Einträge stehen danach wieder einzeln in deiner Liste. In den Organisationen ändert sich nichts."
     admin:
-      email_logs:
-        index:
-          title: E-Mail-Dashboard
-          export_csv: CSV exportieren
-          refresh: Aktualisieren
-          recent_failures: Aktuelle E-Mail-Fehler
-          failures_last_24h: "%{count} E-Mails sind in den letzten 24 Stunden fehlgeschlagen"
-          unknown_recipient: Unbekannter Empfänger
-          ago: vor %{time}
-          status_distribution_chart: E-Mail-Statusverteilung (7 Tage)
-          daily_volume_chart: Tägliches Sendevolumen (7 Tage)
-          emails_sent: E-Mails gesendet
-          no_chart_data: Keine Daten im Zeitraum
-          filter_status_all: Alle
-          recipient_email: Empfänger-E-Mail
-          search_placeholder: Nach E-Mail suchen...
-          from_date: Von Datum
-          to_date: Bis Datum
-          table_recipient: Empfänger
-          table_subject: Betreff
-          table_organisation: Organisation
-          table_status: Status
-          table_kind: Art
-          table_sent_at: Gesendet am
-          table_actions: Aktionen
-          email_preview: E-Mail-Vorschau
-          failed_to_load: Vorschau konnte nicht geladen werden
-        show:
-          from: Von
-          to: An
-          kind: Art
-          subject: Betreff
-          sent: Gesendet
-          delivery_status: Zustellstatus
-          message_id: Nachrichten-ID
-          timeline: Zeitverlauf
-          queued: Eingereiht
-          delivered: Zugestellt
-          opened: Geöffnet
-          times: "%{count} Mal"
-          bounced: Zurückgewiesen
-          email_content: E-Mail-Inhalt
-          preview_label: Vorschau
-          html_content: HTML-Inhalt
-          text_content: Text-Inhalt
-          no_content: Kein E-Mail-Inhalt verfügbar
-          body_not_stored: "Der Text dieser Art von E-Mail wird nicht gespeichert: Er kann einen Link enthalten, der wie ein Schlüssel wirkt (Einladung, Passwort, Bestätigung)."
-          additional_info: Zusätzliche Informationen
-          resend_email: E-Mail erneut senden
-        # Kind of a mail: EmailLog#source_key ("notification" or the mailer and
-        # its action). A source without a key here shows as "Class#action".
-        sources:
-          notification: Benachrichtigung
-          invitation_mailer_invite_email: Einladung
-          devise_mailer_confirmation_instructions: Adresse bestätigen
-          devise_mailer_reset_password_instructions: Passwort zurücksetzen
-          devise_mailer_unlock_instructions: Konto entsperren
-          devise_mailer_email_changed: E-Mail-Adresse geändert
-          devise_mailer_password_change: Passwort geändert
-          user_data_export_mailer_ready: Datenexport fertig
-          founder_signup_mailer_new_request: Gründer-Anfrage
-        csv:
-          id: ID
-          organisation: Organisation
-          recipient: Empfänger
-          subject: Betreff
-          status: Status
-          sent_at: Gesendet am
-          delivered_at: Zugestellt am
-          opened_at: Geöffnet am
-          bounced_at: Zurückgewiesen am
-          open_count: Öffnungen
-          click_count: Klicks
-          bounce_type: Art der Zurückweisung
-          failure_reason: Fehlergrund
-          kind: Art
-          unknown_organisation: Unbekannt
-          row_limit: "[Der Export endet nach %{limit} Zeilen. Bitte grenze die Auswahl mit den Filtern ein.]"
+      shared:
+        placeholders:
+          firstname: Max
+          lastname: Mustermann
+          email: max.mustermann@example.com
+          company: Muster GmbH
       sessions:
         new:
           title: Backend Login
@@ -467,45 +394,6 @@ de:
           label_input_cost: Input (Cent/1M)
           label_output_cost: Output (Cent/1M)
           label_embedding_cost: Embedding (Cent/1M)
-        index:
-          active_count: "%{enabled}/%{total} aktiviert"
-          no_active_credential: Kein Standard-Credential
-          tokens_30d: "%{count} Tokens (30d)"
-          total_credentials: Gesamt Credentials
-          active_providers: Provider mit Standard-Credential
-          add_credential: Neues AI-Credential hinzufügen
-          table_title: AI-Credentials
-          th_credential: Credential
-          th_provider_model: Provider & Modell
-          th_purpose: Zweck
-          th_packages: Pakete
-          th_billing: Abrechnung
-          th_usage_30d: Verbrauch (30 T.)
-          th_status: Status
-          th_actions: Aktionen
-          badge_active: Standard
-          purpose:
-            chat: Chat
-            embedding: Embedding
-            both: Beides
-          packages_none: "—"
-          billing_metered: Kontingent
-          billing_unmetered: Nicht gemetert
-          price_in_out: "%{in}/%{out} ct/1M"
-          price_embedding: "Emb %{emb} ct/1M"
-          usage_tokens: "%{count} Tok"
-          usage_cost: "≈ %{cost}"
-          usage_none: "—"
-          status_enabled: Aktiviert
-          status_disabled: Deaktiviert
-          tooltip_test_connection: Verbindung testen
-          tooltip_details: Details anzeigen
-          btn_set_default: Als Standard setzen
-          empty_title: Keine AI-Credentials vorhanden
-          empty_description: Erstellen Sie AI-Credentials um mit verschiedenen AI-Providern zu arbeiten.
-          empty_add_first: Erstes AI-Credential hinzufügen
-          organization_id: 'Org: %{id}'
-          model: 'Modell: %{model}'
         show:
           badge_active: Standard
           badge_disabled: Deaktiviert
@@ -690,26 +578,6 @@ de:
           eu_provider_foreign_region: EU-Anbieter, Drittland-Region — Anbieter in der EU, Server außerhalb
           non_eu: Außerhalb der EU — Anbieter und Server außerhalb der EU
           self_hosted: Eigener Server — Self-Hosting, der Betreiber ist selbst der Verarbeiter
-        index:
-          title: KI-Pakete
-          subtitle: Kuratierte Angebote für den Kundenkatalog. Credentials sind das Lager, Pakete das Schaufenster.
-          add: Paket anlegen
-          table_title: Alle Pakete
-          th_name: Name
-          th_jurisdiction: Rechtsraum
-          th_tiers: Stufen
-          th_published: Veröffentlicht
-          th_position: Position
-          th_actions: Aktionen
-          tier_count:
-            one: "%{count} Stufe"
-            other: "%{count} Stufen"
-          tooltip_details: Details
-          tooltip_edit: Bearbeiten
-          tooltip_delete: Löschen
-          empty_title: Noch keine KI-Pakete
-          empty_description: Ein Paket bündelt Rechtsraum, Vektorraum und Chat-Stufen zu einem Angebot, das eine Organisation als Ganzes wählt.
-          empty_add_first: Erstes Paket anlegen
         new:
           title: Neues KI-Paket
           subtitle: Name, Beschreibung, Rechtsraum und Anbieter-Hinweis erscheinen wörtlich beim Kunden.
@@ -796,50 +664,35 @@ de:
           btn_vertex_check: Neu prüfen
       system_settings:
         registration:
-          title: Registrierungseinstellungen
-          status_title: Registrierungsstatus
-          status_enabled: Neue Benutzer können sich selbst registrieren.
-          status_disabled: Neue Registrierungen sind deaktiviert. Nur Einladungen funktionieren.
-          btn_disable: Registrierungen deaktivieren
-          btn_enable: Registrierungen aktivieren
-          click_to_lock: Klicken zum Sperren
-          click_to_unlock: Klicken zum Freischalten
-          btn_save: Änderungen speichern
-          message_label: Nachricht bei deaktivierter Registrierung
-          message_placeholder: Nachricht, die Benutzern angezeigt wird...
-          message_help: Diese Nachricht wird Benutzern angezeigt, wenn sie versuchen sich zu registrieren.
-          btn_save_message: Nachricht speichern
-          status_active: 'Status: Registrierungen aktiviert'
-          status_inactive: 'Status: Registrierungen deaktiviert'
+          title: Registrierung
+          label: Neue Benutzer können sich selbst registrieren
+          hint: Ausgeschaltet kommen neue Benutzer nur per Einladung dazu.
+          message_label: Nachricht, solange die Registrierung aus ist
+          message_hint: Steht auf der Registrierungsseite. Ein leeres Feld lässt die bisherige Nachricht stehen.
+        deletion:
+          title: Konto-Löschung
+          grace_period_label: Wartezeit vor der endgültigen Löschung (Tage)
+          grace_period_hint: 0 bis 365 Tage. Bei 0 wird ein Konto sofort und endgültig gelöscht.
+          no_grace_period: "Die Wartezeit ist aus: Löscht ein Benutzer sein Konto, ist es sofort und endgültig weg."
+          facts:
+            cancel: In der Wartezeit können Benutzer ihre Löschung abbrechen.
+            job: Jede Nacht löscht ein Job die Konten, deren Wartezeit vorbei ist.
+            admin: Löschungen im Backend gelten immer sofort.
         # Push notifications to clients (SystemSetting push_delivery_enabled).
         push_delivery:
           title: Push-Mitteilungen
-          intro: 'Ist Push an, sendet diese Instanz bei einer neuen Mitteilung eine kurze Anfrage an die Push-Adresse, die ein Client bei seiner Anmeldung für Push nennt. Die Anfrage trägt keinen Text der Mitteilung. Erlaubt sind nur Adressen auf diesen Hosts:'
+          intro: 'Ist Push an, sendet diese Instanz bei einer neuen Mitteilung eine kurze Anfrage an die Push-Adresse, die ein Client bei seiner Anmeldung für Push nennt. Die Anfrage trägt keinen Text der Mitteilung.'
+          hosts: Erlaubte Hosts
           hosts_hint: Die Liste kommt aus der Umgebungsvariable LALABASE_PUSH_HOSTS.
           label: Push-Mitteilungen an Clients senden
           status_enabled: Push ist an.
           status_disabled: Push ist aus. Clients können sich nicht für Push anmelden, und es wird nichts gesendet.
-          btn_save: Speichern
         assistant_instructions:
           title: Zusätzliche Hinweise für den Assistenten
           intro: Die Hinweise gelten für alle Organisationen und ergänzen die Standardregeln. Bleibt ein Feld leer, gelten für Chats in dieser Sprache nur die Standardregeln.
           recipient: Geben Sie keine vertraulichen Daten ein. Lalabase sendet den Text an den KI-Anbieter oder den eigenen Endpunkt der jeweiligen Organisation.
           de: Chats auf Deutsch
           en: Chats auf Englisch
-          btn_save: Hinweise speichern
-        deletion:
-          title: Account-Löschung
-          grace_period_label: Grace Period (Wartezeit vor endgültiger Löschung)
-          days: Tage
-          grace_period_help_html: 'Zeit in Tagen, die ein Benutzer hat, um seine Account-Löschung rückgängig zu machen.<br><strong>0 Tage</strong> = Sofortige Löschung (keine Grace Period)<br><strong>Max: 365 Tage</strong>'
-          info_title: Wichtige Informationen
-          info_immediate: Bei 0 Tagen werden Accounts sofort und unwiderruflich gelöscht
-          info_cancel: Während der Grace Period können Benutzer ihre Löschung abbrechen
-          info_job: Ein Background-Job prüft stündlich auf überfällige Löschungen
-          info_admin: Backend-Löschungen durch Admins erfolgen immer sofort
-          current_setting_html: 'Aktuelle Einstellung: Benutzer haben <strong>%{days} Tage</strong> Zeit, um ihre Account-Löschung rückgängig zu machen.'
-          warning_no_grace_html: "<strong>Warnung:</strong> Grace Period ist deaktiviert. Account-Löschungen erfolgen sofort und unwiderruflich!"
-          btn_save: Einstellungen speichern
       user_activities:
         index:
           title: User Activities
@@ -948,99 +801,6 @@ de:
           reason_optional: 'Grund (optional):'
           reason_placeholder: z.B. DSGVO-Anfrage
           delete_permanently: Endgültig löschen
-        deleted:
-          breadcrumb_users: Benutzer
-          title: Gelöschte Benutzer
-          subtitle: Übersicht aller gelöschten Benutzerkonten mit Audit-Trail
-          active_users: Aktive Benutzer
-          total_deleted: Gesamt gelöscht
-          today: Heute
-          this_week: Diese Woche
-          this_month: Dieser Monat
-          backend_deletions: Backend-Löschungen
-          self_service: Self-Service
-          deleted_users_count: Gelöschte Benutzer (%{count})
-          user_anonymized: Benutzer (anonymisiert)
-          deleted_at: Gelöscht am
-          deleted_by: Gelöscht von
-          source: Quelle
-          reason: Grund
-          backend: Backend
-          no_reason: Kein Grund angegeben
-          recommended_deletion: Zur Löschung empfohlen
-          no_deleted_users: Keine gelöschten Benutzer
-          no_users_deleted_yet: Es wurden noch keine Benutzer gelöscht.
-          info_title: Hinweis zu gelöschten Benutzern
-          info_text: 'Gelöschte Benutzer werden aus Compliance-Gründen anonymisiert gespeichert:'
-          info_anonymized: Persönliche Daten (Name, E-Mail) werden anonymisiert
-          info_memberships_removed: Alle Organisationsmitgliedschaften werden entfernt
-          info_audit_trail: Ein vollständiger Audit-Trail wird für jede Löschung erstellt
-          info_email_in_audit: Die ursprüngliche E-Mail-Adresse wird im Audit-Log gespeichert
-          clock: "%{time} Uhr"
-      beusers:
-        index:
-          admin_user: Admin-Benutzer
-          email_header: E-Mail
-          role_and_status: Rolle & Status
-          created: Erstellt
-          no_admins: Keine Admin-Benutzer vorhanden
-          no_admins_created: Es wurden noch keine Admin-Benutzer erstellt.
-          add_first_admin: Ersten Admin hinzufügen
-        new:
-          title: Neuen Admin erstellen
-          subtitle: Erstellen Sie einen neuen Administrator-Account für das System.
-          personal_info: Persönliche Informationen
-          security: Sicherheit
-          permissions: Berechtigungen
-          activate_account: Account aktivieren
-          user_can_login: Der Benutzer kann sich sofort anmelden
-          create_admin: Admin erstellen
-          role_user: Benutzer
-          role_admin: Administrator
-        edit:
-          breadcrumb_admins: Backend-Admins
-          breadcrumb_edit: Bearbeiten
-          title: Admin bearbeiten
-          subtitle_html: Bearbeiten Sie die Informationen für <strong>%{email}</strong>
-          personal_info: Persönliche Informationen
-          account_status: Account-Status
-          account_activated: Account aktiviert
-          deactivated_hint: Wenn deaktiviert, kann sich der Benutzer nicht anmelden
-          permissions: Berechtigungen
-          admin_area_warning_html: "<strong>Administrator-Bereich:</strong> Nur Admins können diese Einstellungen bearbeiten."
-          special_permissions: Spezielle Berechtigungen
-          manage_user_list: Benutzerliste verwalten
-          manage_user_list_hint: Kann alle Benutzer einsehen und verwalten
-          change_password: Passwort ändern
-          save_changes: Änderungen speichern
-          account_info: Account-Informationen
-          current_role: Aktuelle Rolle
-          role_admin: Administrator
-          role_user: Benutzer
-        edit_password:
-          title: Passwort ändern
-          subtitle_html: Setzen Sie ein neues Passwort für <strong>%{email}</strong>
-          security_warning_title: Wichtiger Sicherheitshinweis
-          security_warning_text: Das neue Passwort sollte mindestens 8 Zeichen lang sein und eine Kombination aus Buchstaben, Zahlen und Sonderzeichen enthalten.
-          set_new_password: Neues Passwort festlegen
-          new_password: Neues Passwort
-          password_hint: Das Passwort sollte sicher und eindeutig sein.
-          confirm_password_hint: Geben Sie das Passwort zur Bestätigung erneut ein.
-          submit: Passwort ändern
-          security_tips_title: Passwort-Sicherheitstipps
-          tip_mixed_case: Verwenden Sie eine Kombination aus Groß- und Kleinbuchstaben
-          tip_special_chars: Fügen Sie Zahlen und Sonderzeichen hinzu
-          tip_min_length: Verwenden Sie mindestens 8 Zeichen
-          tip_no_personal: Vermeiden Sie persönliche Informationen oder häufige Wörter
-        roles:
-          admin: Administrator
-          user: Benutzer
-      shared:
-        placeholders:
-          firstname: Max
-          lastname: Mustermann
-          email: max.mustermann@example.com
-          company: Muster GmbH
     layouts:
       deletion_warning:
         title: Account-Löschung geplant!

@@ -529,20 +529,74 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
       end
     end
 
-    it 'shows the dot, the name, the count, the time and the last message with its author' do
+    it 'shows the dot, the name, the count, the time and the last message without repeating the other person' do
       write(ada, 'Zweite Nachricht von Ada')
 
       as(ben).get list_path
 
       expect(response).to have_http_status(:ok)
       expect(row['data-unread']).not_to be_nil
-      expect(row.at_css('[data-conversation-dot]')).to be_present
+      expect(row.at_css('[data-conversation-dot][data-unread-marker="dot"]')).to be_present
       expect(row.at_css('.people-row__name').text).to eq(title)
       expect(row.at_css('[data-conversation-unread]').text).to eq(I18n.t('views.organisations.conversations.index.unread', count: 2))
       expect(row.at_css('time')['datetime'])
         .to eq(in_org { Conversation.find(conversation.id).last_post_at.in_time_zone(ben.time_zone).iso8601 })
-      expect(last_line).to eq('Ada Autorin: Zweite Nachricht von Ada')
+      expect(row.at_css('.people-row__sub').text.strip).to eq('Ada Autorin')
+      expect(last_line).to eq('Zweite Nachricht von Ada')
       expect(row.at_css('a')['href']).to eq(list_path(conversation: conversation.id))
+    end
+
+    it 'keeps the other person beside my own preview, using their picture or their initials' do
+      write(ben, 'Meine Antwort', seen_up_to: posts.last.id)
+      as(ben).get list_path
+      expect(row.css('.neo-user-avatar').map(&:text)).to eq([ada.initials])
+
+      ada.avatar.attach(io: Rails.root.join('spec/fixtures/files/test_avatar.png').open,
+                        filename: 'avatar.png', content_type: 'image/png')
+      get list_path(live: 1)
+      expect(row.css('.neo-user-avatar img').size).to eq(1)
+      expect(row.at_css('.neo-user-avatar')['title']).to eq('Ada Autorin')
+      expect(last_line).to eq("#{I18n.t('views.organisations.conversations.shared.you')}: Meine Antwort")
+    end
+
+    it 'pairs the first two other people with their names, counts the rest and keeps the group author' do
+      group = started_by(ada, recipients: [ben, cleo, dora, finn], title: 'Alle zusammen', body: 'Hallo Team')
+      others = in_org { group.people.excluding(ben) }
+      as(ben).get list_path(viewport: 'mobile', locale: 'de')
+
+      avatars = row(group.id).css('.neo-user-avatar')
+      expect(avatars.map(&:text)).to eq(others.first(2).map(&:initials))
+      expect(row(group.id).at_css('.people-row__sub').text.strip).to eq("#{others[0].display_name}, #{others[1].display_name} und 2 weitere")
+      expect(last_line(group.id)).to eq('Ada Autorin: Hallo Team')
+    end
+
+    it 'names exactly two other people without a rest and still credits the author among them' do
+      group = started_by(ada, recipients: [ben, finn], title: 'Zu dritt', body: 'Hallo ihr zwei')
+      others = in_org { group.people.excluding(ben) }
+      as(ben).get list_path(locale: 'de')
+
+      expect(others).to contain_exactly(ada, finn)
+      expect(row(group.id).css('.neo-user-avatar').map(&:text)).to eq(others.map(&:initials))
+      expect(row(group.id).at_css('.people-row__sub').text.strip).to eq(others.map(&:display_name).join(' und '))
+      expect(last_line(group.id)).to eq('Ada Autorin: Hallo ihr zwei')
+    end
+
+    it 'keeps every name in the accessible label of an untitled group' do
+      group = started_by(ada, recipients: [ben, cleo, dora], body: 'Hallo Team')
+      as(ben).get list_path(locale: 'de')
+
+      expect(row(group.id).at_css('.people-row__name').text).to include('1 weitere')
+      expect(row(group.id).at_css('a')['aria-label']).to include(ada.display_name, cleo.display_name, dora.display_name)
+    end
+
+    it 'still credits the former author when only one other participant remains' do
+      group = started_by(ada, recipients: [ben, dora], title: 'Team', body: 'Von Ada')
+      in_org { ConversationParticipant.where(conversation_id: group.id, user_id: ada.id).delete_all }
+
+      as(ben).get list_path
+
+      expect(row(group.id).css('.neo-user-avatar').map(&:text)).to eq([dora.initials])
+      expect(last_line(group.id)).to eq('Ada Autorin: Von Ada')
     end
 
     it 'orders a join by its system post and dates the preview to the last message' do
@@ -609,6 +663,7 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
       as(ben).get list_path
 
       expect(response).to have_http_status(:ok)
+      expect(row.css('.neo-user-avatar')).to be_empty
       expect(last_line).to eq("#{I18n.t('views.helpers.application.unknown_user')}: #{first_text}")
     end
 
@@ -622,12 +677,10 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(row.at_css('.people-row__name').text).to eq('Ada Autorin')
-      expect(row.css('.people-row__sub').map { |line| line.text.strip }).to eq(["Ada Autorin: #{first_text}"])
+      expect(row.css('.people-row__sub').map { |line| line.text.strip }).to eq([first_text])
     end
 
-    # The names in a row are spelled as the reader chose, as the lane and the conversation's
-    # page spell them (viewer_display_name): the others in a conversation without a title,
-    # and the author of the last message.
+    # The reader's spelling applies both to a name used as the title and to a name below it.
     it 'spells the people of a row as the reader chose' do
       untitled = started_by(ada, recipients: [ben], body: 'Hallo')
       Prosopite.pause { ben.preference_store.set!('name_display', 'first_last_initial') }
@@ -636,8 +689,9 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(row(untitled.id).at_css('.people-row__name').text).to eq('Ada A.')
-      expect(last_line(untitled.id)).to eq('Ada A.: Hallo')
-      expect(last_line).to eq("Ada A.: #{first_text}")
+      expect(last_line(untitled.id)).to eq('Hallo')
+      expect(row.at_css('.people-row__sub').text.strip).to eq('Ada A.')
+      expect(last_line).to eq(first_text)
     end
 
     it 'cuts a long last message and says so with an ellipsis' do
@@ -646,7 +700,7 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
       as(ben).get list_path
 
       expect(last_line).to end_with('…')
-      expect(last_line.length).to be <= 'Ada Autorin: '.length + ConversationPost::LAST_LINE_LENGTH
+      expect(last_line.length).to be <= ConversationPost::LAST_LINE_LENGTH
     end
 
     # The newest messages come once per page, never per row.
@@ -1695,7 +1749,9 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
       row = streamed_row
       expect([row.name, row['id'], row['data-conversation-row']]).to eq(['li', "conversation_row_#{conversation.id}", conversation.id])
       expect(row.at_css('.people-row__name').text).to eq(title)
-      expect(row.at_css('[data-conversation-last]').text.strip).to eq("Ada Autorin: #{first_text}")
+      expect(row.at_css('.people-row__sub').text.strip).to eq('Ada Autorin')
+      expect(row.css('.neo-user-avatar').map(&:text)).to eq([ada.initials])
+      expect(row.at_css('[data-conversation-last]').text.strip).to eq(first_text)
       expect(row.at_css('a')['href']).to eq(organisation_conversations_path(organisation, conversation: conversation.id))
       expect(row['data-unread']).to be_nil
       expect(row.at_css('[data-conversation-dot]')).to be_nil
@@ -1715,9 +1771,10 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
       expect(response).to have_http_status(:ok)
       row = streamed_row
       expect(row['data-unread']).not_to be_nil
-      expect(row.at_css('[data-conversation-dot]')).to be_present
+      expect(row.at_css('[data-conversation-dot][data-unread-marker="dot"]')).to be_present
       expect(row.at_css('[data-conversation-unread]').text).to eq(I18n.t('views.organisations.conversations.index.unread', count: 1))
-      expect(row.at_css('[data-conversation-last]').text.strip).to eq('Ada Autorin: Später geschrieben')
+      expect(row.at_css('.people-row__sub').text.strip).to eq('Ada Autorin')
+      expect(row.at_css('[data-conversation-last]').text.strip).to eq('Später geschrieben')
       expect(streamed('nav_messages_count')['data-notification-count-listener-count-value']).to eq('1')
     end
 

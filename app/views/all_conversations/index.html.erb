@@ -64,7 +64,7 @@
         with live=1 for that element again and puts it in its place (the head
         above, the lane beside it and a draft in it stay as they are). %>
     <div <%= tag.attributes(data: conversation_list_live_data) %>>
-      <%= render 'all_conversations/list', conversations: @conversations, viewport_mode: @viewport_mode,
+      <%= render 'all_conversations/list', conversations: @conversations, row_people: @row_people, viewport_mode: @viewport_mode,
                                            open: (Lalabase::Uuid.dashed(params[:conversation].to_s) if lane_open) %>
     </div>
   <% end %>

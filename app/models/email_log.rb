@@ -173,6 +173,9 @@ class EmailLog < ApplicationRecord
     unsubscribed: 9
   }, prefix: true
 
+  # A mail that did not arrive, and nothing is under way any more.
+  FAILED_STATUSES = %w[bounced complaint failed].freeze
+
   # Validations
   validates :status, presence: true
   validates :organisation, presence: true, if: :notification
@@ -180,7 +183,7 @@ class EmailLog < ApplicationRecord
 
   # Scopes
   scope :successful, -> { where(status: %i[sent delivered opened clicked]) }
-  scope :failed_delivery, -> { where(status: %i[bounced complaint failed]) }
+  scope :failed_delivery, -> { where(status: FAILED_STATUSES) }
   scope :recent, -> { order(created_at: :desc) }
   scope :for_notification, ->(notification) { where(notification: notification) }
   # What really left, latest first. The status alone does not say it: a log reads `sent`
@@ -346,7 +349,7 @@ class EmailLog < ApplicationRecord
 
   # Instance methods
 
-  # The kind of mail, as a key under views.admin.email_logs.sources:
+  # The kind of mail, as a key under admin.email_logs.sources:
   # "notification", or the mailer and its action
   # ("Devise::Mailer#reset_password_instructions" -> "devise_mailer_reset_password_instructions").
   def source_key
@@ -360,7 +363,7 @@ class EmailLog < ApplicationRecord
   end
 
   def failed?
-    status_bounced? || status_complaint? || status_failed?
+    FAILED_STATUSES.include?(status)
   end
 
   def engagement?

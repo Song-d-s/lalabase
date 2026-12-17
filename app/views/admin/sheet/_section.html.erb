@@ -1,0 +1,9 @@
+<%# locals: (title:, id: nil, about: nil) %>
+<%# What a section is about stands on the left, what can be done there on the right. %>
+<%= tag.section id: id, class: 'sheet-section' do %>
+  <div class="sheet-about">
+    <h2><%= title %></h2>
+    <%= about %>
+  </div>
+  <div class="sheet-body"><%= yield %></div>
+<% end %>

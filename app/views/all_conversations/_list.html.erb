@@ -1,4 +1,4 @@
-<%# locals: (conversations:, viewport_mode: 'desktop', open: nil) %>
+<%# locals: (conversations:, row_people:, viewport_mode: 'desktop', open: nil) %>
 <%# The rows of the list of the conversations above the organisations and what
     belongs to them: the empty state, or the rows and the pagination. ONE
     element, drawn by the page (all_conversations/index) and by the answer the
@@ -38,7 +38,7 @@
     <ul class="people-list" aria-label="<%= t('views.organisations.conversations.index.list_label') %>" data-conversation-list>
       <% conversations.rows.each do |row| %>
         <%= render 'organisations/conversations/row',
-                   conversation: row, unread: row.unread, last_message: row.last_message,
+                   conversation: row, people: row_people.fetch(row.id), unread: row.unread, last_message: row.last_message,
                    viewport_mode: viewport_mode, open: open == row.id, organisation: row.organisation %>
       <% end %>
     </ul>

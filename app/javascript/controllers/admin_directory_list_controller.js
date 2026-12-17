@@ -6,7 +6,11 @@ import { Controller } from "@hotwired/stimulus"
 // What a row answers to stands on the row: data-search, one data-filter-<key>
 // per filter (its values, separated by spaces), data-sort and data-compact on
 // a cell whose text is not what it is ordered by or summed up as.
+// With server set, the page holds one page of a longer list: the server
+// searches, filters and pages, and what is left here are the columns.
 export default class extends Controller {
+  static values = { server: Boolean }
+
   connect() {
     this.rows = Array.from(this.element.querySelectorAll("tbody tr"))
     this.columns = Array.from(this.element.querySelectorAll("#dir-columns input"))
@@ -143,6 +147,7 @@ export default class extends Controller {
   }
 
   draw() {
+    if (this.serverValue) return
     const text = this.query.value.trim().toLocaleLowerCase()
     let matches = this.rows.filter(row => {
       if (!row.dataset.search.toLocaleLowerCase().includes(text)) return false

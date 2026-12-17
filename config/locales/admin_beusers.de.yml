@@ -1,0 +1,41 @@
+de:
+  admin:
+    beusers:
+      password_hint: "Mindestens %{count} Zeichen"
+      directory:
+        title: "Backend-Admins"
+        create: "Konto anlegen"
+        search: "Name oder E-Mail suchen"
+        no_hits: "Keine Konten gefunden"
+        empty: "Noch keine Konten vorhanden."
+        load_failure: "Konto konnte nicht geladen werden. Bitte erneut versuchen."
+        all_roles: "Alle Rollen"
+        all_states: "Alle Konten"
+        you: "angemeldet"
+        statistics: "Statistik"
+        active_accounts: "Aktive Konten"
+        inactive_accounts: "Inaktive Konten"
+        columns:
+          name: "Konto"
+          role: "Rolle"
+          status: "Status"
+          created: "Erstellt am"
+      panel:
+        since: "Seit %{date}"
+        account: "Konto"
+        active_hint: "Inaktive Konten können sich nicht anmelden"
+        role_hint: "Im Backend anmelden können sich nur Administratoren."
+        access: "Zugang"
+        change_password: "Passwort ändern"
+        delete: "Konto löschen …"
+      new:
+        title: "Backend-Konto anlegen"
+        person: "Person"
+        password: "Passwort"
+        access: "Zugang"
+        submit: "Konto anlegen"
+      edit_password:
+        title: "Passwort ändern"
+        about: "Das bisherige Passwort gilt danach nicht mehr."
+        new_password: "Neues Passwort"
+        submit: "Passwort ändern"

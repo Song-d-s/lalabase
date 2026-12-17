@@ -1,0 +1,30 @@
+de:
+  admin:
+    ai_packages:
+      directory:
+        title: "KI-Pakete"
+        intro: "Ein Paket bündelt Rechtsraum, Vektorraum und Chat-Stufen zu einem Angebot, das eine Organisation als Ganzes wählt."
+        create: "Neues Paket"
+        search: "Name oder Region suchen"
+        no_hits: "Keine Pakete gefunden"
+        empty: "Es gibt noch keine KI-Pakete."
+        load_failure: "Paket konnte nicht geladen werden. Bitte erneut versuchen."
+        all_jurisdictions: "Alle Rechtsräume"
+        all_states: "Alle"
+        tier_count:
+          one: "%{count} Stufe"
+          other: "%{count} Stufen"
+        columns:
+          name: "Name"
+          jurisdiction: "Rechtsraum"
+          tiers: "Stufen"
+          status: "Status"
+          position: "Position"
+      panel:
+        region: "Region"
+        description: "Beschreibung"
+        provider_note: "Anbieter-Hinweis"
+        credential: "Zugangsdaten"
+        model: "Modell"
+        dimensions: "Dimensionen"
+        details: "Alle Angaben und Modell-Verfügbarkeit"

@@ -3,7 +3,8 @@ import { Turbo } from "@hotwired/turbo-rails"
 
 // The panel half of an admin directory (app/views/admin/directory). A single
 // lazy frame owns the draft. The list stays mounted when the operator moves
-// between rows or saves the tabs of a panel together.
+// between rows or saves the tabs of a panel together. A panel may also have
+// nothing to save (admin/directory/panel_frame without a form).
 export default class extends Controller {
   static targets = ["panel", "row"]
 
@@ -173,6 +174,7 @@ export default class extends Controller {
   }
 
   refresh() {
+    if (!this.element.querySelector("#dir-edit")) return // a panel that only shows
     const changed = this.fields.filter(field => this.changed(field))
     const panel = this.panelTarget
     const count = changed.length

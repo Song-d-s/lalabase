@@ -307,7 +307,6 @@ else
   pin 'controllers/price_ladder_controller', to: 'controllers/price_ladder_controller.js'
   pin 'controllers/project_delete_modal_controller', to: 'controllers/project_delete_modal_controller.js'
   pin 'controllers/query_toggle_controller', to: 'controllers/query_toggle_controller.js'
-  pin 'controllers/registration_toggle_controller', to: 'controllers/registration_toggle_controller.js'
   pin 'controllers/return_referrer_controller', to: 'controllers/return_referrer_controller.js'
   pin 'controllers/reveal_after_frame_controller', to: 'controllers/reveal_after_frame_controller.js'
   pin 'controllers/reveal_more_controller', to: 'controllers/reveal_more_controller.js'
