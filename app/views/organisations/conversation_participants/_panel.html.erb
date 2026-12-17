@@ -34,7 +34,7 @@
   <div class="conversation-people__head">
     <h3 id="<%= heading_id %>" class="text-sm font-semibold text-heading"><%= t('views.organisations.conversation_participants.panel.title') %></h3>
     <%= link_to t('views.organisations.conversation_participants.panel.close'),
-                organisation_conversation_path(current_organisation, conversation),
+                organisation_conversation_path(current_organisation, conversation, **conversation_page_query),
                 class: 'text-sm text-muted underline', data: { action: 'conversation-head#closePanel' } %>
   </div>
 
@@ -50,7 +50,7 @@
         <% else %>
           <%= button_to t('views.organisations.conversation_participants.panel.remove'),
                         organisation_conversation_participant_path(current_organisation, conversation, person.id),
-                        method: :delete, params: { conversation_view: token },
+                        method: :delete, params: { conversation_view: token, **conversation_page_query },
                         class: 'conversation-people__remove',
                         aria: { label: t('views.organisations.conversation_participants.panel.remove_label', name: name) },
                         data: { participant_remove: true },
@@ -68,6 +68,7 @@
     <%= form_with url: organisation_conversation_participants_path(current_organisation, conversation),
                   scope: :participant, class: 'conversation-head__form' do |form| %>
       <%= hidden_field_tag :conversation_view, token, id: nil %>
+      <% conversation_page_query.each do |name, value| %><%= hidden_field_tag name, value, id: nil %><% end %>
       <%= form.label :user_id, t('views.organisations.conversation_participants.panel.add_label'), for: "conversation_candidate_#{token}" %>
       <%= form.select :user_id, options_for_select(candidates.map { |candidate| [viewer_display_name(candidate), candidate.id] }),
                       { include_blank: t('views.organisations.conversation_participants.panel.choose') },
@@ -95,6 +96,7 @@
                   scope: :invitation, class: 'conversation-head__form border-t border-cream-200 pt-3',
                   data: { conversation_invite_form: true } do |form| %>
       <%= hidden_field_tag :conversation_view, token, id: nil %>
+      <% conversation_page_query.each do |name, value| %><%= hidden_field_tag name, value, id: nil %><% end %>
       <% if invited %>
         <p class="people-callout" role="status" data-conversation-invited><%= t('views.organisations.conversation_participants.panel.invited', address: invited) %></p>
       <% end %>

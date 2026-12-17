@@ -83,7 +83,6 @@ RSpec.describe 'Deleting a conversation', :ci_guard, type: :request do
   # The places that draw the head of the conversation, each a request.
   def places
     {
-      'the page on the desk' => -> { get organisation_conversation_path(north, conversation) },
       'the page on a phone' => -> { get organisation_conversation_path(north, conversation, viewport: 'mobile') },
       'the lane of the list' => lambda {
         get organisation_conversation_path(north, conversation, frame: 'content', frame_id: 'ticket_display_frame'), headers: lane_headers

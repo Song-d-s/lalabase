@@ -164,7 +164,7 @@ test('does not ask about the visit a form sent from the lane proposes, and asks 
   assert.equal(loaded.asked.length, 1)
 })
 
-test('asks before a link leaves past Turbo (target="_top", the way to the full view)', () => {
+test('asks before a link leaves past Turbo (target="_top")', () => {
   const { controller, asked } = build({ drafts: ['Text'] })
   const full = click('a[target="_top"]')
   controller.guard(full)
@@ -279,6 +279,37 @@ test('asks before a link reloads the address (href="", the banner) or leaves pas
     assert.equal(asked.length, 1, selector)
     assert.equal(away.prevented, true, selector)
   }
+})
+
+test('keeps the draft for the temporary form of a Turbo stream link', () => {
+  const { controller, asked, fields } = build({ drafts: ['Text'] })
+  // Older or newer messages (GET) and taking a file back (DELETE, which form.method
+  // reports as "get"): their answers draw into the page.
+  for (const attrs of [{ 'data-turbo-stream': '' }, { 'data-turbo-stream': '', method: 'delete' }]) {
+    const submission = event({ target: {
+      hidden: true, method: 'get', closest: () => null,
+      hasAttribute: (name) => name in attrs, getAttribute: (name) => attrs[name]
+    } })
+    controller.submit(submission)
+    assert.equal(submission.prevented, false)
+  }
+  assert.deepEqual(asked, [])
+  assert.equal(fields[0].value, 'Text')
+})
+
+// Review of PR 486: signing out is a data-turbo-method link outside the lane. Its temporary
+// form says "get" through form.method, and asked here, the draft is not lost to a session
+// that already ended.
+test('asks before the temporary form of a Turbo method link without a stream', () => {
+  const { controller, asked } = build({ drafts: ['Text'] })
+  const attrs = { method: 'delete' }
+  const signOut = event({ target: {
+    hidden: true, method: 'get', closest: () => null,
+    hasAttribute: (name) => name in attrs, getAttribute: (name) => attrs[name]
+  } })
+  controller.submit(signOut)
+  assert.equal(asked.length, 1)
+  assert.equal(signOut.prevented, true)
 })
 
 test('asks before a form that Turbo does not send, whatever its method', () => {

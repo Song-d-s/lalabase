@@ -30,6 +30,7 @@ module Organisations
     # of a token (Api::V1::ConversationPostFilesController).
     include ConversationFileDelivery
     include MediaRefusalResponse
+    include ConversationPageReturn
 
     # The login first, ahead of the language: choosing the language loads the
     # user, and a session that has timed out is thrown right there. The thread
@@ -77,7 +78,7 @@ module Organisations
       respond_to do |format|
         format.turbo_stream
         format.html do
-          redirect_to organisation_conversation_path(current_organisation, @post.conversation_id), status: :see_other
+          redirect_to conversation_page_path(@post.conversation_id), status: :see_other
         end
       end
     end

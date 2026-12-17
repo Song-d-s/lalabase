@@ -59,7 +59,7 @@ module Organisations
         end
         format.html do
           flash[:alert] = error if error
-          redirect_to organisation_conversation_path(current_organisation, @conversation), status: :see_other
+          redirect_to conversation_page_path(@conversation), status: :see_other
         end
       end
     end

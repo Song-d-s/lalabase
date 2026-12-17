@@ -436,12 +436,13 @@ guard stood before the first reader did.
       answers brought, across answers, and drops them once `conversation-read` books the read up to
       them (`conversation-read:read`). No answer of the server writes the line. The count lives
       in the controller alone: a page that comes back from Turbo's cache starts with the line empty.
-      On a phone the line stands above the bottom bar (`--mobile-bar-row`,
-      `components/mobile_app.css`); behind it nobody could see or tap it. A click on the line
+      The line stands in the writing area below the history, above the reply field, on a desk
+      and on a phone alike (since 2026-12-17 the history scrolls by itself, as in the assistant,
+      and the writing area stays in place). A click on the line
       scrolls (`conversation-live#showArrived`) and leaves the address alone: followed as a link
       to `#conversation_post_<id>`, the jump stood in the history (Back only scrolled) and put the
-      message under the fixed head of a phone. The controller measures that head and keeps the
-      message below it. The strip around the pill takes no click (`pointer-events-none`).
+      message under the fixed head of a phone. The history starts below that head, so the jump
+      keeps its gap alone (`jumpTo(post, { inset: 0 })`).
     * ⚠️ **That holds for every reply, not only the first.** The answer to a reply names its
       newest post as shown only when the reader's read mark has reached the position the answer
       continues from; else the fresh reply field keeps what the form named

@@ -67,14 +67,14 @@ function booked(response) {
 }
 
 export default class extends Controller {
-  static targets = ["post"]
+  static targets = ["post", "history"]
   static values = { url: String, delay: { type: Number, default: 5000 }, read: String }
 
   connect() {
     this.inView = false
     this.saying = null
     this.retryDelay = FIRST_RETRY_MS
-    this.observer = new IntersectionObserver((entries) => this.observed(entries), { threshold: [0, 0.25, 0.5, 0.75, 1] })
+    this.resizeObserver = new ResizeObserver(() => this.observeNewest())
     this.visibilityChanged = () => this.arm()
     document.addEventListener("visibilitychange", this.visibilityChanged)
     this.watch()
@@ -82,34 +82,65 @@ export default class extends Controller {
 
   disconnect() {
     clearTimeout(this.timer)
+    this.resizeObserver.disconnect()
+    this.resizeObserver = null
     this.observer?.disconnect()
     this.observer = null
     document.removeEventListener("visibilitychange", this.visibilityChanged)
   }
 
   postTargetConnected() {
-    if (this.observer) this.watch()
+    if (this.resizeObserver) this.watch()
   }
 
   // Watches the newest post, and only that one.
   watch() {
     clearTimeout(this.timer)
     this.retryDelay = FIRST_RETRY_MS
-    this.observer.disconnect()
+    this.observer?.disconnect()
+    this.observer = null
+    this.resizeObserver.disconnect()
     this.inView = false
     const newest = this.newest()
-    if (newest) this.observer.observe(newest)
+    if (!newest) return
+
+    this.resizeObserver.observe(this.historyTarget)
+    this.resizeObserver.observe(newest)
   }
 
   newest() {
     return this.postTargets[this.postTargets.length - 1]
   }
 
-  // On screen: half of the post, or, for a post taller than the window, half
-  // a window of it.
+  // Half the post or half the available history, whichever is smaller. A
+  // growing draft, a loaded image or a lane resize can change that fraction.
+  // Keep the viewport as the observer root so hidden lanes don't book reads.
+  observeNewest() {
+    const newest = this.newest()
+    if (!newest || !this.resizeObserver) return
+
+    const postHeight = newest.getBoundingClientRect().height
+    const threshold = postHeight ? Math.min(1, this.historyTarget.clientHeight / postHeight) / 2 : 0.5
+    // A slide of the lane or a line of the draft resizes on every frame, mostly
+    // without moving the fraction: the observer that stands still holds. Compared
+    // with the value asked for, since a browser may keep its thresholds as floats.
+    if (this.observer && this.threshold === threshold) return
+
+    this.threshold = threshold
+    this.observer?.disconnect()
+    this.observer = new IntersectionObserver((entries, observer) => {
+      if (observer === this.observer) this.observed(entries)
+    }, { threshold })
+    this.observer.observe(newest)
+  }
+
   observed(entries) {
-    this.inView = entries.some((entry) => entry.isIntersecting &&
-      (entry.intersectionRatio >= 0.5 || entry.intersectionRect.height >= window.innerHeight / 2))
+    const entry = entries.at(-1)
+    const visible = entry.isIntersecting && entry.intersectionRect.height > 0 &&
+      entry.intersectionRatio >= this.observer.thresholds[0]
+    if (visible === this.inView) return
+
+    this.inView = visible
     this.arm()
   }
 

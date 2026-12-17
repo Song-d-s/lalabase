@@ -161,7 +161,8 @@ RSpec.describe 'A conversation nobody reads', :ci_guard, type: :request do
   # Each takes the id of the conversation it knocks at.
   def web_doors(proposal: nil, label: other_project, removing: reader, invitation: nil)
     {
-      'the page' => ->(id) { get organisation_conversation_path(north, id) },
+      'the direct link' => ->(id) { get organisation_conversation_path(north, id) },
+      'the page' => ->(id) { get organisation_conversation_path(north, id, viewport: 'mobile') },
       'the lane of the list' => ->(id) { get organisation_conversations_path(north, conversation: id), headers: { 'Turbo-Frame' => 'ticket_pane' } },
       'the conversation in the lane' => lambda { |id|
         get organisation_conversation_path(north, id, frame: 'content'), headers: { 'Turbo-Frame' => 'ticket_display_frame' }
@@ -505,7 +506,7 @@ RSpec.describe 'A conversation nobody reads', :ci_guard, type: :request do
         in_org(north) { membership_of(author).update!(active: true) }
 
         sign_in User.find(author.id)
-        get organisation_conversation_path(north, conversation)
+        get organisation_conversation_path(north, conversation, frame: 'content')
         expect(response).to have_http_status(:ok)
         expect(alone_notice['data-alone-state']).to eq('alone')
         expect(alone_notice.at_css('[data-conversation-alone]')).to be_present
@@ -538,7 +539,7 @@ RSpec.describe 'A conversation nobody reads', :ci_guard, type: :request do
       expect(participants).to eq([guest.id])
 
       sign_in guest
-      get organisation_conversation_path(north, conversation)
+      get organisation_conversation_path(north, conversation, frame: 'content')
       expect(response).to have_http_status(:ok)
       expect(alone_notice['data-alone-state']).to eq('alone')
       expect(alone_notice.at_css('[data-conversation-alone]')).to be_present

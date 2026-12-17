@@ -69,6 +69,8 @@
   <% if lane %>
     <%= hidden_field_tag :lane, lane, id: nil %>
     <%= render 'organisations/conversations/compose_list', list: list %>
+  <% else %>
+    <% conversation_page_query.each do |name, value| %><%= hidden_field_tag name, value, id: nil %><% end %>
   <% end %>
   <% if error.present? %>
     <p id="conversation-form-error" class="people-callout people-callout--danger" role="alert"><%= error %></p>

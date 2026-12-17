@@ -323,6 +323,9 @@ export default class extends Controller {
       if (!this.listening || !this.element.isConnected || !this.streamTargets(element).includes(this.list())) return
       const list = this.list()
       const drawn = list ? mergePosts(list, Array.from(element.templateContent.children)) : []
+      // The reply and "load new" controls stay visible even far up the history.
+      // Reveal what the reader requested. Passive live updates (apply) stay put.
+      drawn[0]?.scrollIntoView({ block: "start" })
       // A reply this page sent that its own answer drew: nothing left to keep.
       for (const post of drawn) this.sent.delete(post.dataset.postId)
       this.drew()
@@ -389,9 +392,8 @@ export default class extends Controller {
     const post = first ? document.getElementById(first.id) : null
     if (!post || !this.element.contains(post)) return
 
-    // Below the fixed head of a phone, and the keyboard and a screen reader go
-    // on from the message, as they did from the target of the link.
-    jumpTo(post)
+    // The history already starts below the mobile header.
+    jumpTo(post, { inset: 0 })
   }
 
   list() {

@@ -99,7 +99,7 @@ RSpec.describe 'Inviting an address from the participants panel', type: :system 
       expect(page).to have_no_css('[data-conversation-invite-error]')
     end
     expect(page).to have_css(waiting_line, count: 1, text: line_key('waiting', address: address, until: '').strip)
-    expect(page).to have_current_path(organisation_conversation_path(organisation, conversation))
+    expect(page).to have_current_path(organisation_conversations_path(organisation, conversation: conversation.id))
     expect(reply_field.value).to eq('Ein Entwurf, der bleibt')
     expect(reply_field).not_to be_disabled
     expect(Invitation.where(email: address).count).to eq(1)
@@ -153,7 +153,7 @@ RSpec.describe 'Inviting an address from the participants panel', type: :system 
     expect(page).to have_no_css('fieldset[data-conversation-head-target="field"][disabled]')
     expect(reply_field).not_to be_disabled
     expect(reply_field.value).to eq('Entwurf von vorhin')
-    expect(page).to have_current_path(organisation_conversation_path(organisation, alone))
+    expect(page).to have_current_path(organisation_conversations_path(organisation, conversation: alone.id))
 
     reply_field.send_keys(', jetzt liest bald jemand mit', :enter)
     expect(page).to have_css('#conversation_posts [data-conversation-post-body]',

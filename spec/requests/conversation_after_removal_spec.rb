@@ -54,7 +54,7 @@ RSpec.describe 'A conversation after its member was removed', :ci_guard, type: :
   shared_examples 'the old conversation stays closed' do
     it 'answers the 404 of a conversation that does not exist on its page, its timeline and its read, and opens the new one' do
       {
-        'the page' => ->(conversation) { get organisation_conversation_path(north, conversation) },
+        'the page' => ->(conversation) { get organisation_conversation_path(north, conversation, viewport: 'mobile') },
         'the timeline' => lambda { |conversation|
           get timeline_organisation_conversation_path(north, conversation, after: 0), headers: stream_headers
         },
@@ -156,7 +156,7 @@ RSpec.describe 'A conversation after its member was removed', :ci_guard, type: :
       %w[de en].each do |language|
         User.where(id: author.id).update_all(language_preference: language)
         sign_in User.find(author.id)
-        get organisation_conversation_path(north, old)
+        get organisation_conversation_path(north, old, frame: 'content')
         expect(response).to have_http_status(:ok)
         sentence = I18n.t('views.organisations.conversations.show.system_entries.membership_ended', name: 'Lea Leserin',
                                                                                                     locale: language)

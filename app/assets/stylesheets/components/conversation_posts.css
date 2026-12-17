@@ -1,3 +1,89 @@
+/* The lane gets its height from the split view. Turbo keeps the original
+   frames when switching between a conversation and the new message form. */
+.column.content:has(.conversation-lane) {
+  overflow: clip;
+}
+
+#ticket_pane:has(.conversation-lane),
+.inbox-lane-content:has(.conversation-lane),
+.conversation-lane {
+  height: 100%;
+}
+
+.inbox-lane-content:has(.conversation-lane) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+/* Use the visible height even when the phone's browser bars are expanded.
+   The page shares this space with any banners and the mobile navigation. */
+:is(html, body, .mobile-app-screen):has(.conversation-page) {
+  height: 100dvh;
+}
+
+.mobile-app-screen:has(.conversation-page) {
+  display: flex;
+  flex-direction: column;
+}
+
+.mobile-app-screen > main:has(> div > .conversation-page),
+main > div:has(> .conversation-page) {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+main > div:has(> .conversation-page) {
+  margin: 0;
+}
+
+/* Match the assistant's writing area. Leave room to read even with a long
+   draft, attachments or an expanded notice on a short screen. */
+.conversation-writing-zone {
+  max-height: 60%;
+}
+
+.conversation-lane .conversation-history,
+.conversation-lane .conversation-writing-zone {
+  margin-inline: -1.5rem;
+  padding-inline: 1.5rem;
+}
+
+.conversation-lane .conversation-writing-zone {
+  margin-bottom: -1.5rem;
+}
+
+@media (width < 1024px) {
+  .conversation-page .conversation-history,
+  .conversation-page .conversation-writing-zone {
+    margin-inline: -1rem;
+    padding-inline: 1rem;
+  }
+
+  .conversation-page .conversation-writing-zone {
+    max-width: calc(var(--width-capped-wide) + 2rem);
+  }
+}
+
+/* The language picker opens above the gear, outside the scrollable form.
+   Without anchor positioning, keep it in the middle half of the viewport. */
+#conversation_composer [data-neo-translate-target="trigger"] {
+  anchor-name: --reply-language;
+}
+
+#conversation_composer [data-dropdown-target="menu"] {
+  position: fixed;
+  inset: auto auto 25dvh;
+  position-anchor: --reply-language;
+  left: anchor(left);
+  bottom: anchor(top);
+  margin-block: 0 0.25rem;
+  max-height: 50dvh;
+  overflow-y: auto;
+}
+
 /* ==========================================================================
    The posts of an open conversation (organisations/conversations/_post)
    --------------------------------------------------------------------------
@@ -11,12 +97,8 @@
      follows it, so the two cannot disagree;
    * the "Neu" line in front of the first unread post.
 
-   The list closes with a rule of its own, below the newest post.
+   The top edge of the writing area closes the history.
    ========================================================================== */
-#conversation_posts {
-  border-bottom: 1px solid rgb(var(--cream-200));
-}
-
 #conversation_posts > [data-conversation-post] {
   border-top: 1px solid rgb(var(--cream-200));
 }

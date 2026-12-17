@@ -91,7 +91,7 @@ RSpec.describe 'Files of a message from the web forms to the mail, the page and 
 
   def page_names(conversation, posts)
     sign_in reader
-    get organisation_conversation_path(north, conversation)
+    get organisation_conversation_path(north, conversation, frame: 'content')
     expect(response).to have_http_status(:ok)
     html = Nokogiri::HTML(response.body)
     posts.map { |post| html.css("##{ActionView::RecordIdentifier.dom_id(post, :files)} [data-conversation-file] bdi").map(&:text) }

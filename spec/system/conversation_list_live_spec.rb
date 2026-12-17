@@ -279,6 +279,8 @@ RSpec.describe 'The open list of conversations follows what others write', type:
 
     # A draft with the caret in the middle of it, in a lane scrolled away from
     # where it opened. The nodes are marked: a lane drawn again would be others.
+    # Let the opening transition finish wrapping the long messages first.
+    wait_until_still('#conversation_posts')
     field = find_by_id('conversation_reply')
     field.send_keys('Ein halber Gedanke')
     before = page.evaluate_script(<<~JS)

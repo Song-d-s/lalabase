@@ -87,7 +87,7 @@ RSpec.describe 'Deleting a conversation', type: :system do
     expect(stored?(conversation)).to be(false)
 
     Capybara.using_session(:ben) do
-      reply_with('Noch schnell')
+      accept_confirm(I18n.t('views.organisations.notifications.pane.discard_draft')) { reply_with('Noch schnell') }
       expect(page).to have_no_css('#conversation_reply', wait: 10)
     end
     expect(ConversationPost.where(conversation_id: conversation.id)).to be_empty

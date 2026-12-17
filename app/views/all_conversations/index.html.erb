@@ -37,7 +37,7 @@
         <% box.with_title_action do %>
           <%= render Neo::Buttons::IconButtonComponent.new(
                 variant: :primary, icon: 'plus-lg', size: :large,
-                url: new_organisation_conversation_path(compose_organisation),
+                url: new_organisation_conversation_path(compose_organisation, viewport: 'mobile'),
                 title: new_message, aria: { label: new_message }, data: { conversation_new: true }
               ) %>
         <% end %>

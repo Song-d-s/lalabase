@@ -144,7 +144,7 @@ RSpec.describe 'An invitation into a conversation', :ci_guard, type: :request do
     accept_on_the_page
     sign_in inviter
 
-    get organisation_conversation_path(organisation_id: organisation.id, id: conversation.id)
+    get organisation_conversation_path(organisation_id: organisation.id, id: conversation.id, frame: 'content')
 
     expect(response).to have_http_status(:ok)
     expect(response.body).to include('Der Stand vor der Einladung.')
