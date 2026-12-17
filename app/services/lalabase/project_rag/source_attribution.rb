@@ -9,19 +9,20 @@ module Lalabase
     #
     #   [[used_sources: 1,3]]      or      [[used_sources: none]]
     #
-    # `parse` extracts the referenced source numbers (last marker wins; the flag
-    # application in SourceNumbering resolves out-of-range/none/fallback). `strip`
-    # removes every complete marker AND a partial marker still arriving at the very
-    # end of the string — the streaming intermediate where only a prefix of the
-    # marker has been received (§6.3). Both are pure text operations: no model call,
-    # no persistence, provider-agnostic.
+    # `parse` follows the "final wins" rule. Only whitespace may follow the marker.
+    # Without a final marker, marker_found is false and SourceNumbering keeps all
+    # sources visible. This includes replies that quote a marker and then continue.
+    #
+    # `strip` removes every complete marker and any partial marker still arriving
+    # at the end of a streamed answer (§6.3). Both operations work on text alone.
     module SourceAttribution
       # A well-formed marker for PARSING: opener, an optional `none` OR a
       # digits/commas/whitespace list, then the closer. Whitespace-tolerant around
       # opener and colon (mild formatting drift still parses); case-insensitive so
-      # an upper-cased imitation is caught. Only this strict form is trusted for
-      # number extraction.
-      MARKER = /\[\[\s*used_sources\s*:\s*(none|[0-9,\s]*)\]\]/i
+      # an upper-cased imitation is caught. Anchored to the end of the answer (only
+      # whitespace may follow), so a marker quoted from a source mid-answer never
+      # counts. Only this strict form is trusted for number extraction.
+      MARKER = /\[\[\s*used_sources\s*:\s*(none|[0-9,\s]*)\]\]\s*\z/i
 
       # The lenient full-marker form for STRIPPING only: ANY payload up to the
       # closer. Decoupled from the parse strictness (P2 review find): a model that
@@ -52,17 +53,16 @@ module Lalabase
       module_function
 
       # @return [Hash] { marker_found: Boolean, used_indices: [Integer] | :none }
-      #   marker_found false ⇒ no marker at all (→ lossless "show all" fallback).
+      #   marker_found false ⇒ no final marker (→ lossless "show all" fallback).
       #   used_indices :none ⇒ the model explicitly used no numbered source.
       #   used_indices []    ⇒ marker present but no valid number (empty/garbled) —
       #                        the flag application treats this like the fallback.
-      # Multiple markers: the LAST one wins (§9). Numbers are raw here; range
-      # validation happens in SourceNumbering, which knows how many sources exist.
+      # SourceNumbering validates the range against the available sources.
       def parse(content)
-        markers = content.to_s.scan(MARKER)
-        return { marker_found: false, used_indices: [] } if markers.empty?
+        marker = MARKER.match(content.to_s)
+        return { marker_found: false, used_indices: [] } unless marker
 
-        payload = markers.last.first.to_s.strip
+        payload = marker[1].strip
         return { marker_found: true, used_indices: :none } if payload.casecmp?('none')
 
         indices = payload.split(',').filter_map do |token|
