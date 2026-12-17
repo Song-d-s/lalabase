@@ -65,6 +65,11 @@ import { Unreachable, asPage, overTheNetwork } from "page_request"
 //
 // A 404 means this person does not read the conversation any more: the page
 // leaves, and shows what the server shows for a conversation that is not there.
+// Not while something the person sent is on its way (a reply, "Unterhaltung
+// löschen"): its answer says where they go, and leaving would cancel it. Until
+// 2026-12-17 a load that crossed a delete did that, and the person stood before
+// the missing conversation instead of the list that says it was deleted. If the
+// answer leads nowhere, the page asks again and leaves then.
 const POSTS = "conversation_posts"
 const STREAM = "text/vnd.turbo-stream.html"
 const CONNECTED = "turbo-cable-stream-source[connected]"
@@ -208,8 +213,11 @@ export default class extends Controller {
       // something else at this address now, so the page leaves. (A session
       // that ended answers 401 instead: not ok, no reason to leave, and not
       // asked again.)
-      if (response.type === "opaqueredirect") return this.leave()
-      if (response.status === 404) return this.leave()
+      if (response.type === "opaqueredirect" || response.status === 404) {
+        if (!this.replying) return this.leave()
+        this.stale = true
+        return
+      }
       if (!response.ok) {
         failed = retryable(response.status) ? "answer" : null
         this.refused = !failed

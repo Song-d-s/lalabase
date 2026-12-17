@@ -14,7 +14,7 @@ const source = readFileSync(new URL("../../../app/javascript/controllers/viewpor
   .replace("export default class", "class ViewportController")
 
 function fixture({ width, mode, initialOnly = false }) {
-  const listeners = [], visits = [], timers = []
+  const listeners = [], visits = [], timers = [], delays = []
   const window = {
     innerWidth: width,
     location: { href: "https://lalabase.test/org/o/conversations/c?viewport=" + mode },
@@ -27,21 +27,21 @@ function fixture({ width, mode, initialOnly = false }) {
   }
   const Controller = runInNewContext(`${source}\nViewportController`, {
     Controller: class {}, MOBILE_BREAKPOINT: 768, URL, window,
-    setTimeout: (callback) => { timers.push(callback); return timers.length },
+    setTimeout: (callback, ms) => { timers.push(callback); delays.push(ms); return timers.length },
     clearTimeout: () => {}
   })
   const controller = new Controller()
   controller.breakpointValue = 768
   controller.currentModeValue = mode
   controller.initialOnlyValue = initialOnly
-  controller.debounceValue = 0
+  controller.debounceValue = 200
   const flush = () => { while (timers.length) timers.shift()() }
   const resize = (to) => {
     window.innerWidth = to
     listeners.filter((each) => each.type === "resize").forEach((each) => each.listener())
     flush()
   }
-  return { controller, window, listeners, visits, flush, resize }
+  return { controller, window, listeners, visits, delays, flush, resize }
 }
 
 test("a page drawn for the wrong width switches once as it is opened, also with initialOnly", () => {
@@ -53,6 +53,17 @@ test("a page drawn for the wrong width switches once as it is opened, also with 
     assert.equal(new URL(f.visits[0].url).searchParams.get("viewport"), "mobile")
     assert.equal(f.visits[0].options.action, "replace")
   }
+})
+
+test("a page that opens in the wrong width asks at once, a resize waits until it is over", () => {
+  const f = fixture({ width: 400, mode: "desktop" })
+  f.controller.connect()
+  assert.deepEqual(f.delays, [0], "nothing to wait for: for that long the page takes clicks it is about to lose")
+
+  const g = fixture({ width: 400, mode: "mobile" })
+  g.controller.connect()
+  g.resize(1200)
+  assert.deepEqual(g.delays, [200])
 })
 
 test("with initialOnly a resize leaves the page and its draft alone", () => {

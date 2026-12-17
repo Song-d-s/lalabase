@@ -141,7 +141,6 @@ RSpec.describe 'The open list of conversations follows what others write', type:
   end
 
   it 'shows a conversation a colleague starts, on top, with the count, and the new row opens and is read like any other' do
-    # Both sign in on quiet pages first: the test sign-in belongs to the next request.
     sign_in ben
     visit list_path
     expect(page).to have_css('[data-conversation-empty]')

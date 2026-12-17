@@ -298,6 +298,50 @@ test("a 404 leaves the page", async () => {
   assert.equal(f.visits[0].options.action, "replace")
 })
 
+// Finding (2026-12-17): "Unterhaltung löschen" while a live load was on its way. The load was
+// answered 404, the page left for its own address, and that visit cancelled the answer to the
+// delete: the person stood before the missing conversation instead of the list that says it
+// was deleted.
+test("a 404 while something the person sent is on its way leaves the answer to that, and asks again after it", async () => {
+  const f = await fixture()
+  f.signal("s2")
+  f.controller.element.emit("turbo:submit-start")
+
+  await f.answer(0, respond("", { status: 404 }))
+  assert.equal(f.visits.length, 0, "the answer to what was sent says where the person goes")
+
+  f.controller.element.emit("turbo:submit-end", { detail: { success: false } })
+  assert.equal(f.requests.length, 2, "it led nowhere, so the page asks again")
+  await f.answer(1, respond("", { status: 404 }))
+  assert.equal(f.visits.length, 1)
+})
+
+test("a redirect while something the person sent is on its way leaves the answer to that as well", async () => {
+  const f = await fixture()
+  f.signal("s2")
+  f.controller.element.emit("turbo:submit-start")
+
+  await f.answer(0, respond("", REDIRECT))
+  assert.equal(f.visits.length, 0)
+
+  f.controller.element.emit("turbo:submit-end", { detail: { success: false } })
+  assert.equal(f.requests.length, 2)
+  await f.answer(1, respond("", REDIRECT))
+  assert.equal(f.visits.length, 1)
+})
+
+test("a 404 between the answer to a delete and the page it leads to does not leave either", async () => {
+  const f = await fixture()
+  f.signal("s2")
+  f.controller.element.emit("turbo:submit-start")
+  f.controller.element.emit("turbo:submit-end", { detail: { success: true } })
+
+  await f.answer(0, respond("", { status: 404 }))
+  f.controller.disconnect()
+
+  assert.equal(f.visits.length, 0)
+})
+
 // Finding: a stream that connected before the controller did was never noticed.
 test("asks once on connect when the stream is already connected", async () => {
   const f = await fixture({ connected: true })

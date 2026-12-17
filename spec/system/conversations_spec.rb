@@ -68,16 +68,9 @@ RSpec.describe 'A conversation between two people', type: :system do
   end
 
   it 'is started, received, opened, answered, written in at once, and closed for somebody who leaves' do
-    # Both sign in on quiet pages first: the test sign-in belongs to the next request.
     sign_in ada
     visit organisation_conversations_path(organisation)
     expect(page).to have_text(I18n.t('views.organisations.conversations.index.empty_title'))
-    Capybara.using_session(:ben) do
-      page.driver.browser.manage.window.resize_to(1400, 900)
-      sign_in ben
-      visit organisation_notifications_path(organisation, state_filters: %w[read unread])
-      expect(page).to have_css('#flash, body')
-    end
 
     # Ada starts a conversation with Ben.
     find("a[title='#{I18n.t('views.organisations.conversations.shared.new_message')}']", match: :first).click
@@ -91,6 +84,8 @@ RSpec.describe 'A conversation between two people', type: :system do
     expect(row_of(ben)).to have_attributes(state: 'queued', group_count: 1)
 
     Capybara.using_session(:ben) do
+      page.driver.browser.manage.window.resize_to(1400, 900)
+      sign_in ben
       # Ben finds the conversation in the list of the conversations; its row names it
       # and its last message. His inbox lists no row of it.
       visit organisation_notifications_path(organisation, state_filters: %w[read unread])

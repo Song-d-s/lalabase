@@ -39,7 +39,8 @@ RSpec.describe 'The account layer of the sidebar', type: :system do
   def expect_layer_open
     expect(page).to have_css('#account-layer[data-state="open"]')
     expect(page).to have_css('#sidebar .sidebar-layer__trigger[aria-expanded="true"]')
-    Timeout.timeout(Capybara.default_max_wait_time) { sleep 0.05 until box('#account-layer')[:top] == stage[:top] }
+    wait_until_at_rest
+    expect(box('#account-layer')[:top]).to eq(stage[:top])
   end
 
   def expect_layer_closed

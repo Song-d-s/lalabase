@@ -18,7 +18,10 @@ export default class extends Controller {
     this.pending = null
     this.pendingTarget = null
     if (!this.initialOnlyValue) window.addEventListener("resize", this.handleResize)
-    this._maybeSwitch()
+    // A page drawn for the other width is replaced at once. Only a resize is waited out
+    // (debounce): until 2026-12-17 the page that had just opened waited as well, and took
+    // clicks for 200 ms that its replacement threw away.
+    this._maybeSwitch(0)
   }
 
   disconnect() {
@@ -31,10 +34,10 @@ export default class extends Controller {
   }
 
   handleResize() {
-    this._maybeSwitch()
+    this._maybeSwitch(this.debounceValue)
   }
 
-  _maybeSwitch() {
+  _maybeSwitch(delay) {
     const actual = this._detectState()
     if (actual === this.currentModeValue || actual === this.pendingTarget) {
       return
@@ -53,7 +56,7 @@ export default class extends Controller {
       } else {
         window.location.href = url.toString()
       }
-    }, this.debounceValue)
+    }, delay)
   }
 
   _detectState() {

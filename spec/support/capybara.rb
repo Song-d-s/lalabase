@@ -19,10 +19,7 @@ require 'selenium-webdriver'
 # `service.class.driver_path` first and only calls Selenium Manager when that is
 # nil (selenium-webdriver driver_finder.rb:47).
 #
-# This module is the ONE owner of those paths. rails_helper.rb used to repeat
-# the decision inside a register_driver block, hardcoded to
-# /usr/bin/chromedriver -- which is precisely the spelling several Chromium
-# packages do not use, so the fallback into the manager happened anyway.
+# This module is the ONE owner of those paths.
 module LocalChrome
   # ENV first so a machine can override without a patch; then the spellings the
   # common Chromium packages actually install.
@@ -102,8 +99,8 @@ end
 # column it looks for, which only fits beside the lane at 1920. Each of them was
 # green alone and red in the full run, in the same order every time.
 #
-# The sizes stand here once: the drivers below and in rails_helper.rb read their
-# --window-size from this table. A driver that is not listed (the marketing
+# The sizes stand here once: the drivers below read their --window-size from this
+# table. A driver that is not listed (the marketing
 # screenshots bring their own) is left alone. Guard:
 # spec/system/browser_window_reset_spec.rb.
 module BrowserWindow
@@ -208,67 +205,111 @@ end
 
 Selenium::WebDriver::Remote::Bridge.prepend(NodeGoneIsStale)
 
-# A click waits until nothing on the page slides.
+# An element that went stale is found again by the rule it was found by.
+#
+# `find` and what is built on it (click_on, fill_in, select) look for the exact
+# text first and for a part of it only when nothing matches exactly. When the page
+# is replaced before the element is used, Capybara 3.40.0 looks for it again
+# (Element#reload), and there it skips the first half: part of a text, title or
+# label is enough, and the first hit counts. `click_on 'ändern'` then pressed the
+# button in front of it, whose title ends in that word, and the driver reported
+# success (filter_bar_chips_spec.rb, every run with slow answers on 2026-12-17).
+#
+# So a query remembers how it found something, and looks that way again. When
+# nothing matches that way any more, the element stays stale and Capybara asks
+# again until its wait is over.
+# Guard: spec/system/browser_found_again_spec.rb.
+module FoundAgainAsFound
+  def resolve_for(node, exact = nil)
+    @found_exact = exact unless exact.nil?
+    super(node, @found_exact)
+  end
+end
+
+Capybara::Queries::SelectorQuery.prepend(FoundAgainAsFound)
+
+# A click waits until the page stands.
 #
 # The driver clicks in steps: it measures where the element is, then presses
 # and releases the mouse at that point, with a frame or more between the steps
-# on a busy machine. While a CSS transition moves the page (a lane opens and
-# shuts by easing the grid's columns for 0.25 s, layout.css), the element moves
-# between those steps. The click lands beside it, or the press and the release
-# land on two different elements and Chrome sends the click to an ancestor of
-# both: nothing happens, and the driver reports success. On 2026-12-04 the
-# guards job was red that way: the row clicked right after the lane's ✕ stood
-# 39 px lower than 40 ms later, when the list head had widened into one line,
-# and the lane stayed shut (spec/system/inbox_conversations_spec.rb). Until then
-# each such click got a wait_until_still of its own once it had failed.
+# on a busy machine. Two things take the element away between those steps, and
+# the driver reports success all the same:
+#
+# 1. A CSS transition moves the page (a lane opens and shuts by easing the
+#    grid's columns for 0.25 s, layout.css). The click lands beside the element,
+#    or the press and the release land on two different elements and Chrome sends
+#    the click to an ancestor of both: nothing happens. On 2026-12-04 the guards
+#    job was red that way: the row clicked right after the lane's ✕ stood 39 px
+#    lower than 40 ms later, when the list head had widened into one line, and
+#    the lane stayed shut (spec/system/inbox_conversations_spec.rb).
+# 2. A page visit of Turbo is under way: the page that shows is about to be
+#    replaced, and what the click started goes with it. On 2026-12-08 and
+#    2026-12-17 a phone example was red that way: a list drawn for a desk asks
+#    for itself again for the phone (viewport_controller), and the row was
+#    clicked in between (spec/system/mobile_shell_regressions_spec.rb).
 #
 # So every click of a Selenium driver, and what clicks for it (check, choose,
-# select), first waits while a CSS transition runs that moves or resizes
-# something. The browser names them itself (document.getAnimations); one that
-# only repaints (a colour, the opacity, a shadow) moves nothing and is not
-# waited for. The wait ends after MAX_WAIT_MS whatever runs, and a page that
-# cannot answer (it is navigating) is clicked at once, as before.
+# select), first waits for both. The browser names the transitions itself
+# (document.getAnimations); one that only repaints (a colour, the opacity, a
+# shadow) moves nothing and is not waited for. Whether a page visit runs is asked
+# of Turbo's navigator, not of the aria-busy Turbo puts on <html>: a cancelled
+# visit leaves that attribute behind (Visit#cancel), and every later click waited
+# MAX_VISIT_MS. A frame that loads or a form that is being sent is NOT
+# waited for: examples about a late answer act in that moment on purpose.
+# The waits end after MAX_WAIT_MS and MAX_VISIT_MS whatever runs, and a page that
+# cannot answer (it is navigating) is clicked at once, as before. An element the
+# visit replaced is stale then, and Capybara finds it again.
 # Not seen: motion a script drives (a smooth scroll), a row a stream inserts
 # above the target, the optional Playwright driver.
 # Guard: spec/system/click_waits_for_still_layout_spec.rb.
 module ClickWhenStill
   MAX_WAIT_MS = 1000
+  # Both waits together stay below the time a browser lets an async script run:
+  # Capybara gives it default_max_wait_time (5 s, evaluate_async_script), and a
+  # script stopped there is a click without any wait, or an error of
+  # wait_until_at_rest that names no transition.
+  MAX_VISIT_MS = 3500
 
   # Transitions that repaint and move nothing; so does every property whose name
   # ends in "color".
   PAINT_ONLY = %w[opacity visibility box-shadow text-shadow filter backdrop-filter fill stroke].freeze
 
+  # Ends with the number of transitions still running. `paintOnly` null: every
+  # transition counts, the repainting ones too (wait_until_at_rest, motion_helpers.rb).
   SETTLE = <<~JS
-    const [paintOnly, maxWaitMs, done] = arguments;
-    if (typeof document.getAnimations !== "function") return done(0);
-    const until = performance.now() + maxWaitMs;
-    const moving = () => document.getAnimations().filter((animation) =>
-      animation instanceof CSSTransition && animation.playState === "running" &&
-      !animation.transitionProperty.endsWith("color") && !paintOnly.includes(animation.transitionProperty));
-    const settle = () => {
-      const running = moving();
-      const left = until - performance.now();
-      if (running.length === 0 || left <= 0) return done(running.length);
-      Promise.race([
-        Promise.allSettled(running.map((animation) => animation.finished)),
-        new Promise((resolve) => setTimeout(resolve, left))
-      ]).then(settle);
+    const [paintOnly, maxWaitMs, maxVisitMs, done] = arguments;
+    const started = performance.now();
+    const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const visiting = () => {
+      const visit = window.Turbo?.navigator?.currentVisit;
+      return visit?.state === "started" && !visit.acceptsStreamResponse;
     };
-    settle();
+    const counts = (property) => !paintOnly || (!property.endsWith("color") && !paintOnly.includes(property));
+    const moving = () => typeof document.getAnimations !== "function" ? [] : document.getAnimations().filter((animation) =>
+      animation instanceof CSSTransition && animation.playState === "running" && counts(animation.transitionProperty));
+    (async () => {
+      while (visiting() && performance.now() - started < maxVisitMs) await pause(10);
+      const until = performance.now() + maxWaitMs;
+      for (;;) {
+        const running = moving(), left = until - performance.now();
+        if (running.length === 0 || left <= 0) return done(running.length);
+        await Promise.race([Promise.allSettled(running.map((animation) => animation.finished)), pause(left)]);
+      }
+    })();
   JS
 
   def click(*, **)
-    wait_until_layout_still
+    wait_until_page_stands
     super
   end
 
   def right_click(*, **)
-    wait_until_layout_still
+    wait_until_page_stands
     super
   end
 
   def double_click(*, **)
-    wait_until_layout_still
+    wait_until_page_stands
     super
   end
 
@@ -279,8 +320,8 @@ module ClickWhenStill
   # A dialog that is already open is not passed over: chromedriver dismisses it
   # for the script, and the click would then go on as if nothing had been open.
   # It raises as the click itself raised before.
-  def wait_until_layout_still
-    driver.browser.execute_async_script(SETTLE, PAINT_ONLY, MAX_WAIT_MS)
+  def wait_until_page_stands
+    driver.browser.execute_async_script(SETTLE, PAINT_ONLY, MAX_WAIT_MS, MAX_VISIT_MS)
   rescue ::Selenium::WebDriver::Error::UnexpectedAlertOpenError
     raise
   rescue ::Selenium::WebDriver::Error::WebDriverError
@@ -420,27 +461,19 @@ Capybara::Selenium::Driver.prepend(ResourceTimingRoom)
 # and Selenium Manager keeps doing its job.
 Selenium::WebDriver::Chrome::Service.driver_path = LocalChrome.driver_path if LocalChrome.driver_path
 
-# Configure Capybara to use Chrome in headless mode
+# The default browser of the system specs. Images and stylesheets are on: until
+# 2026-12-17 this name was registered a second time in rails_helper.rb, which won by
+# load order, and the registration here, which switched both off, never ran.
 Capybara.register_driver :selenium_chrome_headless do |app|
   options = Selenium::WebDriver::Chrome::Options.new
-
-  # Add arguments for headless mode
-  options.add_argument('--headless=new') # Use new headless mode
+  options.add_argument('--headless=new')
   options.add_argument('--no-sandbox')
   options.add_argument('--disable-dev-shm-usage')
   options.add_argument('--disable-gpu')
   options.add_argument(BrowserWindow.size_argument(:selenium_chrome_headless))
   LocalChrome.with_mouse(options)
 
-  # Disable images and CSS for faster tests
-  options.add_preference('profile.default_content_setting_values.images', 2)
-  options.add_preference('profile.managed_default_content_settings.stylesheets', 2)
-
-  Capybara::Selenium::Driver.new(
-    app,
-    browser: :chrome,
-    options: LocalChrome.apply_binary(options)
-  )
+  Capybara::Selenium::Driver.new(app, browser: :chrome, options: LocalChrome.apply_binary(options))
 end
 
 # Configure Capybara for non-headless Chrome (for debugging)
@@ -458,10 +491,8 @@ Capybara.register_driver :selenium_chrome do |app|
   )
 end
 
-# CSS-/JS-faithful headless driver for visual & JS tests (inbox E2E).
-# Unlike :selenium_chrome_headless, CSS + images stay ON, because
-# otherwise we cannot correctly check Tailwind visibility (hidden/display:none),
-# pane visibility and layout.
+# The same browser in a smaller window, for the inbox E2E and everything that asks
+# for it by name.
 Capybara.register_driver :selenium_chrome_headless_full do |app|
   options = Selenium::WebDriver::Chrome::Options.new
   options.add_argument('--headless=new')
@@ -504,6 +535,7 @@ Capybara.javascript_driver = :selenium_chrome_headless
 # Configure Capybara settings
 Capybara.default_max_wait_time = 5
 Capybara.server = :puma, { Silent: true }
+Capybara.enable_aria_label = true
 
 # Configure for system tests
 RSpec.configure do |config|

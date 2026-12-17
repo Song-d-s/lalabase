@@ -78,6 +78,32 @@ RSpec.describe 'Session expiry with an open ticket comment', type: :system do
     expect(page).to have_content('Dieser Entwurf bleibt erhalten')
   end
 
+  def comments = ActsAsTenant.with_tenant(organisation) { ticket.posts.count }
+
+  # Every page asks for its session as it opens. A form sent before the answer used to be
+  # thrown away: no request, no word, and the draft still in the field.
+  it 'holds a comment sent while the session is still being checked, and sends it once the check has passed' do
+    check = Queue.new
+    allow_any_instance_of(SessionTouchController).to receive(:show).and_wrap_original do |show|
+      check.pop(timeout: 30)
+      show.call
+    end
+    visit organisation_project_tickets_path(organisation, project, ticket_id: ticket.id)
+    composer = "#new-post-composer-#{ticket.id}"
+    within(composer) { click_on 'Kommentar' }
+    find("#{composer} lexxy-editor[name='post[content]'] .lexxy-editor__content").send_keys('Vor der Antwort abgeschickt')
+    within(composer) { find('button[type="submit"]').click }
+
+    expect(page).to have_css('dialog[open]', text: I18n.t('views.session_timeout.checking_title'))
+    expect(comments).to eq(0)
+
+    check.close
+    expect(page).to have_no_css('dialog[open]')
+    expect(page).to have_css("#{composer} [data-collapse-target='button']:not(.hidden)", wait: 10)
+    expect(page).to have_content('Vor der Antwort abgeschickt')
+    expect(comments).to eq(1)
+  end
+
   it 'treats a redirected login page as a failed save so success handlers keep the draft' do
     visit organisation_project_tickets_path(organisation, project, ticket_id: ticket.id)
     composer = "#new-post-composer-#{ticket.id}"

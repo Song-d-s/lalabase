@@ -85,7 +85,9 @@ RSpec.describe 'Mobile assistant layout', type: :system do
     viewport(390)
     visit organisation_root_path(organisation, assistant: 'panel')
     find('.mobile-header [data-controller="assistant-trigger"]').click unless page.has_css?('#assistant_panel_body', wait: 1)
-    expect_phone_lane('#assistant_panel_body')
+    # Loaded, not only there: the thread takes the place of what the frame held before, and
+    # a link put in earlier goes with it.
+    expect_phone_lane('#assistant_panel_body[complete]')
     destination = organisation_mobile_more_path(organisation)
     page.execute_script(<<~JS, destination)
       const link = document.createElement('a')

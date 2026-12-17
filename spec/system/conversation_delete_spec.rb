@@ -62,7 +62,6 @@ RSpec.describe 'Deleting a conversation', type: :system do
   it 'asks first, keeps it on "no", and on "yes" leaves the lane for the list without it, while an open page of the other can send nothing more' do
     kept = start('Bleibt')
     conversation
-    # Both sign in on quiet pages first: the test sign-in belongs to the next request.
     Capybara.using_session(:ben) do
       sign_in ben
       visit organisation_conversation_path(organisation, conversation)
