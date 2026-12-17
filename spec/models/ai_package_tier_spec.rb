@@ -92,6 +92,21 @@ RSpec.describe AiPackageTier do
     end
   end
 
+  # The prefill of the admin form, in the language of the page.
+  describe '.default_label' do
+    it 'names both rungs in the language of the page' do
+      described_class::KEYS.each do |key|
+        expect(I18n.with_locale(:en) { described_class.default_label(key) })
+          .to eq(I18n.t("models.ai_package_tier.default_labels.#{key}", locale: :en))
+        expect(described_class.default_label(key)).to eq(I18n.t("models.ai_package_tier.default_labels.#{key}", locale: :de))
+      end
+    end
+
+    it 'has none for a key outside KEYS' do
+      expect(described_class.default_label('premium')).to be_nil
+    end
+  end
+
   describe 'chat credential' do
     it 'requires a credential' do
       expect(error_types(build(:ai_package_tier, chat_credential: nil), :chat_credential)).to include(:blank)

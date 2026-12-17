@@ -25,6 +25,12 @@ RSpec.describe NotificationPresenter do
       expect(I18n.t('activities.ticket.moved', locale: :de)).not_to eq(I18n.t('activities.ticket.moved', locale: :en))
     end
 
+    it 'reads the name under the type of the row' do
+      expect(label({ 'action' => 'tickets_bulk_moved' }, type: 'Project'))
+        .to eq(I18n.t('activities.project.tickets_bulk_moved', locale: :de))
+      expect(label({ 'action' => 'tickets_bulk_moved' })).to be_nil
+    end
+
     it 'is nil where the feed has no name for the event' do
       expect(label({ 'action' => 'no_such_event' })).to be_nil
       expect(label({})).to be_nil

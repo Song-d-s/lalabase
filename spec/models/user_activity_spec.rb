@@ -699,6 +699,12 @@ RSpec.describe UserActivity, type: :model do
       expect(named.call(:en)).to include('Login failed', 'Permissions', 'Pending')
       expect((named.call(:de) + named.call(:en)).join).not_to include('Translation missing')
     end
+
+    # A row from before an action had a name, or one a later version no longer knows.
+    it 'shows an action without a name in words of its key' do
+      expect(described_class.action_label('report_exported')).to eq('Report exported')
+      expect(I18n.with_locale(:en) { described_class.action_label('report_exported') }).to eq('Report exported')
+    end
   end
 
   describe '#icon_class' do
