@@ -19,8 +19,9 @@ module Lalabase
       # A well-formed marker for PARSING: opener, an optional `none` OR a
       # digits/commas/whitespace list, then the closer. Whitespace-tolerant around
       # opener and colon (mild formatting drift still parses); case-insensitive so
-      # an upper-cased imitation is caught. Only this strict form is trusted for
-      # number extraction.
+      # an upper-cased imitation is caught. Anchored to the end of the answer (only
+      # whitespace may follow), so a marker quoted from a source mid-answer never
+      # counts. Only this strict form is trusted for number extraction.
       MARKER = /\[\[\s*used_sources\s*:\s*(none|[0-9,\s]*)\]\]\s*\z/i
 
       # The lenient full-marker form for STRIPPING only: ANY payload up to the
