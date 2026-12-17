@@ -7,10 +7,10 @@ require 'rails_helper'
 # selenium-webdriver ships a single x86-64 binary for Linux, so on an aarch64
 # machine Selenium Manager cannot run at all (see the long note in
 # spec/support/capybara.rb). LocalChrome routes around it, but only for drivers
-# that actually go through it, and there are FOUR Chrome registrations, all in
+# that actually go through it, and there are FIVE Chrome registrations, all in
 # spec/support/capybara.rb.
 #
-# Until 2026-12-17 a fifth stood in rails_helper.rb and registered a name the
+# Until 2026-12-17 one more stood in rails_helper.rb and registered a name the
 # support file already used: which of the two a spec got was decided by load
 # order, and they differed (one switched images and stylesheets off). So a name
 # is registered once.

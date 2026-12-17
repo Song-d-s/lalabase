@@ -72,11 +72,6 @@ class DictationChannel < ApplicationCable::Channel
     organisation if ActsAsTenant.with_tenant(organisation) { DictationPolicy.new(current_user, organisation).create? }
   end
 
-  # See Conversations::LiveChannel: signing out raises users.session_version.
-  def session_current?
-    User.where(id: current_user.id, session_version: current_user.session_version).exists?
-  end
-
   def refuse(reason)
     tell(event: 'refused', reason: reason.to_s)
     reject

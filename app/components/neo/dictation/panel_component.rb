@@ -13,8 +13,13 @@ module Neo
     # The line carries the sentences of the page for the controller, so the script
     # holds no text.
     class PanelComponent < ViewComponent::Base
-      ENDINGS = %w[unavailable quota_exceeded recipient_changed busy silence no_audio rejected failed offline
-                   microphone_denied microphone_missing microphone_failed insecure unsupported missing_organisation].freeze
+      # The reasons the server sends (a refusal, the end of a session; "done" says
+      # nothing, and "max_duration" names its minutes below), and those of the page
+      # itself (lib/dictation/microphone.js, neo_dictation_controller.js).
+      OF_THE_SERVER = (::Dictations::Refused::REASONS + ::Dictations::Session::ENDINGS - %i[done max_duration]).map(&:to_s).freeze
+      OF_THE_PAGE = %w[offline microphone_denied microphone_missing microphone_failed insecure unsupported
+                       missing_organisation].freeze
+      ENDINGS = (OF_THE_SERVER + OF_THE_PAGE).freeze
 
       def initialize(classes: nil)
         super()

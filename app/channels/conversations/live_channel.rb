@@ -52,13 +52,6 @@ module Conversations
       readable_id(value)
     end
 
-    # The session this connection was made with is still the person's: signing
-    # out raises users.session_version (config/initializers/session_version.rb),
-    # and the user of the connection was loaded with the number of its session.
-    def session_current?
-      User.where(id: current_user.id, session_version: current_user.session_version).exists?
-    end
-
     def readable_id(value)
       return nil unless value.is_a?(String) && value.present?
 

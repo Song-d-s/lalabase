@@ -97,13 +97,13 @@ module Lalabase
       # by the seconds of audio the service was sent, whatever it made of them. It
       # has no tokens, so total tokens stay 0 and the seconds stand in the metadata.
       # @param route [Lalabase::Speech::Route] where the dictation ran
-      def record_speech(organisation:, route:, seconds:, action:, user: nil, call_type: 'dictation')
+      def record_speech(organisation:, route:, seconds:, action:, user: nil)
         book(
           organisation: organisation, provider_name: route.provider_name, credential: route.credential,
           tokens: 0, action: action, credits: ActionRegistry.credits_for(action, seconds: seconds),
           cost_cents: CostCalculator.speech_cents(credential: route.credential, seconds: seconds),
           model: route.model, user: user, subject: nil,
-          metadata: { method: call_type, audio_seconds: seconds.round(1) }
+          metadata: { method: 'dictation', audio_seconds: seconds.round(1) }
         )
       rescue StandardError => e
         Rails.logger.error "Lalabase::Llm::UsageTracking: failed to record speech usage: #{e.message}"

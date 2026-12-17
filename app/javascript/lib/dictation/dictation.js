@@ -120,9 +120,10 @@ export class Dictation {
     clearTimeout(this.timer)
     this.resampler = new Resampler(this.microphone.sampleRate, sampleRate)
     this.pieces = new Pieces(sampleRate)
-    const early = this.early.flatMap((samples) => Array.from(samples))
+    // Batch by batch, as they were heard: the resampler and the pieces take a stream.
+    const early = this.early
     this.early = null
-    if (early.length > 0) this.hear(Float32Array.from(early))
+    early.forEach((samples) => this.hear(samples))
     if (this.silent) this.finish()
   }
 

@@ -56,8 +56,6 @@ module Dictations
     # @return [Session]
     # @raise [Dictations::Refused]
     def self.open(organisation:, user:, recipient:, &listener)
-      raise Refused.new(reason: :unavailable) unless organisation.ai_available_for?(:dictation).available?
-
       route = route_for(organisation)
       raise Refused.new(reason: :recipient_changed) unless route.recipient.key == recipient
       raise Refused.new(reason: :busy) unless Slots.take(user.id)
@@ -70,12 +68,13 @@ module Dictations
       end
     end
 
+    # The routing asks what the gate asks (FeatureRegistry, organisation.ai_available_for?),
+    # in its order: the opt-in, then the speech lane, then the budget.
     def self.route_for(organisation)
       Lalabase::Llm::Factory.for_feature(:dictation, organisation)
     rescue Lalabase::Llm::QuotaExceededError
       raise Refused.new(reason: :quota_exceeded)
     rescue Lalabase::Llm::AiDisabledError, Lalabase::Llm::Factory::MissingCredentialError
-      # The gate in front answers both; this is the moment between the two.
       raise Refused.new(reason: :unavailable)
     end
     private_class_method :route_for
