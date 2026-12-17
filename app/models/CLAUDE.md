@@ -237,7 +237,7 @@ inferred from the directory layout — this map groups them:
   if `TimeSessionFilterService` knows an attribute missing from that declaration.
   * ⚠️ `time_session_permission` is a second permission ON TOP OF project membership: it
     ends with that membership (`ProjectPermission` callbacks, `Actors::RevokeProjectMember` on blocking,
-    `Membership#destroy`) and counts only with a live `ProjectPermission` behind it
+    `Membership#destroy` on both twins, `concerns/time_session_permission_release.rb`) and counts only with a live `ProjectPermission` behind it
     (`backed_by_project_access`). `spec/architecture/time_session_permission_guard_spec.rb`
     rejects a bare read (as of 27 September 2026).
 * **Knowledge/Communication**: `note`, `note_version`, `post`, `post_document`, `chat`, `chatpost`,
