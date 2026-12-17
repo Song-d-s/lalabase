@@ -192,8 +192,11 @@ module Admin
       !deleted? && memberships.where(active: true).none?
     end
 
+    # Without validation: this class asks for both names, ::User for neither, and
+    # a refused flag undid the removal of the membership it follows
+    # (RemoveMembershipService writes both in one transaction).
     def mark_for_deletion_review!
-      update!(deletion_recommended: true) unless deleted?
+      update_columns(deletion_recommended: true, updated_at: Time.current) unless deleted?
     end
 
     def deleted?

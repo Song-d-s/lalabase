@@ -94,19 +94,11 @@ class Membership < ApplicationRecord
   after_commit :assign_org_recognition_colors, on: %i[create update],
                                                if: -> { previously_new_record? || saved_change_to_active?(to: true) }
 
-  # Leaving the organisation ends the time rights on its projects. The project
-  # grants themselves survive a removal (a re-invited member finds them again),
-  # but the time rights were the grant that outlived every exit, so they go.
-  # Deactivation keeps them: it is reversible, and every reader already refuses
-  # a deactivated member.
-  after_destroy :drop_time_session_permissions
+  # Leaving the organisation ends the time rights on its projects
+  # (time_session_permission_release.rb).
+  include TimeSessionPermissionRelease
 
   private
-
-  def drop_time_session_permissions
-    project_ids = Project.unscoped.where(organisation_id: organisation_id).select(:id)
-    TimeSessionPermission.where(user_id: user_id, project_id: project_ids).delete_all
-  end
 
   # Assign the default role when none was specified
   def assign_default_role

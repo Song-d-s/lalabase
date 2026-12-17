@@ -231,6 +231,21 @@ RSpec.describe 'Account erasure path parity', type: :model do
     # The erasure runs BEFORE the memberships go: removing a membership drops
     # the link (PersonLinkRelease), and without the link the step would find
     # nothing and leave the row behind as a contact with the person's data.
+    # The memberships go through destroy on both paths, and both twins drop the
+    # time rights with them (TimeSessionPermissionRelease). Until 2026-12-17
+    # only ::Membership did, and the backend erasure kept them.
+    describe 'time rights in the projects of the organisations' do
+      it "drops the account's time rights and leaves a colleague's" do
+        own = create(:time_session_permission, user: user, project: project, can_view_all: true)
+        theirs = create(:time_session_permission, user: colleague, project: project)
+
+        record.soft_delete_and_anonymize!
+
+        expect(TimeSessionPermission.where(id: own.id)).not_to exist
+        expect(TimeSessionPermission.where(id: theirs.id)).to exist
+      end
+    end
+
     describe 'people directory rows linked to the account' do
       it 'deletes the linked rows in every organisation and keeps the unlinked ones' do
         create(:membership, user: user, organisation: other_organisation)
