@@ -436,6 +436,64 @@ RSpec.describe 'BillingAccounts', type: :request do
     end
   end
 
+  # The list stands beside the open account (show renders :index). Three accounts of one
+  # viewer: two owned, one only administered, so the row's owner-only state and the
+  # marking of the open row each have a neighbour that must NOT carry them.
+  describe 'the list beside an open account' do
+    let!(:complete) { create(:account, owner: owner, name: 'Vollständiges Konto', **complete_attributes) }
+    let!(:partial) { create(:account, owner: owner, name: 'Lückenhaftes Konto', billing_name: 'Nur ein Name') }
+    let!(:administered) do
+      create(:account, owner: create(:user), name: 'Verwaltetes Konto', billing_name: 'Fremder Name')
+    end
+
+    before do
+      create(:organisation, account: complete)
+      create(:organisation, account: partial)
+      make_account_admin(owner, create(:organisation, account: administered))
+      sign_in owner
+    end
+
+    def row_named(name)
+      response.parsed_body.css('[data-billing-list] tbody tr').find { |row| row.text.include?(name) }
+    end
+
+    it 'tells the owner which of their accounts lack billing details, and nobody else' do
+      get billing_accounts_path
+
+      expect(row_named('Lückenhaftes Konto').text).to include(I18n.t('views.billing_accounts.row.incomplete_short'))
+      expect(row_named('Vollständiges Konto').text).to include(I18n.t('views.billing_accounts.row.complete'))
+      expect(row_named('Vollständiges Konto').text).not_to include(I18n.t('views.billing_accounts.row.incomplete_short'))
+      # Incomplete as well, but the viewer only administers it: whether it lacks anything is
+      # the owner's business.
+      expect(row_named('Verwaltetes Konto').text).to include(I18n.t('views.billing_accounts.row.owner_only'))
+      expect(row_named('Verwaltetes Konto').text).not_to include(I18n.t('views.billing_accounts.row.incomplete_short'))
+    end
+
+    it 'marks exactly the open row' do
+      get billing_account_path(partial)
+
+      marked = response.parsed_body.css('[data-billing-list] tr.selected-row')
+      expect(marked.size).to eq(1)
+      expect(marked.first.text).to include('Lückenhaftes Konto')
+      expect(marked.first.css('a[aria-current="page"]').size).to eq(1)
+      expect(response.parsed_body.css('[data-billing-list] a[aria-current]').size).to eq(1)
+      expect(response.parsed_body.at_css('[data-billing-detail] h2').text).to eq('Lückenhaftes Konto')
+    end
+
+    it 'opens an account left without organisations beside the list, with no row marked' do
+      emptied = create(:account, owner: owner, name: 'Leergelaufenes Konto', **complete_attributes)
+
+      get billing_account_path(emptied)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body.at_css('[data-billing-detail] h2').text).to eq('Leergelaufenes Konto')
+      expect(response.parsed_body.at_css('[data-billing-detail]').text).to include('Muster GmbH')
+      expect(response.parsed_body.css('[data-billing-list] tbody tr').size).to eq(3)
+      expect(response.parsed_body.css('[data-billing-list] tr.selected-row, [data-billing-list] a[aria-current]'))
+        .to be_empty
+    end
+  end
+
   describe 'GET edit' do
     it 'renders the form for the owner' do
       sign_in_owner

@@ -263,6 +263,54 @@ RSpec.describe Account, 'billing details' do
     end
   end
 
+  # The owner's page names these fields one by one, and #billing_complete? is nothing but
+  # "this list is empty": a field dropped from the list would be neither named nor required.
+  describe '#missing_billing_fields' do
+    it 'is empty once every required field is filled' do
+      account.assign_attributes(complete_attributes)
+
+      expect(account.missing_billing_fields).to eq([])
+    end
+
+    Accounts::BillingRules::REQUIRED_FIELDS.each do |field|
+      it "names #{field} alone when only it is blank" do
+        account.assign_attributes(complete_attributes.merge(field => ''))
+
+        expect(account.missing_billing_fields).to eq([field])
+      end
+    end
+
+    it 'names the subdivision only where the country requires one' do
+      account.assign_attributes(complete_attributes.merge(billing_country: 'US'))
+      expect(account.missing_billing_fields).to eq([:billing_region])
+
+      account.billing_region = 'CA'
+      expect(account.missing_billing_fields).to eq([])
+    end
+
+    it 'does not ask a German address for a subdivision' do
+      account.assign_attributes(complete_attributes.merge(billing_country: 'DE', billing_region: nil))
+
+      expect(account.missing_billing_fields).to eq([])
+    end
+
+    it 'names the VAT ID only where the country requires one' do
+      account.assign_attributes(complete_attributes.merge(billing_country: 'AT'))
+      expect(account.missing_billing_fields).to eq([:vat_id])
+
+      # Offered but not required: a Swiss business may give one, it need not.
+      account.billing_country = 'CH'
+      expect(account.missing_billing_fields).to eq([])
+    end
+
+    it 'lists the required fields first, then the subdivision, then the VAT ID' do
+      account.assign_attributes(billing_country: 'US')
+
+      expect(account.missing_billing_fields)
+        .to eq(Accounts::BillingRules::REQUIRED_FIELDS - [:billing_country] + [:billing_region])
+    end
+  end
+
   # The third predicate (B4). It exists because the two above answer a different question,
   # and both display surfaces used to approximate it with "address or e-mail present".
   describe '#billing_details_present?' do
