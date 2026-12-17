@@ -663,8 +663,9 @@ class ChatResponseJob < ApplicationJob
   end
 
   # Plan §7/§8: the chat's persona fragment (its intent lens), then the
-  # persistent per-user style directives (technicality + length), then the
-  # injection guard. Rendered in `locale` (the chat's pinned language) — the
+  # persistent per-user style directives (technicality + length), then any
+  # instance instructions. The fixed guard always closes the block.
+  # Rendered in `locale` (the chat's pinned language) — the
   # caller is already inside I18n.with_locale(locale). The persona fragment is
   # optional; the style directives and the guard always apply.
   def persona_and_style_block(chat, locale, acting_user: nil)
@@ -676,6 +677,7 @@ class ChatResponseJob < ApplicationJob
     [
       resolved_persona_fragment(chat, locale, preference: preference),
       style_directives(preference),
+      SystemSetting.assistant_instructions_for(locale),
       I18n.t('jobs.ai_chat.injection_guard')
     ].reject(&:blank?).join("\n\n")
   end

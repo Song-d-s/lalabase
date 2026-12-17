@@ -29,6 +29,11 @@ class SystemSetting < ApplicationRecord
   # .founder_signup_console_url for why.
   FOUNDER_SIGNUP_ACCOUNT_PLACEHOLDER = '%{account_id}' # rubocop:disable Style/FormatStringToken
 
+  ASSISTANT_INSTRUCTION_KEYS = {
+    'de' => :assistant_additional_instructions_de,
+    'en' => :assistant_additional_instructions_en
+  }.freeze
+
   SETTINGS = {
     allow_registration: {
       default: true,
@@ -62,6 +67,9 @@ class SystemSetting < ApplicationRecord
       description: 'Kulanz-Puffer über dem Monatskontingent (Credits), bevor das harte Gate greift',
       min: 0
     },
+    **ASSISTANT_INSTRUCTION_KEYS.to_h do |locale, key|
+      [key, { default: '', data_type: 'string', description: "Zusätzliche Hinweise für den Assistenten (#{locale.upcase})" }]
+    end,
     # Founder application (§ 12.3.4): who is notified when an application
     # comes in. Configurable instead of hardcoded, because the recipient changes before
     # the code does -- a stand-in, a second person, a separate collective address. Empty
@@ -232,6 +240,31 @@ class SystemSetting < ApplicationRecord
 
     def registration_disabled_message
       get(:registration_disabled_message) || I18n.t('models.system_setting.registration_disabled_message')
+    end
+
+    # Read just this chat's language on every answer. A blank English setting
+    # must stay blank even when I18n would fall back to German.
+    def assistant_instructions_for(locale)
+      key = ASSISTANT_INSTRUCTION_KEYS[locale.to_s]
+      get(key) if key
+    end
+
+    def assistant_instructions
+      stored = where(key: ASSISTANT_INSTRUCTION_KEYS.values).pluck(:key, :value).to_h
+      ASSISTANT_INSTRUCTION_KEYS.transform_values { |key| stored[key.to_s] }
+    end
+
+    # One atomic write for the submitted languages. An empty field clears it.
+    def set_assistant_instructions(texts)
+      rows = ASSISTANT_INSTRUCTION_KEYS.filter_map do |locale, key|
+        next unless texts.key?(locale)
+
+        SETTINGS.fetch(key).slice(:data_type, :description).merge(key: key.to_s, value: texts[locale].to_s.strip)
+      end
+      return if rows.empty?
+
+      # Bulk SQL contains the literal text even when Rails filters the form parameters.
+      logger.silence(Logger::INFO) { upsert_all(rows, unique_by: :key) }
     end
 
     def account_deletion_grace_period_days

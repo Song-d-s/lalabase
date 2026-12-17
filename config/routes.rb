@@ -43,6 +43,7 @@ Rails.application.routes.draw do
     patch 'system_settings/update_deletion_settings', to: 'system_settings#update_deletion_settings', as: 'update_deletion_settings'
     patch 'system_settings/update_push_delivery', to: 'system_settings#update_push_delivery', as: 'update_push_delivery'
     patch 'system_settings/update_ai_quota', to: 'system_settings#update_ai_quota', as: 'update_ai_quota'
+    patch 'system_settings/update_assistant_instructions', to: 'system_settings#update_assistant_instructions', as: 'update_assistant_instructions'
     patch 'system_settings/update_legal_identity', to: 'system_settings#update_legal_identity', as: 'update_legal_identity'
 
     # ==========================================================================

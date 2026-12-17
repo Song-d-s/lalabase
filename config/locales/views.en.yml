@@ -803,6 +803,13 @@ en:
           status_enabled: Push is on.
           status_disabled: Push is off. Clients cannot sign up for push, and nothing is sent.
           btn_save: Save
+        assistant_instructions:
+          title: Additional instructions for the assistant
+          intro: These instructions apply to all organisations and supplement the standard rules. Leave a field blank to use only the standard rules for chats in that language.
+          recipient: Do not enter confidential information. Lalabase sends the text to each organisation’s configured AI provider or its own endpoint.
+          de: Chats in German
+          en: Chats in English
+          btn_save: Save instructions
         deletion:
           title: Account Deletion
           grace_period_label: Grace Period (waiting time before permanent deletion)
