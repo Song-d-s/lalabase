@@ -83,6 +83,22 @@ test("clicks during a save send only the last state after it", async () => {
   assert.deepEqual(requests.map((request) => request.state), ["closed"], "the state saved first is the state left last")
 })
 
+test("clicks during a save that end elsewhere send that end, and nothing in between", async () => {
+  const { controller, requests } = fixture()
+
+  controller.toggle()
+  controller.toggle()
+  controller.toggle()
+  controller.toggle()
+  requests[0].resolve({ ok: true })
+  await settle()
+  requests[1]?.resolve({ ok: true })
+  await settle()
+
+  assert.equal(controller.openValue, true)
+  assert.deepEqual(requests.map((request) => request.state), ["closed", "open"])
+})
+
 test("the cross closes, gives the focus to the \"?\" and saves", async () => {
   const { controller, requests, attributes } = fixture()
 

@@ -57,6 +57,17 @@ RSpec.describe 'shared/_explainer_panel', type: :view do
     expect(doc.text).to include('41')
   end
 
+  # An explainer that can be put away (the lane of the API tokens) brings its button,
+  # beside the title; the others have none.
+  it 'puts the close button of the caller beside the title, and none without one' do
+    scope = 'views.users.personal_access_tokens.index.explainer'
+    closable = render_panel(i18n_scope: scope, points: {}, close: '<button data-probe="close">x</button>'.html_safe)
+    expect(closable.at_css('h3 + [data-probe="close"]')).to be_present
+
+    plain = render_panel(i18n_scope: scope, points: {})
+    expect(plain.css('button')).to be_empty
+  end
+
   it 'keeps DE and EN explainer keys in sync for every adopting area' do
     explainer_scopes.each do |scope|
       de = I18n.t(scope, locale: :de)

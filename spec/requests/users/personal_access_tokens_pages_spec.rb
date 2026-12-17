@@ -180,6 +180,18 @@ RSpec.describe 'API token pages', type: :request do
       expect(main_actions.map { |action| action.text.squish }).to eq([key('new.submit')])
       expect(main_actions.first['type']).to eq('submit')
     end
+
+    # The boxes and the round buttons of the form are the ink tick of the application
+    # (NeoCheckboxComponent), not the browser's grey ones it had until 2026-12-17.
+    it 'ticks with the ink box and chooses with its round sibling' do
+      boxes = doc.css('main form input[type="checkbox"]')
+      radios = doc.css('main form input[type="radio"]')
+
+      expect(boxes.size).to be >= 2
+      expect(radios.size).to be >= 4
+      boxes.each { |box| expect(box['class'].split).to include(*NeoCheckboxComponent::TICK_CLASSES.split), box['name'] }
+      radios.each { |radio| expect(radio['class'].split).to match_array(NeoCheckboxComponent::RADIO_CLASSES.split), radio['name'] }
+    end
   end
 
   describe 'the rename form' do
@@ -195,6 +207,19 @@ RSpec.describe 'API token pages', type: :request do
       expect_flat
       expect(main_actions.map { |action| action.text.squish }).to eq([key('edit.submit')])
       expect(doc.at_css('main dl').text).to include(organisation.name, I18n.l(token.expires_at.to_date))
+    end
+
+    # The box shows the token as it is, and an unticked box still says "0": without it,
+    # a token could not be made writable again from this form.
+    [true, false].each do |read_only|
+      it "shows a #{read_only ? 'read-only' : 'writing'} token as it is, and sends 0 for an unticked box" do
+        token.update!(read_only: read_only)
+        get edit_users_personal_access_token_path(token)
+
+        field = 'personal_access_token[read_only]'
+        expect(doc.at_css(%(main form input[type="checkbox"][name="#{field}"])).key?('checked')).to be(read_only)
+        expect(doc.at_css(%(main form input[type="hidden"][name="#{field}"]))['value']).to eq('0')
+      end
     end
   end
 
