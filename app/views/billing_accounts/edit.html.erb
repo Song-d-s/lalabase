@@ -64,8 +64,10 @@
       </div>
     </fieldset>
 
-    <fieldset class="<%= class_names('min-w-0', hidden: !Accounts::BillingRules.vat_id_offered?(@account.billing_country)) %>"
-              data-billing-form-target="vatBlock">
+    <%# A VAT ID is checked whatever the country: a refused one stays in view, or a
+        form sent without a script could neither show nor clear it. %>
+    <% vat_shown = Accounts::BillingRules.vat_id_offered?(@account.billing_country) || @account.errors.include?(:vat_id) %>
+    <fieldset class="<%= class_names('min-w-0', hidden: !vat_shown) %>" data-billing-form-target="vatBlock">
       <legend class="mb-4 text-base font-semibold text-heading"><%= t('views.billing_accounts.edit.tax_heading') %></legend>
       <%= render 'field_row', form: form, field: :vat_id, data: { billing_form_target: 'vatField' },
                  required: Accounts::BillingRules.vat_id_required?(@account.billing_country),

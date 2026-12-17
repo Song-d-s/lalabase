@@ -496,6 +496,25 @@ RSpec.describe 'BillingAccounts', type: :request do
       expect(account.reload.billing_city).to be_blank
     end
 
+    # Field errors stand at their field, not in the box above the form. A VAT ID is
+    # checked whatever the country, so without a script (nothing clears the field when
+    # the country changes) a refused number can come back for a country whose VAT
+    # block is drawn hidden: the field must show, or nobody can see or fix it.
+    it 'shows a refused VAT ID at its field even where the country offers none' do
+      sign_in_owner
+
+      patch billing_account_path(account),
+            params: { account: complete_attributes.merge(billing_country: 'US', billing_region: 'CA',
+                                                         vat_id: 'DE12') }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      form = response.parsed_body
+      field = form.at_css('#account_vat_id')
+      expect(field['aria-invalid']).to eq('true')
+      expect(field.ancestors('[data-billing-form-target="vatBlock"]').first['class'].to_s.split).not_to include('hidden')
+      expect(form.at_css("##{field['aria-describedby']} [data-billing-error]")).to be_present
+    end
+
     # E3: clearing everything is a legitimate save, not a validation error. Losing this
     # would leave a customer unable to remove data they once entered.
     it 'accepts clearing every field' do
