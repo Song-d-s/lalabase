@@ -325,7 +325,7 @@ module Admin
       service = RemoveMembershipService.new(membership: membership, admin: current_user)
 
       removed = service.call
-      return render_panel_after_removal(membership, removed, service.errors) if turbo_frame_request?
+      return render_panel_after_removal(membership, removed, service) if turbo_frame_request?
 
       if removed
         notice = t('flash.admin.users.membership_removed', email: @user.email, org_name: membership.organisation.name)
@@ -356,10 +356,18 @@ module Admin
       render :panel, formats: [:html], layout: !turbo_frame_request?, status: errors.any? ? :unprocessable_content : :ok
     end
 
-    def render_panel_after_removal(membership, removed, errors)
+    def render_panel_after_removal(membership, removed, service)
       @user = find_listed_user
-      render_panel(written: removed, errors: errors, open_tab: :organisations,
-                   notice: (t('admin.users.directory.removed', organisation: membership.organisation.name) if removed))
+      render_panel(written: removed, errors: service.errors, open_tab: :organisations,
+                   notice: (removal_notice(membership.organisation, service.target_user) if removed))
+    end
+
+    # Without an organisation left the account is flagged for review, which
+    # neither the row nor the panel shows, so the notice says it.
+    def removal_notice(organisation, user)
+      return t('admin.users.directory.removed_flagged', organisation: organisation.name) if user.deletion_recommended?
+
+      t('admin.users.directory.removed', organisation: organisation.name)
     end
 
     # Only what this form writes is checked: an account with an old blank name

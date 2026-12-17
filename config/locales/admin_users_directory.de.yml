@@ -6,6 +6,7 @@ de:
         create: "Benutzer anlegen"
         saved: "Einstellungen für %{name} gespeichert."
         removed: "Aus %{organisation} entfernt"
+        removed_flagged: "Aus %{organisation} entfernt, zur Löschung markiert"
         search: "Name oder E-Mail suchen"
         no_hits: "Keine Benutzer gefunden"
         empty: "Noch keine Benutzer vorhanden."

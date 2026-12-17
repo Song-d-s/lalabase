@@ -6,6 +6,7 @@ en:
         create: "Create user"
         saved: "Settings saved for %{name}."
         removed: "Removed from %{organisation}"
+        removed_flagged: "Removed from %{organisation}, flagged for deletion"
         search: "Search name or email"
         no_hits: "No users found"
         empty: "There are no users yet."

@@ -259,6 +259,19 @@ RSpec.describe 'Admin::Users directory', :ci_guard, type: :request do
       expect(page.at_css('template tr td[data-column=organisations]').text).to eq('Atelier Birke')
     end
 
+    it 'says that the account was flagged for review when no organisation is left' do
+      person.update_columns(last_name: nil)
+      membership = join(person, 'Werkstatt Nord')
+
+      remove(membership)
+
+      expect(response).to have_http_status(:ok)
+      expect(Membership.exists?(membership.id)).to be(false)
+      expect(person.reload.deletion_recommended).to be(true)
+      expect(page.at_css('#dir-saveStatus').text).to eq('Aus Werkstatt Nord entfernt, zur Löschung markiert')
+      expect(page.css('.entries li')).to be_empty
+    end
+
     it 'keeps the last account admin and says why in the panel' do
       membership = join(person, 'Werkstatt Nord', role: :admin)
 
