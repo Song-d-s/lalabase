@@ -46,8 +46,8 @@
               aria: { label: [t('views.organisations.conversations.index.open', name: conversation_name(conversation)), organisation&.name,
                               (t('views.organisations.conversations.index.unread_label', count: unread) if unread.positive?),
                               (t('views.organisations.conversations.handover.action') if conversation_rows_handover?)].compact.join(', ') } do %>
-    <span class="w-2 flex-none" aria-hidden="true">
-      <% if unread.positive? %><span class="block h-2 w-2 rounded-full bg-ink" data-conversation-dot></span><% end %>
+    <span class="flex w-2 flex-none" aria-hidden="true">
+      <%= render Neo::UnreadMarkerComponent.new(count: unread, variant: :dot, data: { conversation_dot: true }) %>
     </span>
     <span class="conversation-row__avatars" aria-hidden="true">
       <% people.pictured.each do |person| %>

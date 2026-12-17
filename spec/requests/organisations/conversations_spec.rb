@@ -536,7 +536,7 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(row['data-unread']).not_to be_nil
-      expect(row.at_css('[data-conversation-dot]')).to be_present
+      expect(row.at_css('[data-conversation-dot][data-unread-marker="dot"]')).to be_present
       expect(row.at_css('.people-row__name').text).to eq(title)
       expect(row.at_css('[data-conversation-unread]').text).to eq(I18n.t('views.organisations.conversations.index.unread', count: 2))
       expect(row.at_css('time')['datetime'])
@@ -1760,7 +1760,7 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
       expect(response).to have_http_status(:ok)
       row = streamed_row
       expect(row['data-unread']).not_to be_nil
-      expect(row.at_css('[data-conversation-dot]')).to be_present
+      expect(row.at_css('[data-conversation-dot][data-unread-marker="dot"]')).to be_present
       expect(row.at_css('[data-conversation-unread]').text).to eq(I18n.t('views.organisations.conversations.index.unread', count: 1))
       expect(row.at_css('.people-row__sub').text.strip).to eq('Ada Autorin')
       expect(row.at_css('[data-conversation-last]').text.strip).to eq('Später geschrieben')

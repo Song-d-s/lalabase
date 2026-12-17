@@ -173,7 +173,7 @@ RSpec.describe 'The conversations above the organisations', :ci_guard, type: :re
 
       newest = row(south_new)
       expect(newest['data-unread']).not_to be_nil
-      expect(newest.at_css('[data-conversation-dot]')).to be_present
+      expect(newest.at_css('[data-conversation-dot][data-unread-marker="dot"]')).to be_present
       expect(newest.at_css('[data-conversation-unread]').text.strip).to eq('1 neu')
       expect(rows.map { |item| item.css('.neo-user-avatar').map(&:text) }).to eq([[colleague.initials]] * 3)
       expect(newest.at_css('.people-row__sub').text).to include('Ada Autorin')
