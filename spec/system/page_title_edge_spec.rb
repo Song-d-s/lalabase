@@ -55,11 +55,13 @@ RSpec.describe 'Page title edge', type: :system do
   # A redirect must not keep a measurement green: the title stands at the same place
   # on the page a redirect lands on. So the visit has to have landed on the page it
   # names, by its address and by the name the page gives itself: the crumb's page
-  # below a section, the open tab on a tab page.
+  # below a section, the open tab on a tab page. And it stands: <main> eases into its
+  # margin and its background while the page is being read in.
   def expect_landed_on(path, crumb_page: nil, open_tab: nil)
     expect(page).to have_current_path(path)
     expect(page).to have_css('main [data-section-crumb] [aria-current="page"]', exact_text: crumb_page) if crumb_page
     expect(page).to have_css('main nav:not([data-section-crumb]) [aria-current="page"]', exact_text: open_tab) if open_tab
+    wait_until_at_rest
   end
 
   it 'puts the title of Personen, Mitteilungen and Glossar where "Alle Meetings" puts it' do

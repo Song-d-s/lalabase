@@ -99,7 +99,6 @@ RSpec.describe 'A message reaches its reader in the place of the messages', :ci_
   it 'is counted at "Nachrichten", listed and read there, and never a row of the notifications' do
     ticket_row = unread_ticket_rows(recipient: ada, project: project, count: 1).first
 
-    # Both sign in on quiet pages first: the test sign-in belongs to the next request.
     # Ada has her inbox open: one notification about a ticket, no message.
     sign_in ada
     visit inbox_path

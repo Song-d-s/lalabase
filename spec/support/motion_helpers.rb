@@ -10,9 +10,22 @@
 #
 # Since 2026-12-04 every click waits for a CSS transition by itself (ClickWhenStill in
 # spec/support/capybara.rb): a new click needs no wait_until_still in front of it.
-# This helper is for what that wait does not see: motion a script drives, and a box
-# the spec measures rather than clicks.
+# The helpers here are for a spec that MEASURES: a box, a colour, a position. Until
+# 2026-12-17 the pages were measured as soon as they showed, and <main> eases its
+# background and its margin for half a second: the same colour came back as 253 and 255,
+# the rows of the account layer as 126 and 126.00001525 (both red in the guard list).
+#
+# - wait_until_at_rest: the cause. No CSS transition runs on the page, one that only
+#   repaints included. The ordinary answer in front of a measurement.
+# - wait_until_still(selector): the effect, for motion a script drives. The browser
+#   cannot name that, so the box of one element is read twice.
 module MotionHelpers
+  # Waits until no CSS transition of the page runs any more.
+  def wait_until_at_rest
+    running = page.evaluate_async_script(ClickWhenStill::SETTLE, nil, ClickWhenStill::MAX_WAIT_MS, ClickWhenStill::MAX_VISIT_MS)
+    raise Capybara::ExpectationNotMet, "#{running} CSS transitions of the page are still running" unless running.zero?
+  end
+
   # How long an element has to keep its place and size to count as still, in seconds.
   STILL_FOR = 0.15
 

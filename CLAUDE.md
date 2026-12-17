@@ -485,6 +485,9 @@ guard stood before the first reader did.
       (`Organisations::BaseController#set_current_membership`), never with the 404 of an ended
       participation. Until 2026-11-30 a redirect was "no answer": such a page kept its messages,
       its reply field and its stream until the tab was closed.
+      It does not leave while something the person sent is on its way (a reply, the delete): its
+      answer says where they go, and leaving cancelled it (until 2026-12-17 a load that crossed
+      a delete ended before the missing conversation, without "Unterhaltung gelöscht.").
     * Posts go into the list by position from every answer (a reply's, a live one, "load new"):
       Turbo's append moved a late post behind newer ones.
     * A signal can be missed (a socket that was down) or lost on its way (a broadcast that failed
@@ -2235,6 +2238,22 @@ event_type = Notifications::Constants::EVENT_TYPE_MAPPING[key]
 
 ## Critical Bug Fixes
 
+### Forms sent during the session check (17 December 2026)
+**Problem**: every page asks for its session as it opens (`session_timeout_controller`,
+`GET /session/touch?check=1`), and a form sent before the answer came, or when the last answer was
+older than 30 seconds, was cancelled and never sent. Nothing said so: a filter that submits itself
+did not filter, a reply stayed in its field, a delete never asked its question. On a fast line the
+gap is a few milliseconds; it turned browser examples red at random.
+
+**Fix**: `guardSubmission` HOLDS the form and sends it once the check has passed, by the same
+button, through an ordinary `requestSubmit`. The dialog shows only when the check takes longer
+than `HOLD_NOTICE_MS`. A session that is over or belongs to another account drops what was held,
+and the draft stays. The listener sits on `window`, so every other listener hears a submit once.
+
+**Important**: code that stops an event for a moment has to give it back. Guards:
+`spec/javascript/controllers/session_timeout_controller.test.js`, "holds a comment sent while the
+session is still being checked" in `spec/system/session_timeout_spec.rb`.
+
 ### Turbo URL Object Bug (12 August 2025)
 **Problem**: Pagination did not work from detail views and generated `/tickets/undefined` URLs.
 
@@ -2471,10 +2490,12 @@ run. A spec that needs another size still resizes for itself; it no longer has t
   the page. A count of none where requests were sent is this list, not the application. Not
   seen: a window an example opens. Guard: `spec/system/browser_resource_timing_spec.rb`.
 
-* ⚠️ A width or a position read once is a frame of whatever is still moving. A lane slides
-  open in 0.25 s, a ranked column eases to zero in 0.25 s: wait for the cause
-  (`wait_until_still` in `spec/support/motion_helpers.rb`, `ranked_columns_at_rest` in
-  `column_picker_spec.rb`), not for a number of milliseconds.
+* ⚠️ A width, a position or a colour read once is a frame of whatever is still moving. A lane
+  slides open in 0.25 s, `<main>` eases its background and its margin for 0.5 s on every page
+  load. A spec that measures calls `wait_until_at_rest` first (`spec/support/motion_helpers.rb`:
+  no CSS transition of the page runs, the repainting ones included); `wait_until_still(selector)`
+  is for motion a script drives. Never a number of milliseconds, and never a comparison of
+  rounded values in front of unrounded ones.
 * ⚠️ **A click waits until nothing slides** (since 2026-12-04). The driver measures an element,
   then presses and releases the mouse there; while a lane slides, the element moves between
   those steps, and press and release can land on two rows: Chrome sends the click to an
@@ -2483,10 +2504,14 @@ run. A spec that needs another size still resizes for itself; it no longer has t
   makes every Selenium click (and `check`, `choose`, `select`) wait while
   `document.getAnimations()` names a running CSS transition that moves or resizes something;
   one that only repaints (a colour, the opacity, a shadow) is not waited for, and no wait
-  lasts longer than `MAX_WAIT_MS`. About 1.5 ms per click when nothing moves. A click needs no
-  `wait_until_still` of its own any more. Not seen: motion a script drives, a row a stream
-  inserts above the target. Guard: `spec/system/click_waits_for_still_layout_spec.rb` (it
-  asks when the click arrived, not whether it hit).
+  lasts longer than `MAX_WAIT_MS`. It also waits while a page visit of Turbo runs (`<html>` is
+  `aria-busy`, at most `MAX_VISIT_MS`): the page that shows is about to be replaced, and the
+  click with it. A frame that loads and a form that is being sent are not waited for, because
+  examples about a late answer act in that moment on purpose. About 1.5 ms per click when
+  nothing moves. A click needs no `wait_until_still` of its own any more. Not seen: motion a
+  script drives, a row a stream inserts above the target. Guard:
+  `spec/system/click_waits_for_still_layout_spec.rb` (it asks when the click arrived, not
+  whether it hit).
 * ⚠️ **The first page of a browser is held until its scripts listen** (since 2026-12-04).
   Stimulus loads every controller as a module after the page shows. A Chrome with an empty
   cache asks the server for each one, and for that long a click or a change is heard by
@@ -2499,6 +2524,19 @@ run. A spec that needs another size still resizes for itself; it no longer has t
   waits for its controller (`wait_for_stimulus`, `spec/support/stimulus_helpers.rb`).
   Guard: `spec/system/browser_first_page_spec.rb`. To see what a file does on an empty
   cache, run its first example alone: a process of its own is a Chrome of its own.
+* ⚠️ **A test sign-in goes to the page an example opens** (since 2026-12-17). `sign_in` leaves
+  the user with Warden for the next request, and an open page sends requests by itself: with two
+  browsers the page of the first one took the sign-in made for the second, whose visit ended at
+  the sign-in page. `PageSignIn` (`spec/support/page_sign_in.rb`) hands it only to a request that
+  opens a page (`Sec-Fetch-Mode: navigate`), so nobody has to sign in "on quiet pages first".
+  A sign-in is therefore followed by a `visit`, not by a click Turbo fetches. Guard:
+  `spec/system/browser_sign_in_spec.rb`.
+* ⚠️ **An example that fails exactly five seconds over its usual time lost an event.** Nothing was
+  slow: a click, a submit or a sign-in went nowhere and the example waited for its effect. Look
+  for who took it, in the application first. With up to 300 ms added to every answer, 17 browser
+  examples of the list were red on 2026-12-17: 13 lost a form to the application itself ("Forms
+  sent during the session check" under Critical Bug Fixes), 4 a sign-in (above). Reruns had
+  hidden both.
 * ⚠️ After a Turbo visit the assistant panel may load its frame again and restore the draft
   into a NEW composer: `turbo_visit_awaiting_panel_frame` (`spec/support/assistant_panel_helpers.rb`).
 

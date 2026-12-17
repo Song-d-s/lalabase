@@ -68,7 +68,6 @@ RSpec.describe 'A conversation between two people', type: :system do
   end
 
   it 'is started, received, opened, answered, written in at once, and closed for somebody who leaves' do
-    # Both sign in on quiet pages first: the test sign-in belongs to the next request.
     sign_in ada
     visit organisation_conversations_path(organisation)
     expect(page).to have_text(I18n.t('views.organisations.conversations.index.empty_title'))

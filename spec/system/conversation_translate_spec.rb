@@ -95,7 +95,10 @@ RSpec.describe 'Translating a message before it is sent', type: :system do
 
     it 'keeps the language menu above the reply controls when reopened with a long draft' do
       page.driver.browser.manage.window.resize_to(1280, 620)
-      reply.set("Guten Morgen Ben\n" * 15)
+      # Shift+Enter for a new line: Enter alone sends, and the answer to a reply draws the
+      # field and this menu again.
+      15.times { reply.send_keys('Guten Morgen Ben', %i[shift enter]) }
+      expect(reply.value.lines.size).to eq(15)
       trigger = find('[data-neo-translate-target="trigger"]')
       2.times do
         trigger.click

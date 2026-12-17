@@ -104,8 +104,8 @@ RSpec.describe 'Conversations in the lane of the list of the conversations', :ci
     page.evaluate_script('[window.laneSpecMark, document.body.dataset.laneSpecMark]')
   end
 
-  # Every stream of the page is connected: no request of the page is still on its way
-  # when the next test sign-in (which belongs to the next request) is made.
+  # Every stream of the page is connected: what is written from here on reaches the page as
+  # a signal, not only through the question it asks when a stream connects.
   def wait_for_streams
     page.document.synchronize do
       pending = page.evaluate_script("document.querySelectorAll('turbo-cable-stream-source:not([connected])').length")
@@ -380,7 +380,6 @@ RSpec.describe 'Conversations in the lane of the list of the conversations', :ci
   it 'shows a message written in another browser in the open lane, without a reload' do
     conversation = start_conversation(author: ada, title: 'Messestand', body: 'Wer baut am Montag auf?', recipients: [ben])
 
-    # Both sign in on quiet pages first: the test sign-in belongs to the next request.
     login_as(ben, scope: :user)
     visit_list
     expect(page).to have_css(row(conversation))

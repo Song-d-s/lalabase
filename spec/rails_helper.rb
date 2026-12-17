@@ -141,37 +141,3 @@ Shoulda::Matchers.configure do |config|
     with.library :rails
   end
 end
-
-# Capybara configuration
-Capybara.default_driver = :rack_test
-Capybara.javascript_driver = :selenium_chrome_headless
-
-# ⚠️ This re-registers :selenium_chrome_headless, which spec/support/capybara.rb
-# already defines (support files load in line 56, so THIS one wins). The two
-# differ in more than whitespace -- the other switches images and stylesheets
-# off -- so which of them a system test actually gets is decided by load order
-# alone. Left as it is here on purpose; untangling it changes what those tests
-# see and belongs in its own change.
-#
-# What did move out is the chromedriver path: it was hardcoded to
-# /usr/bin/chromedriver in this block, which several Chromium packages do not
-# use, and it now lives once in LocalChrome (spec/support/capybara.rb) together
-# with the reason it exists at all.
-Capybara.register_driver :selenium_chrome_headless do |app|
-  options = Selenium::WebDriver::Chrome::Options.new
-  options.add_argument('--headless')
-  options.add_argument('--no-sandbox')
-  options.add_argument('--disable-dev-shm-usage')
-  options.add_argument('--disable-gpu')
-  options.add_argument(BrowserWindow.size_argument(:selenium_chrome_headless))
-  LocalChrome.with_mouse(options)
-
-  Capybara::Selenium::Driver.new(app,
-                                 browser: :chrome,
-                                 options: LocalChrome.apply_binary(options))
-end
-
-# Configure Capybara
-Capybara.server = :puma, { Silent: true }
-Capybara.default_max_wait_time = 5
-Capybara.enable_aria_label = true
