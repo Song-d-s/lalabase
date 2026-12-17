@@ -364,7 +364,7 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
         expect(row.at_css('a')['href']).to eq(conversation_path(viewport: 'mobile'))
         expect(row.at_css('a')['data-controller']).to be_nil
         expect(row.at_css('[data-conversation-last]').text).to include(first_text)
-        expect(wrapper.at_css('a[data-conversation-new]')['href']).to eq(new_organisation_conversation_path(organisation))
+        expect(wrapper.at_css('a[data-conversation-new]')['href']).to eq(new_organisation_conversation_path(organisation, viewport: 'mobile'))
       end
 
       it 'sends an address that names a lane on to the page of the conversation or of the form' do
@@ -380,7 +380,7 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
         expect(response).to redirect_to(conversation_path(viewport: 'mobile', people: 1))
 
         get list_path(viewport: 'mobile', new: 'conversation')
-        expect(response).to redirect_to(new_organisation_conversation_path(organisation))
+        expect(response).to redirect_to(new_organisation_conversation_path(organisation, viewport: 'mobile'))
 
         # A conversation the reader does not read is the list, as an unknown one.
         [SecureRandom.uuid, 'abc'].each do |id|
@@ -393,6 +393,61 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
         expect(response.body).not_to include(title)
         expect(response.body).to include(I18n.t('views.organisations.conversations.index.empty_title'))
       end
+    end
+  end
+
+  # A browser without a script reads a conversation on the phone page (the lane's
+  # <noscript> link leads there): the desk shows it in the lane of the list, which such a
+  # browser does not load. Every answer without a script leads back to the page it was sent
+  # from, by the word the form sends (`viewport`) or the address of that page (the referer,
+  # this host only). Until review round 1 of PR 486 every such answer led to the desk's
+  # address, which leads on to the list, and the conversation was gone.
+  describe 'the way back without a script' do
+    def phone_page = "http://www.example.com#{conversation_path(viewport: 'mobile')}"
+
+    it 'leads a reply sent from the phone page back to that page, and one from the desk to the list' do
+      as(ben).post organisation_conversation_posts_path(organisation, conversation),
+                   params: { post: { body: 'Ohne Skript' }, viewport: 'mobile' }
+      expect(response).to redirect_to(conversation_path(viewport: 'mobile'))
+      follow_redirect!
+      expect(response).to have_http_status(:ok)
+      expect(page.at_css('[data-conversation-name]').text).to eq(title)
+
+      post organisation_conversation_posts_path(organisation, conversation),
+           params: { post: { body: 'Vom Schreibtisch' }, viewport: 'desktop' }
+      expect(response).to redirect_to(conversation_path)
+    end
+
+    it 'leads a refused reply back to the phone page with its reason' do
+      as(ben).post organisation_conversation_posts_path(organisation, conversation),
+                   params: { post: { body: '  ' }, viewport: 'mobile' }
+
+      expect(response).to redirect_to(conversation_path(viewport: 'mobile'))
+      expect(flash[:alert]).to be_present
+    end
+
+    it 'reads the page a change from the head came from, on this host only' do
+      as(ben).patch mute_organisation_conversation_path(organisation, conversation), headers: { 'Referer' => phone_page }
+      expect(response).to redirect_to(conversation_path(viewport: 'mobile'))
+
+      patch unmute_organisation_conversation_path(organisation, conversation), headers: { 'Referer' => conversation_path }
+      expect(response).to redirect_to(conversation_path)
+
+      patch mute_organisation_conversation_path(organisation, conversation),
+            headers: { 'Referer' => "https://elsewhere.example#{conversation_path(viewport: 'mobile')}" }
+      expect(response).to redirect_to(conversation_path)
+    end
+
+    it 'leads a conversation started on the phone to its phone page' do
+      as(ben).get new_organisation_conversation_path(organisation, viewport: 'mobile')
+      expect(response).to have_http_status(:ok)
+
+      post organisation_conversations_path(organisation),
+           params: { conversation: { body: 'Vom Telefon', recipient_ids: [ada.id] } },
+           headers: { 'Referer' => "http://www.example.com#{new_organisation_conversation_path(organisation, viewport: 'mobile')}" }
+
+      started = in_org { Conversation.order(:created_at).last }
+      expect(response).to redirect_to(organisation_conversation_path(organisation, started, viewport: 'mobile'))
     end
   end
 

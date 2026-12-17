@@ -116,7 +116,7 @@ module Organisations
       response.set_header(LIVE_NEWER_HEADER, '1') if @live && @page.newer?
       respond_to do |format|
         format.turbo_stream
-        format.html { redirect_to organisation_conversation_path(current_organisation, @conversation) }
+        format.html { redirect_to conversation_page_path(@conversation) }
       end
     end
 
@@ -347,7 +347,7 @@ module Organisations
       case @pane_state
       when :kind
         organisation_conversation_path(current_organisation, @lane_kind.target, viewport: 'mobile', **panel_query)
-      when :compose then new_organisation_conversation_path(current_organisation)
+      when :compose then new_organisation_conversation_path(current_organisation, viewport: 'mobile')
       end
     end
 
@@ -506,7 +506,7 @@ module Organisations
     def after_start_path(conversation)
       lane = { ConversationsHelper::LIST_LANE_PARAM => conversation.id }
       case compose_lane
-      when nil then organisation_conversation_path(current_organisation, conversation)
+      when nil then conversation_page_path(conversation)
       when InboxLane::ABOVE_LANE then all_conversations_path(lane.merge(above_list_state))
       else organisation_conversations_path(current_organisation, lane)
       end

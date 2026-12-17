@@ -16,6 +16,7 @@ module Organisations
   class ConversationPostsController < BaseController
     include ViewportSwitchable
     include ConversationMessageFiles
+    include ConversationPageReturn
 
     # On the answer to a reply: the id of the post it wrote. The answer is one
     # page of posts (Conversations::Timeline), and after a long gap it stops
@@ -46,7 +47,7 @@ module Organisations
       response.set_header(SENT_HEADER, result.resource.id)
       respond_to do |format|
         format.turbo_stream
-        format.html { redirect_to organisation_conversation_path(current_organisation, @conversation), status: :see_other }
+        format.html { redirect_to conversation_page_path(@conversation), status: :see_other }
       end
     end
 
@@ -98,7 +99,7 @@ module Organisations
         format.html do
           reason = own_refusal?(result) ? @error : t('views.organisations.conversations.composer.not_sent')
           alert = [reason, (t('views.organisations.conversations.files.reselect') if kept[:reselect])]
-          redirect_to organisation_conversation_path(current_organisation, @conversation),
+          redirect_to conversation_page_path(@conversation),
                       alert: alert.compact.join(' '), status: :see_other
         end
       end

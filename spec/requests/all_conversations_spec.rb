@@ -557,7 +557,7 @@ RSpec.describe 'The conversations above the organisations', :ci_guard, type: :re
         lane_alone(new: 'conversation', org: north.id)
         expect(form['action']).to eq(organisation_conversations_path(north))
         get all_conversations_path(new: 'conversation', org: north.id, viewport: 'mobile')
-        expect(response).to redirect_to(new_organisation_conversation_path(north))
+        expect(response).to redirect_to(new_organisation_conversation_path(north, viewport: 'mobile'))
       end
 
       it 'writes "In" where the list is narrowed to one organisation, and carries that list state' do
@@ -849,10 +849,10 @@ RSpec.describe 'The conversations above the organisations', :ci_guard, type: :re
       expect(page.css('a[data-conversation-new]')).to be_empty
 
       get all_conversations_path(viewport: 'mobile', org: south.id)
-      expect(page.css('a[data-conversation-new]').sole['href']).to eq(new_organisation_conversation_path(south))
+      expect(page.css('a[data-conversation-new]').sole['href']).to eq(new_organisation_conversation_path(south, viewport: 'mobile'))
 
       get all_conversations_path(viewport: 'mobile', new: 'conversation', org: south.id)
-      expect(response).to redirect_to(new_organisation_conversation_path(south))
+      expect(response).to redirect_to(new_organisation_conversation_path(south, viewport: 'mobile'))
     end
   end
 

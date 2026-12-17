@@ -159,12 +159,12 @@ export default class extends Controller {
   submit(event) {
     const form = event.target
     if (!form || typeof form.closest !== "function" || form.closest("#ticket_pane")) return
-    // Turbo puts a stream link's temporary form on document.body, outside the
-    // lane. Opening the participants panel or loading messages keeps the draft.
-    // Read the attribute because form.method reports "get" for a Turbo DELETE.
+    // Turbo puts the form of a link with data-turbo-stream (older or newer messages,
+    // taking a file back) on document.body, outside the lane: its answer draws into the
+    // page and keeps the draft. Any other link form is asked as before: form.method says
+    // "get" for a Turbo DELETE too, so signing out asks before the session ends.
     if (form.hidden && form.hasAttribute("data-turbo-stream")) return
-    const method = form.getAttribute?.("method") || form.method
-    const loads = String(method || "").toLowerCase() === "get" || form.closest('[data-turbo="false"]')
+    const loads = String(form.method || "").toLowerCase() === "get" || form.closest('[data-turbo="false"]')
     if (!loads) return
     if (this.stopUnlessDiscarded(event) && this.constructor.sendsItself(form)) form.reset()
   }

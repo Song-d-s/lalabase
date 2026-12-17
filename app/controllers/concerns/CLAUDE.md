@@ -213,6 +213,12 @@ list rows as well as table rows.
   (`ConversationInvitationsHelper#conversation_address_invitable?`: `ConversationPolicy#invite_guest?`,
   never in demo mode), the question "Erneut einladen" of the waiting line asks as well.
 
+* `ConversationPageReturn` (2026-12-17, included by `ConversationHead`, the reply and the file
+  door): `conversation_page_path` is where an answer without a script leads back to, the page
+  of the conversation with `viewport=mobile` when the request or the page it came from (the
+  referer, this host only: `ConversationsHelper.referer_query`) names it. A desk's page leads
+  on to the list, whose lane a browser without a script does not load.
+
 ## What counts as a page: `full_page_request?` (since 14 November 2026)
 
 `ApplicationController#full_page_request?` is the SINGLE answer to “is a page being

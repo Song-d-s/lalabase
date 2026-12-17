@@ -106,7 +106,9 @@ Conventions:
   After "no" a form that sends itself (`auto-submit`, the select that narrows a list) is put back to
   what the page shows (`form.reset()`, `sendsItself`); a search the person typed keeps its words.
   Not Back, a reload (a visit of the current address, also `leave()` of an ended
-  conversation) or closing the tab. The visit the answer of a form sent from the lane proposes is not
+  conversation) or closing the tab. Not a link with `data-turbo-stream` (older or newer messages,
+  taking a file back): Turbo sends it as a hidden form on `document.body`, outside the lane, and
+  its answer draws into the page. Any other link Turbo sends as a form (signing out) is asked. The visit the answer of a form sent from the lane proposes is not
   asked about, however long the send took: once that answer redirected
   (`turbo:before-fetch-response`, which comes before the visit; `turbo:submit-end` promises no
   order), the first visit passes, with no pause (until 2026-12-13 a pause of ten seconds from the

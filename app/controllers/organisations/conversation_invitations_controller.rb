@@ -101,7 +101,7 @@ module Organisations
                                          panel: participants_panel_locals(@conversation, invited: invited) }
         end
         format.html do
-          redirect_to organisation_conversation_path(current_organisation, @conversation),
+          redirect_to conversation_page_path(@conversation),
                       status: :see_other, notice: t('controllers.conversation_invitations.create.invited')
         end
       end

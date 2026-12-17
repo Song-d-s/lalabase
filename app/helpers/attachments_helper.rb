@@ -89,7 +89,8 @@ module AttachmentsHelper
                    'aria-disabled:opacity-50 aria-disabled:cursor-wait ' \
                    '[@media(pointer:coarse)]:h-9 [@media(pointer:coarse)]:w-9',
             title: label, aria: { label: label },
-            data: { turbo_method: :delete, turbo_confirm: t('views.confirm.withdraw_conversation_file', name: called),
+            data: { turbo_method: :delete, turbo_stream: true,
+                    turbo_confirm: t('views.confirm.withdraw_conversation_file', name: called),
                     controller: 'conversation-file-withdraw', action: 'click->conversation-file-withdraw#click',
                     conversation_file_withdraw: true } do
       tag.i(class: 'bi bi-trash3', aria: { hidden: true })

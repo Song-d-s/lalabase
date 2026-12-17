@@ -135,13 +135,16 @@ module ConversationsHelper
 
   # The query of the page a read was asked from, on this host; empty for any other.
   def conversation_read_source_query
-    @conversation_read_source_query ||= begin
-      source = URI.parse(request.referer.to_s)
-      same_page = source.host == request.host && source.port == request.port
-      same_page ? Rack::Utils.parse_query(source.query.to_s) : {}
-    rescue URI::InvalidURIError
-      {}
-    end
+    @conversation_read_source_query ||= ConversationsHelper.referer_query(request)
+  end
+
+  # The query of the page a request was sent from, on this host; empty for any other.
+  def self.referer_query(request)
+    source = URI.parse(request.referer.to_s)
+    same_page = source.host == request.host && source.port == request.port
+    same_page ? Rack::Utils.parse_query(source.query.to_s) : {}
+  rescue URI::InvalidURIError
+    {}
   end
 
   # Where a row leads on a phone: the page of the conversation, in the handover list
