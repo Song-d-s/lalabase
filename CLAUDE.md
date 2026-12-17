@@ -3356,8 +3356,9 @@ Do not hardcode user-facing strings in views, controllers, models or mailers; us
   the language of whoever caused it. ⚠️ Never a fixed language: on 2026-12-17 a constant made
   every AI text English, and it was reverted the next day (user decision). An instruction
   whose answer somebody reads names the language. The chat of the assistant answers in the
-  language of the chat, and the translation of a message has its own target. Tool descriptions and protocol texts for a model (MCP, the assistant's
-  tools, `project_rag`) are English in the code on purpose.
+  language of the chat, and the translation of a message has its own target. Tool
+  descriptions and protocol texts for a model (MCP, the assistant's tools, `project_rag`) are
+  English in the code on purpose.
 * **Both languages, always** (guard: `spec/locales/german_and_english_match_guard_spec.rb`):
   the key sets of `de` and `en` are equal, a sentence takes the same `%{values}` in both, and no
   word is read as a boolean (`Off`, `No` and `Yes` need quotes in YAML: the English page offered

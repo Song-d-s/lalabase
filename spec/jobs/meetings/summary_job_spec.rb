@@ -35,17 +35,17 @@ RSpec.describe Meetings::SummaryJob, type: :job do
   it 'keeps the language of the request that enqueued it' do
     meeting
     ActsAsTenant.current_tenant = nil
-    language_seen = nil
-    allow(Meetings::SummaryService).to receive(:call) { language_seen = Lalabase::Llm::Prompts.language }
+    languages_seen = []
+    allow(Meetings::SummaryService).to receive(:call) { languages_seen << Lalabase::Llm::Prompts.language }
 
-    payloads = %i[de en].index_with { |language| I18n.with_locale(language) { described_class.new(meeting_id: meeting.id).serialize } }
-    seen = payloads.to_h do |language, payload|
-      other = (%i[de en] - [language]).first
-      I18n.with_locale(other) { ActiveJob::Base.execute(payload) }
-      [language, language_seen]
+    with_test_queue_adapter do
+      I18n.with_locale(:en) { described_class.perform_later(meeting_id: meeting.id) }
+      I18n.with_locale(:de) { perform_enqueued_jobs }
+      I18n.with_locale(:de) { described_class.perform_later(meeting_id: meeting.id) }
+      I18n.with_locale(:en) { perform_enqueued_jobs }
     end
 
-    expect(seen).to eq(de: :de, en: :en)
+    expect(languages_seen).to eq(%i[en de])
   end
 
   it 'discards quietly when the meeting no longer exists' do
