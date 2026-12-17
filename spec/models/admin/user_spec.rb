@@ -234,20 +234,6 @@ RSpec.describe Admin::User, type: :model do
     let!(:active_user) { create(:admin_user, active: true) }
     let!(:inactive_user) { create(:admin_user, :inactive) }
 
-    describe '.active' do
-      it 'returns only active users' do
-        expect(described_class.active).to include(active_user)
-        expect(described_class.active).not_to include(inactive_user)
-      end
-    end
-
-    describe '.inactive' do
-      it 'returns only inactive users' do
-        expect(described_class.inactive).to include(inactive_user)
-        expect(described_class.inactive).not_to include(active_user)
-      end
-    end
-
     describe '.ordered_by_creation' do
       it 'orders by created_at ascending' do
         results = described_class.where(id: [active_user.id, inactive_user.id]).ordered_by_creation

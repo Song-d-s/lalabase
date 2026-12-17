@@ -20,7 +20,7 @@
   </p>
 </section>
 <section class="section" data-controller="admin-ai-quota-total"
-         data-action="input->admin-ai-quota-total#draw admin-directory:refreshed@window->admin-ai-quota-total#draw">
+         data-action="admin-directory:refreshed@window->admin-ai-quota-total#draw">
   <h3><%= t('.monthly_limit') %></h3>
   <div class="budget">
     <% fields = { budget: [:ai_quota_credits_override, :ai_quota_monthly_credits],

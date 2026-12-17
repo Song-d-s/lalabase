@@ -144,7 +144,7 @@ export default class extends Controller {
 
   draw() {
     const text = this.query.value.trim().toLocaleLowerCase()
-    const matches = this.rows.filter(row => {
+    let matches = this.rows.filter(row => {
       if (!row.dataset.search.toLocaleLowerCase().includes(text)) return false
       return this.filters.every(({ value, dataset }) => {
         return !value || row.getAttribute("data-filter-" + dataset.filter).split(" ").includes(value)
@@ -153,11 +153,14 @@ export default class extends Controller {
 
     const head = this.order
     if (head) {
-      const key = row => {
+      // Each key is read once, not twice per comparison.
+      const sign = this.ascending ? 1 : -1
+      const keyed = matches.map(row => {
         const cell = row.cells[head.cellIndex]
-        return cell.dataset.sort ?? cell.textContent.trim()
-      }
-      matches.sort((a, b) => this.collator.compare(key(a), key(b)) * (this.ascending ? 1 : -1))
+        return [cell.dataset.sort ?? cell.textContent.trim(), row]
+      })
+      keyed.sort(([a], [b]) => this.collator.compare(a, b) * sign)
+      matches = keyed.map(([, row]) => row)
     }
 
     const total = matches.length

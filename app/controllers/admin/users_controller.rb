@@ -367,9 +367,7 @@ module Admin
     # so a malformed value is refused here and never activates an account.
     def save_active(value)
       @user.active = { '1' => true, '0' => false }[value.to_s]
-      @user.validate
-      (@user.errors.attribute_names - [:active]).each { |name| @user.errors.delete(name) }
-      @user.errors.empty? && @user.save!(validate: false)
+      written_fields_valid?(@user, [:active]) && @user.save!(validate: false)
     end
 
     # ==========================================================================

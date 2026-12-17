@@ -128,8 +128,6 @@ module Admin
     has_many :accounts, -> { distinct }, through: :organisations, source: :account
 
     # Scopes
-    scope :active, -> { where(active: true) }
-    scope :inactive, -> { where(active: false) }
     scope :ordered_by_creation, -> { order(:created_at) }
     # The "Lalabase" system account (onboarding seed actor) is invisible to the
     # admin backend: index uses this scope, destroy is aborted below. Canonical

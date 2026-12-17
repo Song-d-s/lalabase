@@ -12,9 +12,7 @@
         columns: columns, filters: admin_user_filters(@users), heading: heading,
         texts: { search: t('admin.users.directory.search'), no_hits: t('admin.users.directory.no_hits'), empty: t('admin.users.directory.empty') }
       } do %>
-    <% @users.each do |user| %>
-      <%= render 'row', user: user, columns: columns %>
-    <% end %>
+    <%= render partial: 'row', collection: @users, as: :user, locals: { columns: columns } %>
   <% end %>
   <%= turbo_frame_tag Admin::DirectoryHelper::DIRECTORY_FRAME %>
 <% end %>
