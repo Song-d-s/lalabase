@@ -154,7 +154,7 @@ RSpec.describe 'Admin::Organisations project-chat toggle', type: :request do
       get admin_organisations_path
 
       doc = Nokogiri::HTML(response.body)
-      expect(doc.at_css('#org-title').text).to eq(I18n.t('admin.organisations.index.title'))
+      expect(doc.at_css('#dir-title').text).to eq(I18n.t('admin.organisations.index.title'))
       row = doc.at_css("tr[data-id='#{organisation.id}']")
       expect(row.at_css('td[data-column="members"]').text).to eq('1')
       expect(row.css('td[data-column]:not([hidden])').map { |cell| cell['data-column'] }).to eq(%w[name members source features])
@@ -163,7 +163,7 @@ RSpec.describe 'Admin::Organisations project-chat toggle', type: :request do
       expect(row.at_css('td[data-column="code"]').text).to eq('An')
       expect(row.at_css('td[data-column="assistant"]').text).to eq('An')
       expect(row.css('button, form, input')).to be_empty
-      expect(row.at_css('a[data-turbo-frame="admin_organisation_panel"]')['href']).to eq(panel_admin_organisation_path(organisation))
+      expect(row.at_css('a[data-turbo-frame="admin_directory_panel"]')['href']).to eq(panel_admin_organisation_path(organisation))
     end
 
     it 'keeps the editor accessible when the row link is opened in its own tab' do
@@ -173,7 +173,7 @@ RSpec.describe 'Admin::Organisations project-chat toggle', type: :request do
       expect(response).to have_http_status(:ok)
       doc = Nokogiri::HTML(response.body)
       expect(doc.at_css('head meta[name="viewport"]')).to be_present
-      expect(doc.at_css('[data-standalone="true"] #org-name').text).to eq(organisation.name)
+      expect(doc.at_css('[data-standalone="true"] #dir-name').text).to eq(organisation.name)
       expect(doc.at_css('#org-details')['href']).to eq(admin_organisation_path(organisation))
     end
 
@@ -227,7 +227,7 @@ RSpec.describe 'Admin::Organisations project-chat toggle', type: :request do
       # "No access" is listed only while an organisation has none.
       expect(counts).not_to have_key(I18n.t('admin.organisations.panel.sources.none'))
 
-      get panel_admin_organisation_path(organisation), headers: { 'Turbo-Frame' => 'admin_organisation_panel' }
+      get panel_admin_organisation_path(organisation), headers: { 'Turbo-Frame' => 'admin_directory_panel' }
       expect(response.body).to include(package.name)
     end
 

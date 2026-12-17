@@ -33,6 +33,15 @@ module Admin
 
     private
 
+    # The panels of the admin lists (app/views/admin/directory) check only the
+    # attributes their form wrote: a stored value the form never writes is the
+    # record's own to fix and must not refuse a switch or an override.
+    def written_fields_valid?(record, written, context: nil)
+      record.validate(context)
+      (record.errors.attribute_names - written.map(&:to_sym)).each { |name| record.errors.delete(name) }
+      record.errors.empty?
+    end
+
     # current_user, not logged_in?: Mission Control overrides logged_in? with its
     # own redirect. main_app: inside the engine the bare helpers are its routes.
     def refuse_stale_form

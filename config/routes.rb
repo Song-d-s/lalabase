@@ -85,12 +85,15 @@ Rails.application.routes.draw do
     # Custom member routes:
     # - PATCH  /admin/users/:id/toggle_active - Toggle user active/inactive status
     # ==========================================================================
-    resources :users, only: %i[index show new create destroy] do
+    resources :users, only: %i[index show new create update destroy] do
       collection do
         # List deleted users
         get :deleted
       end
       member do
+        # The editor beside the list (Turbo frame); PATCH /admin/users/:id saves it
+        get :panel
+
         # Toggle user active/inactive status
         # Uses PATCH method for semantic correctness (partial update)
         # Includes CSRF protection and confirmation dialog in UI

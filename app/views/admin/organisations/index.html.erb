@@ -1,57 +1,17 @@
-<% scope = 'admin.organisations.directory' %>
-<%= render layout: 'workspace', locals: { standalone: false } do %>
-  <section class="org-directory" aria-labelledby="org-title" data-controller="admin-organisation-list"
-           data-action="click@window->admin-organisation-list#dismiss keydown.esc->admin-organisation-list#escape
-                        admin-organisations:saved@window->admin-organisation-list#saved"
-           data-storage-key="admin.organisations.columns.<%= current_user.id %>"
-           data-empty-features="<%= t("#{scope}.no_features") %>"
-           data-empty-compact="<%= t("#{scope}.empty_compact") %>"
-           data-enabled="<%= t("#{scope}.enabled") %>" data-disabled="<%= t("#{scope}.disabled") %>"
-           data-feature-count="<%= t("#{scope}.feature_count") %>">
-    <header class="org-title">
-      <h1 id="org-title"><%= t('admin.organisations.index.title') %></h1>
-      <span id="org-count"><%= @organisations.size %></span>
-      <%= render 'statistics', stats: @ai_stats %>
-    </header>
-    <%= render 'tools' %>
-    <turbo-frame id="admin_organisations_list" target="_top">
-      <div class="org-table-wrap">
-        <table class="list-table w-full" aria-labelledby="org-title">
-          <thead>
-            <tr>
-              <% organisation_columns.each do |key| %>
-                <%= tag.th scope: 'col', class: 'column-head', data: { column: key }, hidden: !organisation_default_column?(key) do %>
-                  <button type="button" data-action="admin-organisation-list#sort">
-                    <%= organisation_column_label(key) %>
-                    <i class="bi" aria-hidden="true"></i>
-                  </button>
-                <% end %>
-              <% end %>
-              <th class="column-head" aria-hidden="true"></th>
-            </tr>
-          </thead>
-          <tbody>
-            <%= render partial: 'row', collection: @organisations, as: :organisation %>
-          </tbody>
-        </table>
-      </div>
-      <%= tag.div id: 'org-empty', hidden: @organisations.any? do %>
-        <% if @organisations.empty? %>
-          <%= t('admin.organisations.index.no_organisations') %>
-        <% else %>
-          <strong><%= t("#{scope}.no_hits") %></strong>
-          <button type="button" class="org-tool" data-action="admin-organisation-list#reset"><%= t("#{scope}.reset_all") %></button>
-        <% end %>
-      <% end %>
-      <footer class="org-pages" hidden>
-        <span id="org-range" role="status" data-template="<%= t("#{scope}.range") %>"></span>
-        <nav aria-label="<%= t("#{scope}.pages") %>" data-action="click->admin-organisation-list#paginate">
-          <button type="button" data-step="-1" aria-label="<%= t("#{scope}.previous") %>"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
-          <span id="org-page-numbers"></span>
-          <button type="button" data-step="1" aria-label="<%= t("#{scope}.next") %>"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
-        </nav>
-      </footer>
-    </turbo-frame>
-  </section>
-  <turbo-frame id="admin_organisation_panel"></turbo-frame>
+<% columns = organisation_columns %>
+<%= render layout: 'admin/directory/workspace', locals: { standalone: false, load_failure: t('admin.organisations.directory.load_failure') } do %>
+  <%= render layout: 'admin/directory/list', locals: {
+        key: 'organisations', title: t('admin.organisations.index.title'), count: @organisations.size,
+        columns: columns, filters: organisation_filters,
+        texts: { search: t('admin.organisations.directory.search'), no_hits: t('admin.organisations.directory.no_hits'),
+                 empty: t('admin.organisations.index.no_organisations') },
+        heading: render('statistics', stats: @ai_stats)
+      } do %>
+    <% @organisations.each do |organisation| %>
+      <%= render 'row', organisation: organisation, columns: columns,
+                        routing: @ai_routing_by_org_id.fetch(organisation.id),
+                        members: @member_counts.fetch(organisation.id, 0) %>
+    <% end %>
+  <% end %>
+  <%= turbo_frame_tag Admin::DirectoryHelper::DIRECTORY_FRAME %>
 <% end %>

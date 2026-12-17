@@ -1,15 +1,18 @@
 import { Controller } from "@hotwired/stimulus"
 
-// The index already resolves all organisations for the AI totals. Filter that
-// same snapshot locally, so the open editor and its draft survive list changes.
+// The list half of an admin directory (app/views/admin/directory). The page
+// holds every row; search, filters, order, columns and pages work on that
+// snapshot, so the open panel and its draft survive whatever the list does.
+// What a row answers to stands on the row: data-search, one data-filter-<key>
+// per filter (its values, separated by spaces), data-sort and data-compact on
+// a cell whose text is not what it is ordered by or summed up as.
 export default class extends Controller {
   connect() {
     this.rows = Array.from(this.element.querySelectorAll("tbody tr"))
-    this.columns = Array.from(this.element.querySelectorAll("#org-columns input"))
+    this.columns = Array.from(this.element.querySelectorAll("#dir-columns input"))
     this.heads = Array.from(this.element.querySelectorAll("th[data-column]"))
-    this.query = this.element.querySelector("#org-query")
-    this.filters = Array.from(this.element.querySelectorAll("#org-filters select"))
-    this.featureKeys = Array.from(this.element.querySelectorAll("#org-feature option")).map(o => o.value).filter(k => k && k !== "none")
+    this.query = this.element.querySelector("#dir-query")
+    this.filters = Array.from(this.element.querySelectorAll("#dir-filters select"))
     this.page = 1
     this.collator = new Intl.Collator(this.element.closest("[lang]").lang, { numeric: true, sensitivity: "base" })
     this.loadColumns()
@@ -22,20 +25,20 @@ export default class extends Controller {
   }
 
   dismiss({ target }) {
-    this.element.querySelectorAll(".org-menu[open]").forEach(menu => {
+    this.element.querySelectorAll(".dir-menu[open]").forEach(menu => {
       if (!menu.contains(target)) menu.open = false
     })
   }
 
   closeMenu() {
-    const menu = this.element.querySelector(".org-menu[open]")
+    const menu = this.element.querySelector(".dir-menu[open]")
     if (!menu) return
     menu.open = false
     menu.querySelector("summary").focus()
   }
 
   ownsEscape() {
-    return !!this.element.querySelector(".org-menu[open]")
+    return !!this.element.querySelector(".dir-menu[open]")
   }
 
   escape(event) {
@@ -67,54 +70,36 @@ export default class extends Controller {
 
   applyColumns() {
     this.visible = this.columns.filter(column => column.checked).map(column => column.value)
-    this.element.querySelectorAll("[data-column]").forEach(cell => {
-      cell.hidden = !this.visible.includes(cell.dataset.column)
-    })
-    this.rows.forEach(row => this.compact(row))
+    this.heads.forEach(head => this.showCell(head))
+    this.rows.forEach(row => this.drawRow(row))
+  }
+
+  showCell(cell) {
+    cell.hidden = !this.visible.includes(cell.dataset.column)
   }
 
   // The narrow list shows the same selection in a second line under the name.
-  compact(row) {
-    const line = row.querySelector(".org-compact")
-    const features = this.features(row)
-    line.textContent = this.visible.slice(1).map(key => {
-      const cell = row.querySelector(`[data-column="${key}"]`)
-      if (key === "members") return line.dataset.members
-      if (key === "features" && !features.length) return this.element.dataset.emptyCompact
-      if (key === "features" && features.length > 1) {
-        return this.element.dataset.featureCount.replace("%{count}", features.length)
-      }
-      if (this.featureKeys.includes(key)) return this.label(key) + " " + cell.textContent
-      return cell.textContent
-    }).join(" · ")
+  drawRow(row) {
+    const cells = Array.from(row.querySelectorAll("[data-column]"))
+    cells.forEach(cell => this.showCell(cell))
+    row.querySelector(".dir-compact").textContent = cells.slice(1).filter(cell => !cell.hidden)
+      .map(cell => cell.dataset.compact ?? cell.textContent.trim()).filter(Boolean).join(" · ")
   }
 
-  label(key) {
-    return this.heads.find(th => th.dataset.column === key).textContent.trim()
-  }
-
-  features(row) {
-    return row.dataset.features.split(" ").filter(Boolean)
-  }
-
-  saved({ detail: { id, features } }) {
-    const row = this.rows.find(r => r.dataset.id === id)
-    if (!row) return
-    row.dataset.features = features
-    const active = this.features(row)
-    const { enabled, disabled, emptyFeatures } = this.element.dataset
-    this.featureKeys.forEach(key => {
-      row.querySelector(`[data-column="${key}"]`).textContent = active.includes(key) ? enabled : disabled
-    })
-    row.querySelector('[data-column="features"]').textContent = active.map(k => this.label(k)).join(", ") || emptyFeatures
-    this.compact(row)
+  // A saved panel brings the row as the server draws it now.
+  saved({ detail: { row: fresh } }) {
+    const index = this.rows.findIndex(row => row.dataset.id === fresh.dataset.id)
+    if (index < 0) return
+    this.rows[index].replaceWith(fresh)
+    this.rows[index] = fresh
+    this.drawRow(fresh)
     this.draw()
   }
 
   clear({ currentTarget }) {
-    this.element.querySelector("#org-" + currentTarget.dataset.clear).value = ""
+    this.filters.find(filter => filter.dataset.filter === currentTarget.dataset.clear).value = ""
     this.filter()
-    this.element.querySelector("#org-filter-button").focus()
+    this.element.querySelector("#dir-filter-button").focus()
   }
 
   reset() {
@@ -131,7 +116,7 @@ export default class extends Controller {
   filter() {
     this.page = 1
     this.filters.forEach(filter => {
-      const chip = this.element.querySelector(`[data-clear="${filter.id.slice(4)}"]`)
+      const chip = this.element.querySelector(`[data-clear="${filter.dataset.filter}"]`)
       chip.querySelector("span").textContent = filter.labels[0].querySelector("span").textContent + " · " + filter.selectedOptions[0].text
       chip.hidden = !filter.value
     })
@@ -158,19 +143,24 @@ export default class extends Controller {
   }
 
   draw() {
-    const [source, feature] = this.filters.map(select => select.value)
     const text = this.query.value.trim().toLocaleLowerCase()
-    const matches = this.rows.filter(row => {
-      const data = row.dataset
-      if (!data.name.toLocaleLowerCase().includes(text)) return false
-      if (source && (source === "broken" ? data.broken !== "true" : data.source !== source)) return false
-      return !feature || (feature === "none" ? !data.features : this.features(row).includes(feature))
+    let matches = this.rows.filter(row => {
+      if (!row.dataset.search.toLocaleLowerCase().includes(text)) return false
+      return this.filters.every(({ value, dataset }) => {
+        return !value || row.getAttribute("data-filter-" + dataset.filter).split(" ").includes(value)
+      })
     })
 
     const head = this.order
     if (head) {
-      const key = row => head.dataset.column === "created" ? row.dataset.created : row.cells[head.cellIndex].textContent
-      matches.sort((a, b) => this.collator.compare(key(a), key(b)) * (this.ascending ? 1 : -1))
+      // Each key is read once, not twice per comparison.
+      const sign = this.ascending ? 1 : -1
+      const keyed = matches.map(row => {
+        const cell = row.cells[head.cellIndex]
+        return [cell.dataset.sort ?? cell.textContent.trim(), row]
+      })
+      keyed.sort(([a], [b]) => this.collator.compare(a, b) * sign)
+      matches = keyed.map(([, row]) => row)
     }
 
     const total = matches.length
@@ -182,21 +172,21 @@ export default class extends Controller {
     this.rows.forEach(row => { row.hidden = true })
     current.forEach(row => { row.hidden = false })
     this.element.querySelector("tbody").append(...current)
-    this.element.querySelector(".org-table-wrap").hidden = !total
-    this.element.querySelector("#org-empty").hidden = !!total
-    this.element.querySelector("#org-count").textContent = total === this.rows.length ? total : total + " / " + this.rows.length
-    const range = this.element.querySelector("#org-range")
+    this.element.querySelector(".dir-table-wrap").hidden = !total
+    this.element.querySelector("#dir-empty").hidden = !!total
+    this.element.querySelector("#dir-count").textContent = total === this.rows.length ? total : total + " / " + this.rows.length
+    const range = this.element.querySelector("#dir-range")
     range.textContent = range.dataset.template.replace("%{first}", first + 1).replace("%{last}", first + current.length).replace("%{total}", total)
     this.drawPages(pages)
   }
 
   drawPages(pages) {
-    const footer = this.element.querySelector(".org-pages")
+    const footer = this.element.querySelector(".dir-pages")
     footer.hidden = !pages
     footer.querySelector("nav").hidden = pages <= 1
     footer.querySelector('[data-step="-1"]').disabled = this.page === 1
     footer.querySelector('[data-step="1"]').disabled = this.page === pages
-    const numbers = footer.querySelector("#org-page-numbers")
+    const numbers = footer.querySelector("#dir-page-numbers")
     numbers.replaceChildren()
     const start = Math.max(1, Math.min(this.page - 2, pages - 4))
     for (let i = start; i <= Math.min(pages, start + 4); i++) {

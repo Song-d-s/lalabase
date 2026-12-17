@@ -1,0 +1,26 @@
+en:
+  admin:
+    # The shared frame of an admin list with its panel (app/views/admin/directory).
+    directory:
+      filter: "Filter"
+      filter_title: "Filters"
+      select_columns: "Columns"
+      visible: "Visible columns"
+      default: "Default view"
+      reset: "Reset"
+      done: "Done"
+      close: "Close"
+      reset_all: "Clear search and filters"
+      pages: "Pages"
+      previous: "Previous page"
+      next: "Next page"
+      range: "%{first}–%{last} of %{total}"
+      discard_title: "Discard changes?"
+      discard_hint: "Your changes for “%{name}” have not been saved."
+      stay: "Continue editing"
+      discard: "Discard"
+      change: "1 change"
+      changes: "%{count} changes"
+      failure: "Unable to save. Please try again."
+      saved: "Saved"
+      close_panel: "Close sidebar"

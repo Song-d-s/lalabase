@@ -18,12 +18,12 @@ RSpec.describe 'Admin organisation management', type: :system do
 
   def visit_list
     visit admin_organisations_path
-    wait_for_stimulus('.admin-organisations', 'admin-organisations')
-    wait_for_stimulus('.org-directory', 'admin-organisation-list')
+    wait_for_stimulus('.admin-directory', 'admin-directory')
+    wait_for_stimulus('.dir-list', 'admin-directory-list')
   end
 
   def row(organisation)
-    find('.admin-organisations tbody tr[data-id]', text: organisation.name)
+    find('.admin-directory tbody tr[data-id]', text: organisation.name)
   end
 
   def fail_next_request_to(path)
@@ -40,20 +40,20 @@ RSpec.describe 'Admin organisation management', type: :system do
 
   it 'opens from a data cell and saves switches and quota together without leaving the list' do
     visit_list
-    expect(page).to have_no_css('#org-panel')
+    expect(page).to have_no_css('#dir-panel')
     expect(row(north)).to have_no_css('form, input, button')
 
     # Click at the feature text, including when a stretched link covers the cell.
     cell = row(north).find('td', text: 'Code-Index')
     page.driver.browser.action.move_to(cell.native).click.perform
-    expect(page).to have_css('#admin_organisation_panel #org-panel', text: north.name)
+    expect(page).to have_css('#admin_directory_panel #dir-panel', text: north.name)
     expect(page).to have_checked_field('org-code', visible: :all)
     expect(page).to have_unchecked_field('org-assistant', visible: :all)
     expect(page).to have_unchecked_field('org-imports', visible: :all)
     find('#org-code + .track').click
     find('#org-imports + .track').click
     find('#org-assistant + .track').click
-    find('#org-quotaTab').click
+    find('#dir-tab-quota').click
     expect(page).to have_field('org-buffer', with: '15')
     fill_in 'org-budget', with: '0'
     fill_in 'org-buffer', with: ''
@@ -62,7 +62,7 @@ RSpec.describe 'Admin organisation management', type: :system do
     expect(row(north)).to have_no_text('Datenimport')
     expect(north.reload).to have_attributes(code_indexing_enabled: true, data_import_enabled: false, assistant_enabled: false)
 
-    find('#org-save .primary').click
+    find('#dir-save .primary').click
     expect(row(north)).to have_text('Datenimport')
     expect(row(north)).to have_text('Assistent')
     expect(row(north)).to have_no_text('Code-Index')
@@ -71,8 +71,8 @@ RSpec.describe 'Admin organisation management', type: :system do
       ai_quota_credits_override: 0, ai_quota_buffer_override: nil
     )
     expect(page).to have_current_path(admin_organisations_path)
-    find('#org-close').send_keys(:escape)
-    expect(page).to have_no_css('#org-panel')
+    find('#dir-close').send_keys(:escape)
+    expect(page).to have_no_css('#dir-panel')
     expect(row(north)).to have_css('a:focus')
   end
 
@@ -81,14 +81,14 @@ RSpec.describe 'Admin organisation management', type: :system do
     row(north).find('a').click
     find('#org-imports + .track').click
     row(south).find('a').click
-    expect(page).to have_css('dialog#org-guard[open]', text: north.name)
-    find('#org-stay').click
-    expect(page).to have_css('#org-panel', text: north.name)
+    expect(page).to have_css('dialog#dir-guard[open]', text: north.name)
+    find('#dir-stay').click
+    expect(page).to have_css('#dir-panel', text: north.name)
     expect(page).to have_checked_field('org-imports', visible: :all)
 
     row(south).find('a').click
-    find('#org-discard').click
-    expect(page).to have_css('#org-panel', text: south.name)
+    find('#dir-discard').click
+    expect(page).to have_css('#dir-panel', text: south.name)
     expect(page).to have_unchecked_field('org-imports', visible: :all)
     expect(north.reload.data_import_enabled).to be(false)
   end
@@ -98,25 +98,25 @@ RSpec.describe 'Admin organisation management', type: :system do
     row(north).find('a').click
     expect(page).to have_unchecked_field('org-imports', visible: :all)
     north.update!(data_import_enabled: true)
-    find('#org-quotaTab').click
+    find('#dir-tab-quota').click
     fill_in 'org-budget', with: '20'
-    find('#org-save .primary').click
+    find('#dir-save .primary').click
 
-    expect(page).to have_css('#org-saveStatus', text: 'Gespeichert')
+    expect(page).to have_css('#dir-saveStatus', text: 'Gespeichert')
     expect(row(north)).to have_text('Datenimport')
     expect(north.reload).to have_attributes(data_import_enabled: true, ai_quota_credits_override: 20)
   end
 
   it 'shows a load error only when opening the panel fails and clears it on retry' do
     visit_list
-    expect(page).to have_no_css('#org-load-error')
+    expect(page).to have_no_css('#dir-load-error')
     fail_next_request_to(panel_admin_organisation_path(north))
     row(north).find('a').click
-    expect(page).to have_css('#org-load-error', text: I18n.t('admin.organisations.directory.load_failure'))
+    expect(page).to have_css('#dir-load-error', text: I18n.t('admin.organisations.directory.load_failure'))
 
     row(north).find('a').click
-    expect(page).to have_css('#org-panel', text: north.name)
-    expect(page).to have_no_css('#org-load-error')
+    expect(page).to have_css('#dir-panel', text: north.name)
+    expect(page).to have_no_css('#dir-load-error')
   end
 
   it 'keeps a failed draft editable and allows a retry' do
@@ -124,12 +124,12 @@ RSpec.describe 'Admin organisation management', type: :system do
     row(north).find('a').click
     find('#org-assistant + .track').click
     fail_next_request_to(update_settings_admin_organisation_path(north))
-    find('#org-save .primary').click
-    expect(page).to have_css('#org-saveStatus', text: I18n.t('admin.organisations.directory.failure'))
+    find('#dir-save .primary').click
+    expect(page).to have_css('#dir-saveStatus', text: I18n.t('admin.directory.failure'))
     expect(page).to have_checked_field('org-assistant', visible: :all)
     expect(north.reload.assistant_enabled?).to be(false)
 
-    find('#org-save .primary').click
+    find('#dir-save .primary').click
     expect(row(north)).to have_text('Assistent')
     expect(north.reload.assistant_enabled?).to be(true)
   end
@@ -141,12 +141,12 @@ RSpec.describe 'Admin organisation management', type: :system do
     create(:beuser) # The last active administrator cannot be deactivated.
     operator.update!(active: false)
 
-    find('#org-save .primary').click
-    expect(page).to have_css('dialog#org-guard[open]')
-    find('#org-stay').click
+    find('#dir-save .primary').click
+    expect(page).to have_css('dialog#dir-guard[open]')
+    find('#dir-stay').click
 
-    expect(page).to have_css('#org-saveStatus', text: I18n.t('admin.organisations.directory.failure'))
-    expect(page.evaluate_script("document.querySelector('#org-panel').inert")).to be(false)
+    expect(page).to have_css('#dir-saveStatus', text: I18n.t('admin.directory.failure'))
+    expect(page.evaluate_script("document.querySelector('#dir-panel').inert")).to be(false)
     find('#org-assistant + .track').click
     expect(page).to have_unchecked_field('org-assistant', visible: :all)
     expect(north.reload.assistant_enabled?).to be(false)
@@ -155,38 +155,38 @@ RSpec.describe 'Admin organisation management', type: :system do
   it 'combines search and feature filters and remembers optional columns across visits' do
     create(:organisation, name: 'Atelier', assistant_enabled: true)
     visit_list
-    fill_in 'org-query', with: 'WERK'
+    fill_in 'dir-query', with: 'WERK'
     expect(page).to have_css('tr[data-id]', count: 2)
-    find('#org-filter-button').click
-    select 'Assistent', from: 'org-feature'
-    within('#org-filters') { click_button 'Fertig' }
+    find('#dir-filter-button').click
+    select 'Assistent', from: 'dir-filter-feature'
+    within('#dir-filters') { click_button 'Fertig' }
     expect(page).to have_css('tr[data-id]', count: 1)
     expect(page).to have_css('tr[data-id]', text: south.name)
 
     expect(page).to have_no_css('th', text: /Erstellt am/i)
-    find('#org-columns-button').click
-    within('#org-columns') do
+    find('#dir-columns-button').click
+    within('#dir-columns') do
       check 'Erstellt am'
       click_button 'Fertig'
     end
     expect(row(south)).to have_text(I18n.l(south.created_at.to_date))
     visit_list
     expect(page).to have_css('th', text: /Erstellt am/i)
-    find('#org-columns-button').click
-    within('#org-columns') { click_button 'Standardansicht' }
+    find('#dir-columns-button').click
+    within('#dir-columns') { click_button 'Standardansicht' }
     expect(page).to have_no_css('th', text: /Erstellt am/i)
   end
 
   it 'returns to the same filtered list on a phone' do
     page.driver.browser.execute_cdp('Emulation.setDeviceMetricsOverride', width: 375, height: 812, deviceScaleFactor: 1, mobile: true)
     visit_list
-    fill_in 'org-query', with: 'Nord'
+    fill_in 'dir-query', with: 'Nord'
     row(north).find('a').click
-    expect(page).to have_css('#org-panel', text: north.name)
+    expect(page).to have_css('#dir-panel', text: north.name)
     expect(page).to have_no_css('tr[data-id]')
     expect(page.evaluate_script('document.documentElement.scrollWidth')).to eq(375)
-    find('#org-back').click
-    expect(page).to have_field('org-query', with: 'Nord')
+    find('#dir-back').click
+    expect(page).to have_field('dir-query', with: 'Nord')
     expect(page).to have_css('tr[data-id]', count: 1)
     expect(row(north)).to have_css('a:focus')
   ensure

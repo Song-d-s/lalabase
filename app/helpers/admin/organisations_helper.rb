@@ -9,11 +9,7 @@ module Admin
     SOURCES = %i[byok package system none].freeze
 
     def organisation_columns
-      COLUMNS
-    end
-
-    def organisation_default_column?(key)
-      DEFAULT_COLUMNS.include?(key)
+      directory_columns(COLUMNS, default: DEFAULT_COLUMNS) { |key| organisation_column_label(key) }
     end
 
     def organisation_column_label(key)
@@ -33,18 +29,52 @@ module Admin
       t("admin.organisations.panel.sources.#{source}")
     end
 
-    def organisation_cell_values(organisation, routing, features, members)
+    def organisation_filters
+      [
+        directory_filter(:source, label: organisation_column_label(:source), all: t('admin.organisations.directory.all_sources'),
+                                  options: SOURCES.map { |source| [organisation_access(source), source] } <<
+                                           [t('admin.organisations.directory.broken'), :broken]),
+        directory_filter(:feature, label: t('admin.organisations.directory.active'), all: t('admin.organisations.directory.all_features'),
+                                   options: FEATURE_ATTRIBUTES.keys.map { |key| [organisation_column_label(key), key] } <<
+                                            [t('admin.organisations.directory.no_features'), :none])
+      ]
+    end
+
+    # What a row answers to the two filters with.
+    def organisation_filter_values(organisation, routing)
+      { source: [routing.source, (:broken if routing.broken)].compact,
+        feature: organisation_features(organisation).presence || [:none] }
+    end
+
+    def organisation_cells(organisation, routing, members)
       {
-        members: members,
-        source: organisation_access(routing.source),
-        features: features.map { |key| organisation_column_label(key) }.join(', ').presence ||
-          t('admin.organisations.directory.no_features'),
-        created: l(organisation.created_at.to_date),
-        provider: routing.label.presence || '–',
-        model: organisation_chat_model(routing) || '–'
-      }.merge(FEATURE_ATTRIBUTES.keys.index_with do |key|
-        t(features.include?(key) ? 'admin.organisations.directory.enabled' : 'admin.organisations.directory.disabled')
-      end)
+        members: directory_cell(members, compact: t('organisations.index.members_count', count: members)),
+        source: directory_cell(organisation_access(routing.source)),
+        features: organisation_features_cell(organisation),
+        created: directory_cell(l(organisation.created_at.to_date), sort: organisation.created_at.to_i),
+        provider: directory_cell(routing.label.presence || '–'),
+        model: directory_cell(organisation_chat_model(routing) || '–')
+      }.merge(organisation_switch_cells(organisation))
+    end
+
+    def organisation_features_cell(organisation)
+      features = organisation_features(organisation)
+      if features.empty?
+        return directory_cell(t('admin.organisations.directory.no_features'), tone: :muted,
+                                                                              compact: t('admin.organisations.directory.empty_compact'))
+      end
+
+      directory_cell(features.map { |key| organisation_column_label(key) }.join(', '),
+                     compact: (t('admin.organisations.directory.feature_count', count: features.size) if features.many?))
+    end
+
+    # One column per switch, for the operator who picks them.
+    def organisation_switch_cells(organisation)
+      features = organisation_features(organisation)
+      FEATURE_ATTRIBUTES.keys.index_with do |key|
+        state = t(features.include?(key) ? 'admin.organisations.directory.enabled' : 'admin.organisations.directory.disabled')
+        directory_cell(state, compact: "#{organisation_column_label(key)} #{state}")
+      end
     end
 
     # Without a resolution there is no model: a provider default under "no access"

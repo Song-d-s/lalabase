@@ -1,10 +1,11 @@
 import { Controller } from "@hotwired/stimulus"
 import { Turbo } from "@hotwired/turbo-rails"
 
-// A single lazy frame owns the draft. The list stays mounted when the operator
-// moves between organisations or saves the two tabs together.
+// The panel half of an admin directory (app/views/admin/directory). A single
+// lazy frame owns the draft. The list stays mounted when the operator moves
+// between rows or saves the tabs of a panel together.
 export default class extends Controller {
-  static targets = ["panel"]
+  static targets = ["panel", "row"]
 
   connect() {
     this.listURL = location.href
@@ -12,11 +13,11 @@ export default class extends Controller {
   }
 
   get frame() {
-    return this.element.querySelector("#admin_organisation_panel")
+    return this.element.querySelector("#admin_directory_panel")
   }
 
   get fields() {
-    return Array.from(this.element.querySelectorAll("#org-edit [data-original]"))
+    return Array.from(this.element.querySelectorAll("#dir-edit [data-original]"))
   }
 
   get dirty() {
@@ -29,19 +30,20 @@ export default class extends Controller {
   }
 
   panelTargetConnected(panel) {
-    const { id, saved, features } = panel.dataset
     const previouslyOpen = this.element.classList.contains("is-open")
     this.element.classList.add("is-open")
     panel.classList.toggle("enter", !previouslyOpen)
     if (!previouslyOpen && matchMedia("(max-width: 699px)").matches) window.scrollTo(0, 0)
-    this.row = this.element.querySelector(`tr[data-id="${id}"]`)
+    // The row comes along only when the request wrote something.
+    if (this.hasRowTarget) this.dispatch("saved", { detail: { row: document.importNode(this.rowTarget.content, true).firstElementChild } })
+    this.row = this.element.querySelector(`tr[data-id="${panel.dataset.id}"]`)
     this.row?.querySelector("a").setAttribute("aria-expanded", "true")
-    if (saved === "true") {
-      this.dispatch("saved", { detail: { id, features } })
+    if (this.hasRowTarget) {
       if (this.lastTab) this.showTab(this.lastTab)
     } else {
       this.refresh()
     }
+    this.lastTab = null
     panel.focus({ preventScroll: true })
   }
 
@@ -65,13 +67,13 @@ export default class extends Controller {
     if (this.frame.hasAttribute("busy")) return
     this.protect(() => {
       if (this.element.dataset.standalone === "true") {
-        Turbo.visit(this.element.querySelector("#org-back").href)
+        Turbo.visit(this.element.querySelector("#dir-back").href)
         return
       }
       this.frame.removeAttribute("src")
       this.frame.replaceChildren()
       this.element.classList.remove("is-open")
-      const origin = this.row && !this.row.hidden ? this.row.querySelector("a") : this.element.querySelector("#org-query")
+      const origin = this.row && !this.row.hidden ? this.row.querySelector("a") : this.element.querySelector("#dir-query")
       origin?.focus({ preventScroll: true })
       origin?.scrollIntoView({ block: "nearest", inline: "nearest" })
     })
@@ -79,7 +81,7 @@ export default class extends Controller {
 
   protect(action) {
     if (!this.dirty) return action()
-    const dialog = this.element.querySelector("#org-guard")
+    const dialog = this.element.querySelector("#dir-guard")
     if (dialog.open) return
     dialog.querySelector("p").textContent = this.discardMessage()
     dialog.returnValue = "cancel"
@@ -95,7 +97,7 @@ export default class extends Controller {
   }
 
   discardMessage() {
-    const hint = this.element.querySelector("#org-guard-hint")
+    const hint = this.element.querySelector("#dir-guard-hint")
     return hint.dataset.message.replace("%{name}", () => this.panelTarget.dataset.name)
   }
 
@@ -138,10 +140,18 @@ export default class extends Controller {
 
   keydown(event) {
     if (!this.hasPanelTarget || !event.target.matches('[role="tab"]')) return
-    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key]
+    if (!step && !["Home", "End"].includes(event.key)) return
     event.preventDefault()
-    const overview = event.key === "Home" || (event.key !== "End" && event.target.id === "org-quotaTab")
-    this.showTab(overview ? "org-overview" : "org-quota").focus()
+    const tabs = this.tabs
+    const index = step ? tabs.indexOf(event.target) + step : event.key === "Home" ? 0 : -1
+    const tab = tabs.at(index % tabs.length)
+    this.showTab(tab.getAttribute("aria-controls"))
+    tab.focus()
+  }
+
+  get tabs() {
+    return Array.from(this.panelTarget.querySelectorAll('[role="tab"]'))
   }
 
   tab(event) {
@@ -149,35 +159,31 @@ export default class extends Controller {
   }
 
   showTab(id) {
-    this.panelTarget.querySelectorAll('[role="tab"]').forEach(button => {
+    this.tabs.forEach(button => {
       const section = button.getAttribute("aria-controls")
       button.setAttribute("aria-selected", String(section === id))
       button.tabIndex = section === id ? 0 : -1
       this.panelTarget.querySelector("#" + section).hidden = section !== id
     })
-    this.panelTarget.querySelector("#org-scroll").scrollTop = 0
-    return this.panelTarget.querySelector("#" + id + "Tab")
+    this.panelTarget.querySelector("#dir-scroll").scrollTop = 0
+  }
+
+  section(field) {
+    return field.closest('[role="tabpanel"]').id
   }
 
   refresh() {
     const changed = this.fields.filter(field => this.changed(field))
     const panel = this.panelTarget
     const count = changed.length
-    const status = panel.querySelector("#org-saveStatus")
+    const status = panel.querySelector("#dir-saveStatus")
     const label = count === 1 ? status.dataset.change : status.dataset.changes
     status.textContent = count ? label.replace("%{count}", count) : ""
-    panel.querySelector("#org-save").classList.toggle("dirty", count > 0)
+    panel.querySelector("#dir-save").classList.toggle("dirty", count > 0)
 
-    const quota = this.fields.filter(field => field.type === "number")
-    const pending = changed.some(field => quota.includes(field))
-    panel.querySelector("#org-overviewTab").classList.toggle("change", changed.some(field => !quota.includes(field)))
-    panel.querySelector("#org-quotaTab").classList.toggle("change", pending)
-    const limit = panel.querySelector("#org-limit")
-    const total = quota.reduce((sum, field) => sum + Math.max(0, Number(field.value || field.dataset.default)), 0)
-    const template = pending ? limit.dataset.pendingLabel : limit.dataset.currentLabel
-    limit.textContent = changed.every(field => field.validity.valid)
-      ? template.replace("%{limit}", total.toLocaleString(this.element.lang || document.documentElement.lang || "de"))
-      : limit.dataset.invalidLabel
+    const pending = changed.map(field => this.section(field))
+    this.tabs.forEach(tab => tab.classList.toggle("change", pending.includes(tab.getAttribute("aria-controls"))))
+    this.dispatch("refreshed")
   }
 
   revert() {
@@ -185,7 +191,7 @@ export default class extends Controller {
       if (field.type === "checkbox") field.checked = field.dataset.original === "1"
       else field.value = field.dataset.original
     })
-    this.panelTarget.querySelector("#org-errors")?.remove()
+    this.panelTarget.querySelector("#dir-errors")?.remove()
     this.refresh()
     this.panelTarget.focus({ preventScroll: true })
   }
@@ -195,11 +201,21 @@ export default class extends Controller {
     const invalid = this.fields.find(field => this.changed(field) && !field.validity.valid)
     if (invalid) {
       event.preventDefault()
-      this.showTab("org-quota")
+      this.showTab(this.section(invalid))
       invalid.reportValidity()
       return
     }
     this.lastTab = this.panelTarget.querySelector('[aria-selected="true"]').getAttribute("aria-controls")
+  }
+
+  // A form of its own beside the draft (taking a user out of an organisation):
+  // its answer replaces the panel, so the draft is settled first.
+  leave(event) {
+    if (this.frame.hasAttribute("busy")) return event.preventDefault()
+    if (!this.dirty) return
+    const form = event.target
+    event.preventDefault()
+    this.protect(() => form.requestSubmit())
   }
 
   // Removing the name also removes the hidden "0" generated by Rails for an
@@ -211,7 +227,7 @@ export default class extends Controller {
   }
 
   pending() {
-    this.element.querySelector("#org-load-error").hidden = true
+    this.element.querySelector("#dir-load-error").hidden = true
     // Nothing typed after the request started should be lost on replacement.
     if (this.hasPanelTarget) this.panelTarget.inert = true
   }
@@ -219,11 +235,11 @@ export default class extends Controller {
   failed() {
     if (this.hasPanelTarget) this.panelTarget.inert = false
     if (this.dirty) {
-      const status = this.panelTarget.querySelector("#org-saveStatus")
+      const status = this.panelTarget.querySelector("#dir-saveStatus")
       status.textContent = status.dataset.failure
     } else {
       this.frame.removeAttribute("src")
-      this.element.querySelector("#org-load-error").hidden = false
+      this.element.querySelector("#dir-load-error").hidden = false
     }
   }
 

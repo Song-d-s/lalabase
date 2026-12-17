@@ -41,6 +41,7 @@ RSpec.describe Admin::UsersController, type: :controller do
       namespace :admin do
         resources :users do
           member do
+            get :panel
             patch :toggle_active
           end
         end
@@ -66,6 +67,7 @@ RSpec.describe Admin::UsersController, type: :controller do
 
   after { ActsAsTenant.current_tenant = nil }
 
+  # Filters and search run in the browser (spec/system/admin_users_spec.rb).
   describe 'GET #index' do
     context 'without filter' do
       # Compares RECORDS, not relations. In Rails `relation == relation` compares the generated
@@ -82,34 +84,6 @@ RSpec.describe Admin::UsersController, type: :controller do
         expect(assigned.map(&:id)).to include(*users.map(&:id))
         expect(assigned.map(&:created_at)).to eq(assigned.map(&:created_at).sort)
         expect(assigned.map(&:email)).not_to include(::User::SystemAccount::EMAIL)
-      end
-    end
-
-    context "with status filter 'active'" do
-      it 'assigns only active users' do
-        active_user = create(:user, active: true)
-        inactive_user = create(:user, active: false)
-
-        get :index, params: { status: 'active' }
-
-        # Check IDs since Admin::User and User are different classes but same data
-        user_ids = assigns(:users).map(&:id)
-        expect(user_ids).to include(active_user.id)
-        expect(user_ids).not_to include(inactive_user.id)
-      end
-    end
-
-    context "with status filter 'inactive'" do
-      it 'assigns only inactive users' do
-        active_user = create(:user, active: true)
-        inactive_user = create(:user, active: false)
-
-        get :index, params: { status: 'inactive' }
-
-        # Check IDs since Admin::User and User are different classes but same data
-        user_ids = assigns(:users).map(&:id)
-        expect(user_ids).to include(inactive_user.id)
-        expect(user_ids).not_to include(active_user.id)
       end
     end
   end

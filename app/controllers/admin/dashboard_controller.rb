@@ -6,7 +6,7 @@ module Admin
       # Counts for the Verwaltung tiles. A tile that comes in through the slot
       # :dashboard_management_tiles counts for itself (Lalabase::AdminExtensions).
       @organisation_count = Organisation.count
-      @user_count = User.count
+      @user_count = Admin::User.listed.count
       @admin_count = Beuser.where(role: 'admin').count
     end
   end

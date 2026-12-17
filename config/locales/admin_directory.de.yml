@@ -1,0 +1,26 @@
+de:
+  admin:
+    # The shared frame of an admin list with its panel (app/views/admin/directory).
+    directory:
+      filter: "Filter"
+      filter_title: "Filtern"
+      select_columns: "Spalten"
+      visible: "Sichtbare Spalten"
+      default: "Standardansicht"
+      reset: "Zurücksetzen"
+      done: "Fertig"
+      close: "Schließen"
+      reset_all: "Suche und Filter zurücksetzen"
+      pages: "Seiten"
+      previous: "Vorherige Seite"
+      next: "Nächste Seite"
+      range: "%{first}–%{last} von %{total}"
+      discard_title: "Änderungen verwerfen?"
+      discard_hint: "Die Änderungen für „%{name}“ sind noch nicht gespeichert."
+      stay: "Weiter bearbeiten"
+      discard: "Verwerfen"
+      change: "1 Änderung"
+      changes: "%{count} Änderungen"
+      failure: "Speichern fehlgeschlagen. Bitte erneut versuchen."
+      saved: "Gespeichert"
+      close_panel: "Seitenleiste schließen"

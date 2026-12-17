@@ -1,0 +1,23 @@
+<%# locals: (id:, url:, name:, initials:, search:, columns:, filters:, cells:, note: nil) %>
+<%# One row of the list. cells: { column key => directory_cell }, filters: { filter key => [values] }.
+    A saved panel sends its row again (admin/directory/panel), so the script never words a cell. %>
+<tr data-id="<%= id %>" data-search="<%= search %>" <%= tag.attributes(data: directory_filter_data(filters)) %>
+    data-action="click->admin-directory#choose">
+  <%= tag.td data: { column: columns.first.key, sort: name } do %>
+    <%= link_to url, class: 'dir-link', aria: { controls: Admin::DirectoryHelper::DIRECTORY_FRAME, expanded: false },
+                     data: { turbo_frame: Admin::DirectoryHelper::DIRECTORY_FRAME, turbo_prefetch: false } do %>
+      <span class="avatar" aria-hidden="true"><%= initials %></span>
+      <span>
+        <%= name %>
+        <%= note %>
+        <span class="dir-compact"></span>
+      </span>
+    <% end %>
+  <% end %>
+  <% columns.drop(1).each do |column| %>
+    <% cell = cells.fetch(column.key) %>
+    <%= tag.td cell.text, class: ("dir-#{cell.tone}" if cell.tone), hidden: !column.default,
+                          data: { column: column.key, sort: cell.sort, compact: cell.compact } %>
+  <% end %>
+  <td aria-hidden="true"><i class="bi bi-chevron-right"></i></td>
+</tr>

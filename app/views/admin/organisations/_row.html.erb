@@ -1,28 +1,11 @@
-<%# locals: (organisation:) %>
-<% routing = @ai_routing_by_org_id.fetch(organisation.id) %>
-<% features = organisation_features(organisation) %>
-<% members = @member_counts.fetch(organisation.id, 0) %>
-<tr data-id="<%= organisation.id %>" data-name="<%= organisation.name %>" data-source="<%= routing.source %>"
-    data-broken="<%= routing.broken %>" data-features="<%= features.join(' ') %>" data-created="<%= organisation.created_at.to_i %>"
-    data-action="click->admin-organisations#choose">
-  <td data-column="name">
-    <%= link_to panel_admin_organisation_path(organisation), class: 'org-link', aria: { controls: 'admin_organisation_panel', expanded: false },
-                data: { turbo_frame: 'admin_organisation_panel', turbo_prefetch: false } do %>
-      <span class="avatar" aria-hidden="true"><%= organisation.name.first.upcase %></span>
-      <span>
-        <%= organisation.name %>
-        <% if routing.broken %>
-          <span class="warn" title="<%= t('admin.organisations.ai_routing.broken_hint') %>">
-            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
-            <%= t('admin.organisations.directory.broken') %>
-          </span>
-        <% end %>
-        <span class="org-compact" data-members="<%= t('organisations.index.members_count', count: members) %>"></span>
-      </span>
-    <% end %>
-  </td>
-  <% organisation_cell_values(organisation, routing, features, members).each do |key, value| %>
-    <%= tag.td value, data: { column: key }, hidden: !organisation_default_column?(key) %>
-  <% end %>
-  <td aria-hidden="true"><i class="bi bi-chevron-right"></i></td>
-</tr>
+<%# locals: (organisation:, routing:, members:, columns: organisation_columns) %>
+<% broken = capture do %>
+  <span class="warn" title="<%= t('admin.organisations.ai_routing.broken_hint') %>">
+    <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+    <%= t('admin.organisations.directory.broken') %>
+  </span>
+<% end %>
+<%= render 'admin/directory/row', id: organisation.id, url: panel_admin_organisation_path(organisation),
+                                  name: organisation.name, initials: organisation.name.first.upcase, search: organisation.name,
+                                  columns: columns, filters: organisation_filter_values(organisation, routing),
+                                  cells: organisation_cells(organisation, routing, members), note: (broken if routing.broken) %>

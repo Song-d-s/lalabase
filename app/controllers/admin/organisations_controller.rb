@@ -116,22 +116,14 @@ module Admin
       # form should display the rejected values, never the consumption bar.
       old_hard_limit = @ai_quota_ledger.hard_limit
       @organisation.assign_attributes(attributes)
-      return false unless settings_valid?(attributes.keys)
+      # An embedding provider that left the registry must not refuse a switch.
+      return false unless written_fields_valid?(@organisation, attributes.keys, context: :admin_settings)
 
       @organisation.save!(validate: false)
       @ai_quota_ledger = @organisation.ai_quota_ledger
       # Raising just the buffer also lets paused embeddings resume.
       AiQuotaResumeJob.perform_later(@organisation) if @ai_quota_ledger.hard_limit > old_hard_limit
       true
-    end
-
-    # Only what the operator sends is checked. A stored value these forms never
-    # write (an embedding provider that left the registry) is the organisation's
-    # own setting to fix and must not refuse a switch or an override.
-    def settings_valid?(keys)
-      @organisation.validate(:admin_settings)
-      (@organisation.errors.attribute_names - keys.map(&:to_sym)).each { |name| @organisation.errors.delete(name) }
-      @organisation.errors.empty?
     end
 
     # The two lanes the detail page states about this org. They are asked

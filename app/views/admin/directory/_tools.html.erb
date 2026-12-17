@@ -1,0 +1,59 @@
+<%# locals: (columns:, filters:, search:) %>
+<div class="dir-tools">
+  <div class="dir-search">
+    <i class="bi bi-search" aria-hidden="true"></i>
+    <input type="search" id="dir-query" autocomplete="off" placeholder="<%= search %>"
+           aria-label="<%= search %>" data-action="input->admin-directory-list#filter">
+  </div>
+  <details class="dir-menu" data-action="toggle->admin-directory-list#toggleMenu">
+    <summary class="dir-tool" id="dir-filter-button" aria-label="<%= t('admin.directory.filter') %>" title="<%= t('admin.directory.filter') %>">
+      <i class="bi bi-funnel" aria-hidden="true"></i>
+      <span><%= t('admin.directory.filter') %></span>
+    </summary>
+    <section class="dir-pop" id="dir-filters" data-action="change->admin-directory-list#filter">
+      <h2 class="dir-pop-head"><%= t('admin.directory.filter_title') %></h2>
+      <% filters.each do |filter| %>
+        <label class="field" for="dir-filter-<%= filter.key %>">
+          <span><%= filter.label %></span>
+          <select id="dir-filter-<%= filter.key %>" data-filter="<%= filter.key %>">
+            <option value=""><%= filter.all %></option>
+            <%= options_for_select(filter.options) %>
+          </select>
+        </label>
+      <% end %>
+      <div class="dir-pop-foot">
+        <button type="button" data-action="admin-directory-list#resetFilters"><%= t('admin.directory.reset') %></button>
+        <button type="button" data-action="admin-directory-list#closeMenu"><%= t('admin.directory.done') %></button>
+      </div>
+    </section>
+  </details>
+  <details class="dir-menu" data-action="toggle->admin-directory-list#toggleMenu">
+    <summary class="dir-tool" id="dir-columns-button" aria-label="<%= t('admin.directory.select_columns') %>" title="<%= t('admin.directory.select_columns') %>">
+      <i class="bi bi-layout-three-columns" aria-hidden="true"></i>
+      <span><%= t('admin.directory.select_columns') %></span>
+    </summary>
+    <section class="dir-pop" id="dir-columns" data-action="change->admin-directory-list#changeColumns">
+      <h2 class="dir-pop-head"><%= t('admin.directory.visible') %></h2>
+      <% columns.each_with_index do |column, index| %>
+        <label>
+          <%= tag.input type: 'checkbox', value: column.key, checked: column.default, disabled: index.zero? %>
+          <%= column.label %>
+          <% if index.zero? %>
+            <i class="bi bi-lock" aria-hidden="true"></i>
+          <% end %>
+        </label>
+      <% end %>
+      <div class="dir-pop-foot">
+        <button type="button" data-action="admin-directory-list#resetColumns"><%= t('admin.directory.default') %></button>
+        <button type="button" data-action="admin-directory-list#closeMenu"><%= t('admin.directory.done') %></button>
+      </div>
+    </section>
+  </details>
+</div>
+<div class="dir-filters-active">
+  <% filters.each do |filter| %>
+    <button type="button" data-clear="<%= filter.key %>" hidden data-action="admin-directory-list#clear">
+      <span></span><i class="bi bi-x" aria-hidden="true"></i>
+    </button>
+  <% end %>
+</div>

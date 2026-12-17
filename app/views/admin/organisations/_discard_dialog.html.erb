@@ -1,9 +1,0 @@
-<% scope = 'admin.organisations.directory' %>
-<dialog id="org-guard" aria-labelledby="org-guard-title" aria-describedby="org-guard-hint">
-  <h2 id="org-guard-title"><%= t("#{scope}.discard_title") %></h2>
-  <p id="org-guard-hint" data-message="<%= t("#{scope}.discard_hint") %>"></p>
-  <form method="dialog" data-turbo="false">
-    <button id="org-stay" class="plain" value="cancel" autofocus><%= t("#{scope}.stay") %></button>
-    <button id="org-discard" class="org-tool" value="discard"><%= t("#{scope}.discard") %></button>
-  </form>
-</dialog>

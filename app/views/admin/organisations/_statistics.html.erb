@@ -1,34 +1,11 @@
 <%# locals: (stats:) %>
 <% scope = 'admin.organisations.directory' %>
-<% counts = organisation_source_counts(stats[:sources]) %>
-<details class="org-menu org-statistics" data-action="toggle->admin-organisation-list#toggleMenu">
-  <summary class="plain" aria-label="<%= t("#{scope}.statistics") %>" title="<%= t("#{scope}.statistics") %>">
-    <i class="bi bi-bar-chart-line" aria-hidden="true"></i>
-    <span><%= t("#{scope}.statistics") %></span>
-    <i class="bi bi-chevron-down" aria-hidden="true"></i>
-  </summary>
-  <section class="org-pop">
-    <div class="org-pop-head">
-      <h2><%= t("#{scope}.statistics") %></h2>
-      <button type="button" class="icon" data-action="admin-organisation-list#closeMenu" aria-label="<%= t("#{scope}.close") %>">
-        <i class="bi bi-x-lg" aria-hidden="true"></i>
-      </button>
-    </div>
-    <dl class="distribution">
-      <% counts.each do |source, count| %>
-        <div>
-          <dt><%= organisation_access(source) %></dt>
-          <dd>
-            <meter min="0" max="<%= [counts.values.max, 1].max %>" value="<%= count %>" aria-hidden="true"></meter>
-            <%= count %>
-          </dd>
-        </div>
-      <% end %>
-    </dl>
-    <h3><%= t("#{scope}.period") %></h3>
-    <dl>
-      <div><dt><%= t("#{scope}.tokens") %></dt><dd><%= number_with_delimiter(stats[:total_usage_30d]) %></dd></div>
-      <div><dt><%= t("#{scope}.costs") %></dt><dd><%= number_to_currency(stats[:total_cost_30d] / 100.0, unit: '€') %></dd></div>
-    </dl>
-  </section>
-</details>
+<%= render layout: 'admin/directory/statistics', locals: { title: t("#{scope}.statistics") } do %>
+  <%= render 'admin/directory/distribution',
+             counts: organisation_source_counts(stats[:sources]).map { |source, count| [organisation_access(source), count] } %>
+  <h3><%= t("#{scope}.period") %></h3>
+  <dl>
+    <div><dt><%= t("#{scope}.tokens") %></dt><dd><%= number_with_delimiter(stats[:total_usage_30d]) %></dd></div>
+    <div><dt><%= t("#{scope}.costs") %></dt><dd><%= number_to_currency(stats[:total_cost_30d] / 100.0, unit: '€') %></dd></div>
+  </dl>
+<% end %>

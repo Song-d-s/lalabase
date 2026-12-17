@@ -1,0 +1,57 @@
+<%# locals: (record:, name:, initials:, meta:, back:, url:, tabs:, errors: [], open_tab: nil, notice: nil, row: nil, outside: nil) %>
+<%# The panel beside the list. One form saves the fields of all tabs; data-original on a field is its saved value.
+    row: the row as it is now, after the request wrote something. outside: forms of their own, behind the one of the panel. %>
+<% open_tab ||= tabs.first.key %>
+<% close_data = { action: 'click->admin-directory#close', turbo_frame: '_top' } %>
+<aside id="dir-panel" class="dir-panel" tabindex="-1" aria-labelledby="dir-name" data-admin-directory-target="panel"
+       data-id="<%= record.id %>" data-name="<%= name %>">
+  <% if row %>
+    <template data-admin-directory-target="row"><%= row %></template>
+  <% end %>
+  <%= link_to back, id: 'dir-back', class: 'plain', data: close_data do %>
+    <i class="bi bi-chevron-left" aria-hidden="true"></i><%= t('buttons.back_to_list') %>
+  <% end %>
+  <header class="flex">
+    <div class="avatar" aria-hidden="true"><%= initials %></div>
+    <div>
+      <h2 id="dir-name"><%= name %></h2>
+      <p class="meta"><%= meta %></p>
+    </div>
+    <%= link_to back, id: 'dir-close', class: 'icon', data: close_data,
+                      title: t('admin.directory.close_panel'), aria: { label: t('admin.directory.close_panel') } do %>
+      <i class="bi bi-x-lg" aria-hidden="true"></i>
+    <% end %>
+  </header>
+  <% if errors.any? %>
+    <ul class="warn" id="dir-errors" role="alert">
+      <% errors.each do |message| %>
+        <li><%= message %></li>
+      <% end %>
+    </ul>
+  <% end %>
+  <div class="tabs" role="tablist" aria-labelledby="dir-name">
+    <% tabs.each do |tab| %>
+      <%= tag.button tab.label, type: 'button', id: "dir-tab-#{tab.key}", role: 'tab', tabindex: tab.key == open_tab ? 0 : -1,
+                                aria: { controls: "dir-section-#{tab.key}", selected: tab.key == open_tab },
+                                data: { action: 'click->admin-directory#tab' } %>
+    <% end %>
+  </div>
+  <%= form_with model: record, url: url, method: :patch, id: 'dir-edit', html: { novalidate: true },
+                data: { action: 'input->admin-directory#refresh submit->admin-directory#submit formdata->admin-directory#prune' } do |form| %>
+    <div id="dir-scroll">
+      <% tabs.each do |tab| %>
+        <%= tag.div id: "dir-section-#{tab.key}", role: 'tabpanel', aria: { labelledby: "dir-tab-#{tab.key}" }, hidden: tab.key != open_tab do %>
+          <%= render tab.partial, form: form, **tab.locals %>
+        <% end %>
+      <% end %>
+    </div>
+    <footer class="flex" id="dir-save">
+      <span role="status" id="dir-saveStatus" data-change="<%= t('admin.directory.change') %>"
+            data-changes="<%= t('admin.directory.changes') %>"
+            data-failure="<%= t('admin.directory.failure') %>"><%= notice %></span>
+      <button type="button" class="plain" id="dir-revert" data-action="click->admin-directory#revert"><%= t('admin.directory.discard') %></button>
+      <button type="submit" class="primary"><%= t('buttons.save') %></button>
+    </footer>
+  <% end %>
+  <%= outside %>
+</aside>

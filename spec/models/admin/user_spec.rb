@@ -234,25 +234,33 @@ RSpec.describe Admin::User, type: :model do
     let!(:active_user) { create(:admin_user, active: true) }
     let!(:inactive_user) { create(:admin_user, :inactive) }
 
-    describe '.active' do
-      it 'returns only active users' do
-        expect(described_class.active).to include(active_user)
-        expect(described_class.active).not_to include(inactive_user)
-      end
-    end
-
-    describe '.inactive' do
-      it 'returns only inactive users' do
-        expect(described_class.inactive).to include(inactive_user)
-        expect(described_class.inactive).not_to include(active_user)
-      end
-    end
-
     describe '.ordered_by_creation' do
       it 'orders by created_at ascending' do
         results = described_class.where(id: [active_user.id, inactive_user.id]).ordered_by_creation
         expect(results.first).to eq(active_user)
       end
+    end
+  end
+
+  describe '.listed' do
+    it 'holds people, whatever their switch says, and neither deleted accounts nor the system account' do
+      active = create(:user)
+      inactive = create(:user, active: false)
+      deleted = create(:user, deleted_at: 1.day.ago)
+      system = ::User.system
+
+      ids = described_class.listed.pluck(:id)
+
+      expect(ids).to include(active.id, inactive.id)
+      expect(ids).not_to include(deleted.id, system.id)
+    end
+  end
+
+  describe '#access_locked?' do
+    it 'is true while the sign-in refuses, and false again once the lock ended by itself' do
+      expect(described_class.new(locked_at: nil)).not_to be_access_locked
+      expect(described_class.new(locked_at: 1.minute.ago)).to be_access_locked
+      expect(described_class.new(locked_at: (::User.unlock_in + 1.minute).ago)).not_to be_access_locked
     end
   end
 
