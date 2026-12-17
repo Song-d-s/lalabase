@@ -211,10 +211,6 @@ module UserTrackable
                           ]).recent
   end
 
-  def security_activities
-    user_activities.security_activities.recent
-  end
-
   def failed_activities
     user_activities.failed.recent
   end
@@ -228,10 +224,6 @@ module UserTrackable
 
   def last_login_at
     last_login_activity&.created_at
-  end
-
-  def last_login_ip
-    last_login_activity&.ip_address
   end
 
   # Statistics

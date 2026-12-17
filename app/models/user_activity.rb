@@ -259,20 +259,6 @@ class UserActivity < ApplicationRecord
     end
   end
 
-  # CSS class based on status
-  def status_class
-    case status
-    when STATUSES[:success]
-      'text-green-600'
-    when STATUSES[:failed]
-      'text-red-600'
-    when STATUSES[:pending]
-      'text-yellow-600'
-    else
-      'text-gray-600'
-    end
-  end
-
   # Checks whether this is a security-relevant activity
   def security_relevant?
     category == CATEGORIES[:security] ||

@@ -393,39 +393,6 @@ RSpec.describe Admin::User, type: :model do
       end
     end
 
-    describe '#days_until_deletion' do
-      it 'returns nil when deletion is not scheduled' do
-        user = build(:admin_user, scheduled_deletion_at: nil)
-        expect(user.days_until_deletion).to be_nil
-      end
-
-      it 'returns nil when scheduled_deletion_at is in the past' do
-        user = build(:admin_user, scheduled_deletion_at: 1.day.ago)
-        expect(user.days_until_deletion).to be_nil
-      end
-
-      it 'returns correct number of days when scheduled in the future' do
-        travel_to Time.zone.local(2026, 3, 1, 12, 0, 0) do
-          user = build(:admin_user, scheduled_deletion_at: 30.days.from_now)
-          expect(user.days_until_deletion).to eq(30)
-        end
-      end
-
-      it 'rounds up partial days' do
-        travel_to Time.zone.local(2026, 3, 1, 12, 0, 0) do
-          user = build(:admin_user, scheduled_deletion_at: 1.5.days.from_now)
-          expect(user.days_until_deletion).to eq(2)
-        end
-      end
-
-      it 'returns 1 for less than a day remaining' do
-        travel_to Time.zone.local(2026, 3, 1, 12, 0, 0) do
-          user = build(:admin_user, scheduled_deletion_at: 2.hours.from_now)
-          expect(user.days_until_deletion).to eq(1)
-        end
-      end
-    end
-
     describe '#should_be_recommended_for_deletion?' do
       let(:user) { create(:admin_user) }
       let(:org) { create(:organisation) }

@@ -7,7 +7,7 @@ module Admin
     ICONS = { available: 'check-circle', unavailable: 'x-circle', unknown: 'exclamation-triangle' }.freeze
 
     def vertex_mark(state, text, title: nil)
-      tag.span(safe_join([tag.i(class: "bi bi-#{ICONS.fetch(state)}", aria: { hidden: true }), text]),
+      tag.span(admin_icon_label(ICONS.fetch(state), text),
                class: class_names('mark', state, attention: state == :unavailable, muted: state == :unknown), title: title)
     end
 

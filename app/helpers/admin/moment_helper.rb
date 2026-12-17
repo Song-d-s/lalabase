@@ -11,6 +11,11 @@ module Admin
       t('views.common.relative_time_ago', time: time_ago_in_words(time))
     end
 
+    # The moment in a row, with the second it was in its title.
+    def admin_moment_tag(time)
+      tag.span(admin_moment(time), title: admin_timestamp(time))
+    end
+
     # Where the second counts (how long a mail was on its way). The clock names its
     # zone, so it is not taken for the operator's own.
     def admin_timestamp(time)

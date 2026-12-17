@@ -150,8 +150,8 @@ module Admin
     # concern (bit-identical semantics, pinned in spec/models/admin/user_spec),
     # avatar_initials (single letter) became the concern's two-letter initials.
     # ONLY full_name still shadows — the admin backend's full_name falls back
-    # to the email local part (several admin views and confirm dialogs rely on
-    # it), while the concern's stays the raw unstripped pair.
+    # to the email local part (display_name reads it), while the concern's
+    # stays the raw unstripped pair.
     include ::User::NameDisplay
 
     # Which email the others see (twin-parity with ::User, same guard). The
@@ -194,12 +194,6 @@ module Admin
 
     def deletion_scheduled?
       scheduled_deletion_at.present? && scheduled_deletion_at > Time.current
-    end
-
-    def days_until_deletion
-      return nil unless deletion_scheduled?
-
-      ((scheduled_deletion_at - Time.current) / 1.day).ceil
     end
 
     def can_be_deleted_by?(requester, source = nil)

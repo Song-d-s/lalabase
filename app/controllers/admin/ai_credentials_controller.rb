@@ -22,8 +22,9 @@ module Admin
 
     def show
       @usage = usage_30d_by_credential([@ai_credential.id]).fetch(@ai_credential.id)
-      @last_used_at = @ai_credential.ai_usages.maximum(:used_at)
-      @recent_usages = @ai_credential.ai_usages.recent(7).includes(:organisation).order(used_at: :desc).limit(10)
+      @recent_usages = @ai_credential.ai_usages.recent(7).includes(:organisation).order(used_at: :desc).limit(10).to_a
+      # The newest of the week is the last use; only an older one needs the whole history.
+      @last_used_at = @recent_usages.first&.used_at || @ai_credential.ai_usages.maximum(:used_at)
       @package_references = package_references
       # Contract data (doc/ki_vertragsdaten_plan.md T3/T4). Documents with their
       # attachment preloaded: the list links every PDF, and without the preload

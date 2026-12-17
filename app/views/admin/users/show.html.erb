@@ -1,6 +1,5 @@
 <% scope = 'views.admin.users.show' %>
 <% panel = 'admin.users.panel' %>
-<% dated = ->(time) { tag.span(admin_moment(time), title: admin_timestamp(time)) } %>
 <%# A deleted account holds no person any more: nothing is left to switch off or to delete. %>
 <% actions = capture do %>
   <%= admin_action t("#{scope}.#{@user.active? ? 'deactivate' : 'activate'}"), toggle_active_admin_user_path(@user), method: :patch,
@@ -21,14 +20,14 @@
           t('views.common.last_name') => @user.last_name,
           t("#{panel}.confirmed") => @user.confirmed_at ? l(@user.confirmed_at.to_date) : t("#{panel}.not_confirmed"),
           t("#{panel}.language") => invitation_language_name(@user.language_preference),
-          t("#{scope}.account_created") => dated.call(@user.created_at),
-          t('views.common.updated_at') => dated.call(@user.updated_at)
+          t("#{scope}.account_created") => admin_moment_tag(@user.created_at),
+          t('views.common.updated_at') => admin_moment_tag(@user.updated_at)
         } %>
   <% end %>
 
   <%= render layout: 'admin/sheet/section', locals: { title: t("#{panel}.sign_in"), id: 'user-sign-in' } do %>
     <%= render 'admin/directory/details', entries: {
-          t("#{panel}.last_seen") => @last_seen && @last_seen > User::Presence::ONLINE_WINDOW.ago ? t("#{scope}.online") : admin_user_moment(@last_seen),
+          t("#{panel}.last_seen") => @online ? t("#{scope}.online") : admin_user_moment(@last_seen),
           t("#{panel}.last_login") => admin_user_moment(@last_login&.created_at),
           t("#{scope}.logins_30d") => @login_count_30d.to_s,
           t("#{panel}.failed_logins") => @failed_logins_24h.positive? ? tag.span(@failed_logins_24h, class: 'attention') : '0'
@@ -84,7 +83,7 @@
           } do %>
         <% @recent_activities.each do |activity| %>
           <tr>
-            <td><%= dated.call(activity.created_at) %></td>
+            <td><%= admin_moment_tag(activity.created_at) %></td>
             <td class="<%= 'attention' if activity.status == 'failed' %>"><%= activity.description(include_ip: false) %></td>
             <td><%= [activity.ip_address, activity.metadata&.dig('browser')].compact_blank.join(' · ').presence || tag.span('–', class: 'muted') %></td>
           </tr>

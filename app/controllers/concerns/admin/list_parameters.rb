@@ -10,8 +10,8 @@ module Admin
 
     private
 
-    def search_param(key = :search)
-      params[key].strip[0...MAX_SEARCH_LENGTH].presence if params[key].is_a?(String)
+    def search_param
+      params[:search].strip[0...MAX_SEARCH_LENGTH].presence if params[:search].is_a?(String)
     end
 
     # A text Date.parse cannot read is no date. Over 128 characters it raises a

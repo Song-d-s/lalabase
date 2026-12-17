@@ -31,8 +31,7 @@ module Admin
       {
         event: directory_cell(user_activity_event(event.action), tone: (:attention if ALARMING.include?(event.action))),
         reason: directory_cell(reason || '–', tone: (:muted unless reason), compact: reason.to_s),
-        ip: directory_cell(event.ip_address.presence || '–', compact: event.ip_address.to_s),
-        organisation: directory_cell(event.organisation&.name || '–', compact: event.organisation&.name.to_s),
+        **user_activity_place_cells(event),
         moment: directory_cell(admin_moment(event.created_at), sort: event.created_at.to_i)
       }
     end
@@ -68,9 +67,8 @@ module Admin
         category: directory_cell(user_activity_category(activity.category)),
         outcome: directory_cell(user_activity_status(activity.status), tone: (activity.status == 'failed' ? :attention : :muted),
                                                                        compact: (activity.status == 'success' ? '' : nil)),
-        ip: directory_cell(activity.ip_address.presence || '–', compact: activity.ip_address.to_s),
-        organisation: directory_cell(activity.organisation&.name || '–', compact: activity.organisation&.name.to_s),
-        moment: directory_cell(tag.span(admin_moment(activity.created_at), title: admin_timestamp(activity.created_at)))
+        **user_activity_place_cells(activity),
+        moment: directory_cell(admin_moment_tag(activity.created_at))
       }
     end
 
@@ -122,6 +120,14 @@ module Admin
     end
 
     private
+
+    # Where an activity came from, the same in every list.
+    def user_activity_place_cells(activity)
+      {
+        ip: directory_cell(activity.ip_address.presence || '–', compact: activity.ip_address.to_s),
+        organisation: directory_cell(activity.organisation&.name || '–', compact: activity.organisation&.name.to_s)
+      }
+    end
 
     def user_activity_organisation(organisation)
       organisation && link_to(organisation.name, admin_organisation_path(organisation), data: { turbo_frame: '_top' })

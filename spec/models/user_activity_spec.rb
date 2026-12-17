@@ -694,29 +694,6 @@ RSpec.describe UserActivity, type: :model do
     end
   end
 
-  describe '#status_class' do
-    it 'returns green for success' do
-      activity = build(:user_activity, user: user, organisation: organisation, status: 'success')
-      expect(activity.status_class).to eq('text-green-600')
-    end
-
-    it 'returns red for failed' do
-      activity = build(:user_activity, user: user, organisation: organisation, status: 'failed')
-      expect(activity.status_class).to eq('text-red-600')
-    end
-
-    it 'returns yellow for pending' do
-      activity = build(:user_activity, user: user, organisation: organisation, status: 'pending')
-      expect(activity.status_class).to eq('text-yellow-600')
-    end
-
-    it 'returns gray for unknown status' do
-      activity = build(:user_activity, user: user, organisation: organisation)
-      activity.status = 'unknown'
-      expect(activity.status_class).to eq('text-gray-600')
-    end
-  end
-
   describe '#security_relevant?' do
     it 'is true for security category' do
       activity = build(:user_activity, :suspicious_activity, user: user, organisation: organisation)

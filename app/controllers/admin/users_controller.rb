@@ -182,13 +182,11 @@ module Admin
       regular_user = ::User.find_with_deleted(params[:id])
 
       # Recent activities for the timeline
-      @recent_activities = regular_user.user_activities
-                                       .includes(:organisation)
-                                       .recent
-                                       .limit(10)
+      @recent_activities = regular_user.user_activities.recent.limit(10).to_a
 
       # Activity statistics
       @last_seen = regular_user.last_seen_at
+      @online = regular_user.online?
       @last_login = regular_user.last_login_activity
       @login_count_30d = regular_user.login_count(since: 30.days.ago)
       @failed_logins_24h = regular_user.failed_login_count(since: 24.hours.ago)

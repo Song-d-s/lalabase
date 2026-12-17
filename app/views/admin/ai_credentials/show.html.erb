@@ -28,7 +28,7 @@
           } do %>
         <% @recent_usages.each do |usage| %>
           <tr>
-            <td><%= tag.span admin_moment(usage.used_at), title: admin_timestamp(usage.used_at) %></td>
+            <td><%= admin_moment_tag(usage.used_at) %></td>
             <td><%= link_to usage.organisation.name, admin_organisation_path(usage.organisation) %></td>
             <td><%= usage.model_used.presence || '–' %></td>
             <td><%= number_with_delimiter(usage.tokens_used) %></td>

@@ -104,8 +104,7 @@ module Admin
 
     # [[user, failed sign-ins], ...], the most first. Not a deleted account: nobody can sign in to it.
     def suspicious_users(failed_logins)
-      counts = failed_logins.group(:user_id).having('COUNT(*) >= ?', SUSPICIOUS_USER).count
-      ::User.where(id: counts.keys).map { |user| [user, counts.fetch(user.id)] }.sort_by { |_, count| -count }
+      users_by_count(failed_logins.group(:user_id).having('COUNT(*) >= ?', SUSPICIOUS_USER).count)
     end
 
     # What the address narrows the list to, as it was understood: a value nobody can filter by is none.
@@ -142,8 +141,12 @@ module Admin
 
     # [[user, activities], ...], the most first, without the deleted accounts.
     def most_active_users
-      counts = UserActivity.where(created_at: MOST_ACTIVE_SINCE.ago.., user_id: ::User.select(:id))
-                           .group(:user_id).order(Arel.sql('COUNT(*) DESC')).limit(MOST_ACTIVE).count
+      users_by_count(UserActivity.where(created_at: MOST_ACTIVE_SINCE.ago.., user_id: ::User.select(:id))
+                                 .group(:user_id).order(Arel.sql('COUNT(*) DESC')).limit(MOST_ACTIVE).count)
+    end
+
+    # { user_id => count } as [[user, count], ...], the most first; ::User leaves the deleted accounts out.
+    def users_by_count(counts)
       ::User.where(id: counts.keys).map { |user| [user, counts.fetch(user.id)] }.sort_by { |_, count| -count }
     end
   end
