@@ -19,8 +19,7 @@ module TagsHelper
                 else
                   Organisations::TagsController::SORTS.fetch(key)
                 end
-    query = { q: list_query.presence, items: (params[:items] if params[:items].is_a?(String)).presence,
-              sort: key, direction: direction }.compact
+    query = tag_list_params.except(:page).merge(sort: key, direction: direction)
     link_to organisation_tags_path(current_organisation, query),
             class: class_names('inline-flex items-center gap-0.5 transition-colors hover:text-heading', 'text-heading' => active) do
       safe_join([label, (tag.i(class: "bi #{list_direction == 'asc' ? 'bi-arrow-up-short' : 'bi-arrow-down-short'}", 'aria-hidden': true) if active)].compact)

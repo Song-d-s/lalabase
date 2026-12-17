@@ -12,8 +12,12 @@ de:
             documents_count: Dokumente
             time_sessions_count: Zeiten
             uses_count: Gesamt
-            actions: Aktionen
-          actions_for: "Aktionen für „%{name}“"
+          count:
+            one: "1 Tag"
+            other: "%{count} Tags"
+          matches: "%{count} von %{total} Tags"
+          close: Tag schließen
+          discard: "Ungespeicherte Änderungen an „%{name}“ verwerfen?"
           rename: Umbenennen
           merge: Zusammenführen
           delete: Löschen

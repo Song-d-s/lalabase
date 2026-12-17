@@ -78,6 +78,16 @@ RSpec.describe 'Page title edge', type: :system do
     end
   end
 
+  it 'fills the available width with the tag table under its list header' do
+    ActsAsTenant.with_tenant(organisation) { create(:tag, organisation: organisation) }
+    measured = edges(organisation_tags_path(organisation), '[data-tag-list]')
+    expect(measured['list_left']).to eq(measured['title_left'])
+    table = find('[data-tag-list]')
+    header = find('main .list-tab-bar')
+    expect(table.rect.width).to eq(header.rect.width)
+    expect(table.rect.y - header.rect.y - header.rect.height).to eq(14)
+  end
+
   it 'aligns the billings table with the page title below the filters and summary' do
     ActsAsTenant.with_tenant(organisation) { create(:time_session_group, organisation: organisation, creator: user) }
     measured = edges(organisation_time_session_groups_path(organisation), '.billing-table')

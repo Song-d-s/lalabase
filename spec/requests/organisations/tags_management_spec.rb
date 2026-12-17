@@ -141,28 +141,49 @@ RSpec.describe 'Organisations::Tags, the management section', :ci_guard, type: :
       expect(row.css('td').map { |cell| cell.text.squish }.first(6)).to eq(%w[kunde-a 2 1 1 1 5])
     end
 
-    it 'shows a tag nothing carries with 0, and offers rename, merge and delete in its menu' do
+    it 'links the entire row through its name and offers the actions in the editor' do
       unused = tag!('vergessen')
       tag!('kunde-a')
+      state = { q: 'verg', sort: 'uses', direction: 'desc', items: 10 }
+      get organisation_tags_path(organisation, state)
 
-      get organisation_tags_path(organisation)
+      row = page_of(response).at_css("tr#tag_#{unused.id}")
+      expect(row.css('td').map { |cell| cell.text.squish }).to eq(%w[vergessen 0 0 0 0 0])
+      expect(row.css('a').pluck('href')).to eq([edit_organisation_tag_path(organisation, unused, state)])
+      expect(row.at_css('details, form')).to be_nil
 
-      row = page_of(response).at_css("tr##{ActionView::RecordIdentifier.dom_id(unused)}")
-      expect(row.css('td')[5].text.squish).to eq('0')
-      expect(row.css('.more-menu__items a').pluck('href'))
-        .to eq([edit_organisation_tag_path(organisation, unused), new_merge_organisation_tag_path(organisation, unused)])
-      delete_form = row.at_css(".more-menu__items form[action='#{organisation_tag_path(organisation, unused)}']")
+      get row.at_css('a')['href'], headers: { 'Turbo-Frame' => row.at_css('a')['data-turbo-frame'] }
+
+      editor = page_of(response).at_css('turbo-frame#tag_editor')
+      expect(editor.at_css('#tag-name')['value']).to eq('vergessen')
+      expect(editor.css('nav a').pluck('href')).to include(new_merge_organisation_tag_path(organisation, unused, state))
+      delete_form = editor.at_css('form[data-turbo-confirm]')
+      expect(delete_form['action']).to eq(organisation_tag_path(organisation, unused, state))
       expect(delete_form['data-turbo-confirm']).to eq(I18n.t('views.organisations.tags.index.confirm_delete', name: 'vergessen', count: 0))
     end
 
-    it 'names the uses in the question before deleting' do
+    it 'omits merge for the only tag and names its uses in the delete question' do
       tag = tag!('kunde-a')
       3.times { ticket_with(tag) }
 
-      get organisation_tags_path(organisation)
+      get edit_organisation_tag_path(organisation, tag), headers: { 'Turbo-Frame' => 'tag_editor' }
 
-      expect(page_of(response).at_css('.more-menu__items form')['data-turbo-confirm'])
+      editor = page_of(response).at_css('turbo-frame#tag_editor')
+      expect(editor.at_css("a[href='#{new_merge_organisation_tag_path(organisation, tag)}']")).to be_nil
+      expect(editor.at_css('form[data-turbo-confirm]')['data-turbo-confirm'])
         .to eq(I18n.t('views.organisations.tags.index.confirm_delete', name: 'kunde-a', count: 3))
+    end
+
+    it 'keeps the filtered order and page size after deletion empties the last page' do
+      %w[kunde-a kunde-b intern].each { |name| tag!(name) }
+      tag = tag!('kunde-c')
+      state = { q: 'kunde', sort: 'name', direction: 'asc', page: 2, items: 2 }
+
+      delete organisation_tag_path(organisation, tag, state.merge(target_id: tag.id))
+
+      expect(response).to redirect_to(organisation_tags_path(organisation, state))
+      follow_redirect!
+      expect(page_of(response).css('[data-tag-list] tbody a').map(&:text)).to eq(%w[kunde-a kunde-b])
     end
 
     it 'narrows the rows to the search' do
@@ -340,6 +361,110 @@ RSpec.describe 'Organisations::Tags, the management section', :ci_guard, type: :
       select = page_of(response).at_css('select#tag-merge-target')
       expect(select.css('option').map(&:text)).to eq([I18n.t('views.organisations.tags.new_merge.choose'), 'alpha', 'kunde a'])
       expect(select.at_css('option[selected]')['value']).to eq(taken.id)
+    end
+  end
+
+  # The editor opens beside the list and every way back keeps the list as it was
+  # asked for: search, order, page and page size, read the way the list reads them.
+  describe 'the list state through the editor' do
+    before { sign_in admin }
+
+    let(:turbo_stream) { { 'Accept' => 'text/vnd.turbo-stream.html, text/html, application/xhtml+xml' } }
+
+    it 'carries only the list options back after a rename and a merge, read as the list reads them' do
+      tag = tag!('kunde-a')
+      source = tag!('kunde-b')
+      target = tag!('kunde-c')
+      asked = { q: ' kunde ', sort: 'uses; DROP TABLE tags', direction: 'sideways', page: 'abc', limit: '5' }
+      kept = organisation_tags_path(organisation, q: 'kunde', sort: 'name', direction: 'asc', page: 1, items: 5)
+
+      patch organisation_tag_path(organisation, tag, asked), params: { tag: { name: 'kunde-neu' } }
+
+      expect(response).to have_http_status(:see_other)
+      expect(response).to redirect_to(kept)
+
+      post merge_organisation_tag_path(organisation, source, asked), params: { target_id: target.id }
+
+      expect(response).to have_http_status(:see_other)
+      expect(response).to redirect_to(kept)
+    end
+
+    it 'answers a refused rename from the editor with its form alone, error and merge offer included' do
+      tag = tag!('kunde-a')
+      taken = tag!('kunde a')
+      state = { q: 'kunde', items: 5 }
+
+      patch organisation_tag_path(organisation, tag, state), params: { tag: { name: 'Kunde A' } }, headers: turbo_stream
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.media_type).to eq('text/vnd.turbo-stream.html')
+      stream = page_of(response).at_css('turbo-stream')
+      expect([stream['action'], stream['target']]).to eq(['replace', "rename_tag_#{tag.id}"])
+      expect(stream.at_css("form#rename_tag_#{tag.id}")['action']).to eq(organisation_tag_path(organisation, tag, state))
+      expect(stream.at_css('#tag-name')['value']).to eq('Kunde A')
+      expect(stream.at_css('#tag-name-error a')['href'])
+        .to eq(new_merge_organisation_tag_path(organisation, tag, state.merge(target_id: taken.id)))
+      expect(tag.reload.name).to eq('kunde-a')
+    end
+
+    it 'answers a refused merge from the editor with the merge form alone' do
+      source = tag!('kunde-a')
+      tag!('kunde a')
+
+      post merge_organisation_tag_path(organisation, source), params: { target_id: source.id }, headers: turbo_stream
+
+      expect(response).to have_http_status(:unprocessable_content)
+      stream = page_of(response).at_css('turbo-stream')
+      expect([stream['action'], stream['target']]).to eq(['replace', "merge_tag_#{source.id}"])
+      expect(stream.at_css('#tag-merge-error').text).to eq(I18n.t('services.actors.merge_tags.no_target'))
+      expect(Tag.exists?(source.id)).to be(true)
+    end
+
+    it 'counts the hits of a search in the head, also when only the list frame is asked for' do
+      tag!('kunde-a')
+      tag!('intern')
+
+      get organisation_tags_path(organisation)
+      expect(page_of(response).at_css('#tags-count').text).to eq(I18n.t('views.organisations.tags.index.count', count: 2))
+
+      get organisation_tags_path(organisation, q: 'kunde'), headers: { 'Turbo-Frame' => 'tags_list' }
+
+      update = page_of(response).at_css('turbo-stream[action="update"][target="tags-count"]')
+      expect(update.text.squish).to eq(I18n.t('views.organisations.tags.index.matches', count: 1, total: 2))
+    end
+
+    it 'starts a new order on the first page and keeps the search and the page size' do
+      tag!('kunde-a')
+
+      get organisation_tags_path(organisation, q: 'kunde', sort: 'uses', direction: 'desc', page: 2, items: 5)
+
+      heads = page_of(response).css('[data-tag-list] thead a').pluck('href')
+      expect(heads).to eq([organisation_tags_path(organisation, q: 'kunde', sort: 'name', direction: 'asc', items: 5),
+                           organisation_tags_path(organisation, q: 'kunde', sort: 'uses', direction: 'asc', items: 5)])
+    end
+
+    it 'clears the search and keeps the order and the page size, as the next search does' do
+      tag!('kunde-a')
+
+      get organisation_tags_path(organisation, q: 'zzz', sort: 'uses', direction: 'desc', page: 3, items: 5)
+
+      page = page_of(response)
+      expect(page.at_css('.people-empty a')['href'])
+        .to eq(organisation_tags_path(organisation, sort: 'uses', direction: 'desc', items: 5))
+      hidden = page.css('form.tags-search input[type=hidden]').to_h { |input| [input['name'], input['value']] }
+      expect(hidden).to eq('sort' => 'uses', 'direction' => 'desc', 'items' => '5')
+    end
+
+    it 'leads back to the list as it was from the page of a direct visit' do
+      tag = tag!('kunde-a')
+      state = { q: 'kunde', sort: 'uses', direction: 'asc', items: 5 }
+
+      get edit_organisation_tag_path(organisation, tag, state)
+
+      page = page_of(response)
+      expect(page.at_css('turbo-frame#tag_editor')).to be_nil
+      expect(page.at_css('[data-section-crumb] a')['href']).to eq(organisation_tags_path(organisation, state))
+      expect(page.at_css("form#rename_tag_#{tag.id}")['action']).to eq(organisation_tag_path(organisation, tag, state))
     end
   end
 

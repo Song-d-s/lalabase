@@ -69,7 +69,7 @@
 @layer components {
   .members-toolbar { @apply flex flex-wrap items-center justify-between gap-4 mb-5; }
   .members-tools { @apply flex flex-wrap items-center gap-4; }
-  .members-results { container-type: inline-size; }
+  .members-results, .tags-results { container-type: inline-size; }
   .members-table { width: 100%; table-layout: fixed; }
   .members-table th { text-align: start; }
   .members-table tr > :is(th, td):first-child { padding-inline: var(--row-inset) 1rem; }
@@ -105,20 +105,20 @@
   }
   .dark .members-danger { color: var(--wash-danger-text); }
 
-  /* Membership and activity share a fixed identity and navigation while the log scrolls. */
-  .members-lane {
+  /* Members and tags share the management split, including its full-screen phone view. */
+  .members-lane, .tag-editor {
     @apply fixed inset-0 z-mobile-nav flex min-w-0 flex-col bg-surface-shell p-4 text-body;
     overflow-wrap: anywhere;
     padding-top: max(1rem, env(safe-area-inset-top));
     padding-bottom: max(1rem, env(safe-area-inset-bottom));
   }
-  .members-lane:focus { outline: none; }
-  .members-lane__head { @apply flex shrink-0 items-start gap-3; }
+  .members-lane:focus, .tag-editor:focus { outline: none; }
+  .members-lane__head, .tag-editor__head { @apply flex shrink-0 items-start gap-3; }
   .members-invitation-panel .members-lane__head { @apply border-b border-edge pb-4; }
-  .members-lane__tabs { @apply flex shrink-0 flex-wrap gap-x-5 border-b border-edge; }
-  .members-lane__tabs a { @apply -mb-px flex min-h-11 items-center border-b-2 border-transparent text-sm font-medium text-muted hover:text-heading; }
-  .members-lane__tabs [aria-current] { @apply border-ink font-bold text-heading; }
-  .members-lane__body {
+  :is(.members-lane__tabs, .tag-editor__tabs) { @apply flex shrink-0 flex-wrap gap-x-5 border-b border-edge; }
+  .members-lane__tabs a, .tag-editor__tabs > * { @apply -mb-px flex min-h-11 items-center border-b-2 border-transparent text-sm font-medium text-muted hover:text-heading; }
+  :is(.members-lane__tabs, .tag-editor__tabs) [aria-current] { @apply border-ink font-bold text-heading; }
+  .members-lane__body, .tag-editor .tag-editor__body {
     @apply -me-3 min-h-0 flex-1 overflow-y-auto overscroll-contain pe-3;
     scrollbar-width: thin;
     scrollbar-color: rgb(var(--cream-400)) transparent;
@@ -146,13 +146,14 @@
     .members-toolbar, .members-tools { gap: 12px; }
   }
   @media (max-width: 1023px) {
-    html:has(.members-lane) { overflow: hidden; }
+    html:has(.members-lane, .tag-editor) { overflow: hidden; }
+    .tags-page:has(.tag-editor) :is(.page-header, .tags-results),
     .members-page:has(.members-lane) > .page-header,
     #members_workspace:has(.members-lane) .members-results { visibility: hidden; }
     #members_workspace { display: block; padding-bottom: 80px; }
     .members-lane .members-setting select { font-size: 16px; }
     .members-panel .members-setting { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
-    .members-lane__body button { min-height: 40px; }
+    :is(.members-lane__body, .tag-editor__body) button { min-height: 40px; }
     @container (max-width: 32rem) {
       .members-row[data-action] .members-col-role > span { display: block; padding-inline-end: 1rem; }
       .members-row-arrow {
@@ -163,14 +164,14 @@
   }
   /* In landscape or at high zoom, let the identity and footer scroll too. */
   @media (max-height: 480px) {
-    .members-lane { overflow-y: auto; overscroll-behavior: contain; }
-    .members-lane__body { flex: none; overflow: visible; }
+    .members-lane, .tag-editor { overflow-y: auto; overscroll-behavior: contain; }
+    .members-lane__body, .tag-editor .tag-editor__body { flex: none; overflow: visible; }
   }
   @screen lg {
-    main:has(.members-lane) > div { margin-bottom: 0; }
+    main:has(.members-lane, .tag-editor) > div { margin-bottom: 0; }
     /* Keep the header and results in column one across Turbo frame updates.
        Only the lane creates a second column, so closing it also removes the gap. */
-    .members-page {
+    .members-page, .tags-page {
       display: grid;
       flex-grow: 1;
       grid-template-columns: minmax(0, 1fr);
@@ -181,8 +182,8 @@
     #members_workspace { display: contents; }
     /* Placed, not auto-placed: the <turbo-stream> a frame response opens with
        stays for one painted frame and must not take the results' cell. */
-    .members-results { grid-column: 1; grid-row: 2; }
-    .members-lane {
+    .members-results, .tags-results { grid-column: 1; grid-row: 2; }
+    .members-lane, .tag-editor {
       @apply sticky inset-auto top-0 z-auto self-start -mt-4 border-s border-divider bg-surface-raised px-6 pb-6 pt-4;
       grid-column: 2;
       grid-row: 1 / -1;
@@ -190,11 +191,34 @@
       height: max(200px, calc(100dvh - var(--members-lane-top, 0px) - 1.5rem));
     }
     /* Match the page tabs at 116px, allowing longer identities to wrap. */
-    .members-lane__head { min-height: 57px; }
+    .members-lane__head, .tag-editor__head { min-height: 57px; }
     @media (prefers-reduced-motion: no-preference) {
       .members-lane--enter { animation: fadeSlideInRight 200ms ease-out; }
     }
   }
+}
+
+@layer components {
+  .tag-row-arrow { display: none; }
+  /* Name and total stay together even in the narrow list beside the editor. */
+  @container (max-width: 40rem) {
+    .tag-usage { display: none; }
+    .tags-results .tag-total { padding-inline-end: calc(var(--row-inset) + 1.25rem); }
+    .tag-row-arrow {
+      @apply pointer-events-none absolute top-1/2 block -translate-y-1/2 text-xs text-muted;
+      inset-inline-end: var(--row-inset);
+    }
+    .tags-results .pagination-container-compact > div { flex-wrap: wrap; }
+  }
+  .tags-results tbody tr:focus-within { @apply bg-cream-200/70; }
+  .tags-results tr:has([aria-current]) { background-color: rgb(var(--selected-row)); }
+  .tags-results [aria-current] { @apply font-semibold underline underline-offset-2; }
+  @media (hover: hover) and (pointer: fine) {
+    .tags-results tbody tr:hover { @apply bg-cream-200/70; }
+    .tags-results tbody tr:hover a { text-decoration: underline; }
+    .tags-results tbody tr:has([aria-current]):hover { background-color: rgb(var(--selected-row-hover)); }
+  }
+  .tag-editor__body :is(select, input, a, button):focus-visible { outline-offset: -2px; }
 }
 
 @layer utilities {
