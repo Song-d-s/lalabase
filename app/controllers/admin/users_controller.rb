@@ -309,48 +309,21 @@ module Admin
     # Removes a user from an organization by deleting their membership.
     # Only accessible by backend admins (beusers).
     #
-    # Process:
-    # 1. Finds the membership to remove
-    # 2. Uses RemoveMembershipService to handle removal properly
-    # 3. Sets deletion_recommended flag if user has no other memberships
-    # 4. Provides feedback about the action
+    # RemoveMembershipService does the write, with the operator as the one who
+    # acts: it keeps the last active account admin of an organisation and
+    # recommends the account for deletion when no membership is left.
     # ==========================================================================
     def destroy_membership
       @user = Admin::User.find(params[:id])
       membership = @user.memberships.find(params[:membership_id])
+      service = RemoveMembershipService.new(membership: membership, admin: current_user)
 
-      # For backend removal, we need an admin user from the organization
-      # We'll use the first admin we can find, or create a temporary context
-      admin_user = membership.organisation.memberships
-                             .joins(:role)
-                             .where(roles: { title: 'account_admin' })
-                             .first&.user
-
-      # If no admin exists, we can directly destroy as backend operation
-      if admin_user
-        service = RemoveMembershipService.new(
-          membership: membership,
-          admin: admin_user
-        )
-
-        if service.call
-          notice = t('flash.admin.users.membership_removed', email: @user.email, org_name: membership.organisation.name)
-          notice += t('flash.admin.users.deletion_recommended') if @user.deletion_recommended?
-          redirect_to admin_user_path(@user), notice: notice
-        else
-          redirect_to admin_user_path(@user), alert: t('flash.admin.users.membership_remove_service_error', error: service.errors.join(', '))
-        end
-      else
-        # Direct backend removal when no admin exists
-        membership.destroy!
-
-        # Check if user should be flagged for deletion
-        @user.mark_for_deletion_review! if @user.should_be_recommended_for_deletion?
-
-        notice = t('flash.admin.users.membership_removed_backend', email: @user.email, org_name: membership.organisation.name)
-        notice += t('flash.admin.users.deletion_recommended') if @user.deletion_recommended?
-
+      if service.call
+        notice = t('flash.admin.users.membership_removed', email: @user.email, org_name: membership.organisation.name)
+        notice += t('flash.admin.users.deletion_recommended') if service.target_user.deletion_recommended?
         redirect_to admin_user_path(@user), notice: notice
+      else
+        redirect_to admin_user_path(@user), alert: t('flash.admin.users.membership_remove_service_error', error: service.errors.join(', '))
       end
     rescue StandardError => e
       redirect_to admin_user_path(@user), alert: t('flash.admin.users.membership_remove_error', error: e.message)

@@ -24,7 +24,8 @@ module TimeSessionPermissionGuard
     'app/models/user/authorization.rb' =>
       "time_session_permission_for, the settings form's find_or_initialize_by (a writer)",
     'app/models/project_permission.rb' => 'deletes the rows when the project membership ends',
-    'app/models/membership.rb' => 'deletes the rows when the organisation membership ends'
+    'app/models/concerns/time_session_permission_release.rb' =>
+      'deletes the rows when the organisation membership ends (both membership twins)'
   }.freeze
 
   # The only caller of the settings form's helper besides its definition.

@@ -116,6 +116,9 @@ starts (`db:prepare lalabase:data_backfills`). Without Docker, run
   error was answered as saved; the form says now that something went wrong. A message that
   arrives while the form is open stands in front of it; before, it lay behind the form. And
   after a save that failed, the form asks before it closes with what was typed.
+- The admin area can take a user out of an organisation again. The removal failed with an
+  error for every organisation that has an admin. The last active admin of an organisation
+  still cannot be removed.
 
 ### Upgrade notes
 

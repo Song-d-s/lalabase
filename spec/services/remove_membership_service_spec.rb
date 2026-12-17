@@ -364,4 +364,25 @@ RSpec.describe RemoveMembershipService, type: :service do
       expect(service.call).to be(true)
     end
   end
+
+  # The operator of the backend belongs to no organisation, so nobody inside it
+  # stands in for them (Admin::UsersController#destroy_membership).
+  describe 'an operator of the backend' do
+    let(:operator) { create(:beuser) }
+    let(:backend_membership) { Admin::Membership.find(membership.id) }
+
+    it 'removes a membership and is named as the one who acted, never as a user' do
+      events = []
+      callback = ->(event) { events << event.payload }
+
+      ActiveSupport::Notifications.subscribed(callback, 'membership.removed') do
+        expect(described_class.new(membership: backend_membership, admin: operator).call).to be(true)
+      end
+
+      expect(Membership.exists?(membership.id)).to be(false)
+      expect(events.size).to eq(1)
+      expect(events.first).to include(user_id: target_user.id, beuser_id: operator.id)
+      expect(events.first).not_to have_key(:admin_id)
+    end
+  end
 end

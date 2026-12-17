@@ -524,6 +524,21 @@ RSpec.describe Admin::User, type: :model do
         user = create(:admin_user, :recommended_for_deletion)
         expect { user.mark_for_deletion_review! }.not_to raise_error
       end
+
+      # This class asks for both names, ::User for neither. The flag is written
+      # inside RemoveMembershipService's transaction: a refused flag undid the
+      # operator's removal of the membership it follows.
+      it 'flags an account whose last name is blank and touches it' do
+        account = create(:user, last_name: nil)
+        account.update_columns(updated_at: 2.days.ago)
+        user = described_class.find(account.id)
+        expect(user).not_to be_valid
+
+        user.mark_for_deletion_review!
+
+        expect(user.reload.deletion_recommended).to be(true)
+        expect(user.updated_at).to be > 1.minute.ago
+      end
     end
 
     describe '#can_be_deleted_by?' do
