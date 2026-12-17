@@ -539,7 +539,6 @@ en:
         other: and %{count} more activities
       fallback_message: '%{actor} performed an action on %{notifiable}'
       document_fallback: Document
-      system: System
     neo:
       buttons:
         delete_button:

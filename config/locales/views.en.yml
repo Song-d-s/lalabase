@@ -406,7 +406,6 @@ en:
           stat_usage_30d: Usage (30d)
           stat_cost_30d: Cost (30d)
           stat_last_usage: Last usage
-          stat_last_usage_ago: "%{time} ago"
           stat_never: Never
           config_title: Configuration
           config_provider: Provider

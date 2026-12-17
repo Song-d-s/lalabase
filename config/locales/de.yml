@@ -3147,7 +3147,6 @@ de:
       branch: 'Branch: %{branch}'
       deployed: 'Ausgeliefert: %{time}'
       revision: 'Rev: %{revision}'
-      unknown: Unbekannt
   http_refusals:
     too_many_requests: Zu viele Anfragen. Bitte versuchen Sie es später erneut.
     demo_body_too_large: Die Anfrage ist zu groß für die Demo.

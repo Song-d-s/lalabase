@@ -36,7 +36,7 @@ class Dashboard::TimeTrackingComponent < ViewComponent::Base
   end
 
   def hours_text(minutes)
-    "#{ActiveSupport::NumberHelper.number_to_rounded(minutes / 60.0, precision: 1)}h"
+    Projects::TableRowComponent.hours_text(minutes / 60.0)
   end
 
   def recent_sessions

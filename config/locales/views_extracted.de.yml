@@ -551,7 +551,6 @@ de:
       fallback_message: '%{actor} hat eine Aktion zu %{notifiable}
         durchgeführt'
       document_fallback: Dokument
-      system: System
     neo:
       buttons:
         delete_button:

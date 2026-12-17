@@ -269,12 +269,12 @@ class NeoNotificationCardComponent < ViewComponent::Base
   # render pipeline), and an error fallback in the default name mode is fine.
   def fallback_message
     I18n.t('components.neo_notification_card.fallback_message',
-           actor: @notification.actor&.display_name || I18n.t('components.neo_notification_card.system'),
+           actor: @notification.actor&.display_name || I18n.t('views.organisations.notifications.item.system_actor'),
            notifiable: notifiable_display_name)
   end
 
   def actor_display_name
-    @notification.actor ? helpers.viewer_display_name(@notification.actor) : I18n.t('components.neo_notification_card.system')
+    @notification.actor ? helpers.viewer_display_name(@notification.actor) : I18n.t('views.organisations.notifications.item.system_actor')
   end
 
   def notifiable_display_name

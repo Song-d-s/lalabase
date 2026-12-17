@@ -2903,7 +2903,6 @@ en:
       branch: 'Branch: %{branch}'
       deployed: 'Deployed: %{time}'
       revision: 'Rev: %{revision}'
-      unknown: Unknown
   activities:
     default_role: Member
   http_refusals:
