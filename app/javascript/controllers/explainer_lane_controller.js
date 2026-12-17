@@ -1,5 +1,4 @@
 import { Controller } from "@hotwired/stimulus"
-import { getCSRFToken } from "filter_bar/utils"
 
 // The lane that explains a page (the API tokens): the "?" of the head opens and closes
 // it, its own cross closes it. The server draws it as the reader left it; the look of both
@@ -31,7 +30,7 @@ export default class extends Controller {
       await fetch(this.urlValue, {
         method: "PATCH",
         keepalive: true,
-        headers: { "Content-Type": "application/json", Accept: "application/json", "X-CSRF-Token": getCSRFToken() },
+        headers: { "Content-Type": "application/json", Accept: "application/json", "X-CSRF-Token": document.querySelector("meta[name='csrf-token']")?.content },
         body: JSON.stringify({ preferences: { [this.preferenceValue]: open ? "open" : "closed" } })
       })
     } catch (error) {
