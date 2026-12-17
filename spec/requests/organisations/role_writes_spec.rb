@@ -66,6 +66,18 @@ RSpec.describe 'Organisation role writes', :ci_guard, type: :request do
     expect(previous.reload.is_default).to be(true)
   end
 
+  it 'offers the account rights of a new role while invitations without a role are pending' do
+    create(:invitation, organisation: organisation, role: nil)
+
+    get new_organisation_role_path(organisation)
+
+    page = Nokogiri::HTML(response.body)
+    box = page.at_css('#right_accounts_manage_users')
+    expect(box).to be_present
+    expect(box['disabled']).to be_nil
+    expect(response.body).not_to include(I18n.t('role_workspace.invitation_lock'))
+  end
+
   it 'rejects a role of another organisation before any changes' do
     foreign = ActsAsTenant.without_tenant { create(:role, organisation: create(:organisation), title: 'Foreign') }
     patch organisation_role_path(organisation, foreign),

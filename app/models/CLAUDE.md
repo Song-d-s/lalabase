@@ -20,7 +20,7 @@ inferred from the directory layout — this map groups them:
   `accounts`), because an invitation link can be forwarded. The invitation form, its controller,
   `Invitation`, `Permission` and `Actors::AcceptInvitation` ask it; there is no second list and no
   SQL twin. While a pending invitation carries a role, the role is not deleted
-  (`RolesController#destroy`) and gains no such right (a validation of `Permission`). The
+  (`Actors::DestroyRole`) and gains no such right (a validation of `Permission`). The
   acceptance decides again under the lock: the named role, then the fallback for the invitation’s purpose,
   each only while the rule allows it. `belongs_to :role` stands BEFORE `acts_as_tenant` in
   `Invitation`, next to a check of its own that also holds without a tenant. A new action in
@@ -34,7 +34,7 @@ inferred from the directory layout — this map groups them:
   proposed as a successor, who is named "(Gast)"; a membership without a role is in neither); the
   billing counts by the same flag in `Subscriptions::SeatCounter`. `Role#guest_role_fixed` keeps its name and
   its billable flag and never lets it become the default role (a default role without a seat
-  would make every member free; `RolesController#set_default` refuses it first). Custom roles
+  would make every member free; `Actors::SaveRole#set_default!` refuses it first). Custom roles
   cannot take the reserved name on creation or rename. A legacy role with this title remains editable. The
   guest fallback requires the stored guest flag. Its rights can be edited within the
   permissions allowed for non-billable roles. An invitation sent for a conversation
