@@ -55,6 +55,13 @@ RSpec.describe 'Billing account navigation', :app_seats, type: :system do
       wait_for_stimulus('[data-billing-accounts]', 'billing-accounts')
       within(list) { find_link(account.name).send_keys(:enter) }
       expect_selected(account)
+      # The heading takes focus for screen readers only: it is no control, so
+      # the browser must not frame it after the visit.
+      expect(page).to have_css('#billing-account-name:focus', text: account.name)
+      # Tailwind's outline-none leaves a transparent outline for forced colours.
+      expect(page.evaluate_script(
+               "(() => { const s = getComputedStyle(document.getElementById('billing-account-name')); return s.outlineStyle === 'none' || s.outlineColor === 'rgba(0, 0, 0, 0)' })()"
+             )).to be(true)
       left, _, width = MotionHelpers.box(find(list))
       expect(left + width).to be <= MotionHelpers.box(find(detail)).first
       within(list) { click_link other.name }

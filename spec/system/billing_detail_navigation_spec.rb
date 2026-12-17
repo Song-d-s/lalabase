@@ -104,6 +104,11 @@ RSpec.describe 'Billing detail navigation', type: :system do
     wait_for_stimulus(rows, 'list-row')
     find(rows, text: may.name).send_keys(:enter)
     expect(page).to have_css('#billing-title:focus', text: may.name)
+    # Focus for screen readers only: the heading is no control and gets no frame.
+    # Tailwind's outline-none leaves a transparent outline for forced colours.
+    expect(page.evaluate_script(
+             "(() => { const s = getComputedStyle(document.getElementById('billing-title')); return s.outlineStyle === 'none' || s.outlineColor === 'rgba(0, 0, 0, 0)' })()"
+           )).to be(true)
     find('#billing-title').send_keys(:escape)
     expect(page).to have_css("#{rows}:focus", text: may.name)
     choose(may)

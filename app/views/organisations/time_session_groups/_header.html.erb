@@ -61,7 +61,7 @@
     </div>
   </div>
 
-  <h2 class="mt-2 text-xl font-bold text-cream-900" id="billing-title" tabindex="-1"><%= @time_session_group.name %></h2>
+  <h2 class="mt-2 text-xl font-bold text-cream-900 focus:outline-none" id="billing-title" tabindex="-1"><%= @time_session_group.name %></h2>
 </div>
 <div>
   <% if @time_session_group.description.present? && policy(@time_session_group).update? %>
