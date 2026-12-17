@@ -109,7 +109,8 @@ module BrowserWindow
     selenium_chrome: [1920, 1080],
     selenium_chrome_headless_full: [1440, 900],
     # A tablet held sideways: wide enough for the desktop page.
-    selenium_chrome_headless_touch: [1366, 1024]
+    selenium_chrome_headless_touch: [1366, 1024],
+    selenium_chrome_headless_microphone: [1440, 900]
   }.freeze
 
   def self.size_argument(driver)
@@ -513,6 +514,22 @@ Capybara.register_driver :selenium_chrome_headless_touch do |app|
   options.add_argument('--disable-gpu')
   options.add_argument(BrowserWindow.size_argument(:selenium_chrome_headless_touch))
   LocalChrome.with_touch(options)
+  Capybara::Selenium::Driver.new(app, browser: :chrome, options: LocalChrome.apply_binary(options))
+end
+
+# A browser with a microphone that hears a beep every second, and that the person has
+# already allowed. Chrome brings both for tests; without them it finds no microphone on
+# a CI machine and asks a question nobody answers. Used by spec/system/dictation_spec.rb.
+Capybara.register_driver :selenium_chrome_headless_microphone do |app|
+  options = Selenium::WebDriver::Chrome::Options.new
+  options.add_argument('--headless=new')
+  options.add_argument('--no-sandbox')
+  options.add_argument('--disable-dev-shm-usage')
+  options.add_argument('--disable-gpu')
+  options.add_argument('--use-fake-device-for-media-stream')
+  options.add_argument('--use-fake-ui-for-media-stream')
+  options.add_argument(BrowserWindow.size_argument(:selenium_chrome_headless_microphone))
+  LocalChrome.with_mouse(options)
   Capybara::Selenium::Driver.new(app, browser: :chrome, options: LocalChrome.apply_binary(options))
 end
 

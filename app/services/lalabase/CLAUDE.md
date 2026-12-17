@@ -218,8 +218,8 @@ Important:
    gate reads the same row. Previously, this depended on discipline and failed three times in one week.
    Plan: `doc/ki_provider_reichweite_plan.md`.
    **Gate and routing read the same registry row** (`llm/feature_registry.rb`,
-   14 entries — one routing decision each, plan `doc/ai_feature_registry_plan.md`; since K5b
-   `:glossary_extraction`, since 2026-12-04 `:draft_translation` as the last row).
+   15 entries — one routing decision each, plan `doc/ai_feature_registry_plan.md`; since K5b
+   `:glossary_extraction`, since 2026-12-04 `:draft_translation`, since 2026-12-17 `:dictation` as the last row).
    Since R3, this is no longer merely theoretical (first production caller:
    `CustomerDescriptionGenerator`), and since **AI packages P3 (2026-08-02),
    six additional seams route through `Factory.for_feature`**: `TicketSummaryService`,

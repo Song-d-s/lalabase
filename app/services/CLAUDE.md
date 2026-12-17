@@ -369,6 +369,13 @@ Directory overview (selection):
   language than its reader's, from the word lists of the `whatlanguage` gem and without a
   provider: it decides which message gets the link, never what is sent. Rules and guards: root
   `CLAUDE.md`, conversation section.
+* `dictations/` (2026-12-17) — the microphone button: one dictation between a page and the live speech
+  recognition. `session.rb` (`Dictations::Session.open(organisation:, user:, recipient:) { |event| }`,
+  then `#start`) holds one thread and every limit; `incoming_audio.rb` puts the numbered pieces
+  in order (Action Cable handles the messages of one connection side by side); `slots.rb` counts
+  per person and process. It writes nothing but the usage row (action `dictation`). Door:
+  `DictationChannel`, gate `DictationPolicy`. Rules and guards: root `CLAUDE.md`, "The
+  microphone button".
 * `glossary/` — `term_lock.rb` (lock order for every glossary write, see `actors/`) and
   `lookup.rb` (`Glossary::Lookup`, K4c, 6 November 2026), the SINGLE reader of an organisation's glossary
   for `GET /api/v1/organisations/:id/terms` and the MCP tool `get_glossary`: permission

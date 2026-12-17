@@ -294,11 +294,13 @@ en:
               not_implemented: "is not implemented yet and cannot be selected"
             purpose:
               embeddings_not_supported: "includes embeddings, which this provider does not support"
+              speech_service_unknown: "\"speech recognition\" needs a service Lalabase can speak to live: provider OpenAI, or OpenAI-compatible with the endpoint https://api.mistral.ai/v1"
             company_domicile:
               supported_domicile: "must be \"EU\" or \"outside the EU\""
             active:
               one_active_per_provider: "Only one default credential per provider is allowed"
               provider_not_implemented: "can only be set for providers that are actually implemented"
+              speech_is_no_default: "is not possible for a speech recognition credential: the default of a provider serves the chat"
           cannot_delete_last_active: "Cannot be deleted: This is the default credential for %{provider}"
           cannot_delete_referenced_by_package: "Cannot be deleted: Used by these AI packages — %{packages}"
           cannot_disable_referenced_by_package: "Cannot be disabled: Used by these AI packages — %{packages}"

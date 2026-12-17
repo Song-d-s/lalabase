@@ -57,6 +57,12 @@ RSpec.describe Lalabase::Llm::ActionRegistry do
       expect(described_class.credits_for('document_indexing', tokens: 2_500)).to eq(3)
     end
 
+    it 'ceils an audio action per started minute, floored at one, whatever the tokens' do
+      { 0 => 1, 0.4 => 1, 60 => 1, 60.1 => 2, 600 => 10 }.each do |seconds, credits|
+        expect(described_class.credits_for('dictation', tokens: 999_999, seconds: seconds)).to eq(credits), "#{seconds} s"
+      end
+    end
+
     it 'raises on an unknown action (test 14 backstop)' do
       expect { described_class.credits_for('does_not_exist') }
         .to raise_error(described_class::UnknownActionError)

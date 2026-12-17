@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 
-// Prefills the admin "new AI credential" form from a curated EU chat preset
-// (AiCredential::EU_CHAT_PRESETS, serialized into presetsValue by the view).
+// Prefills the admin "new AI credential" form from a curated EU preset
+// (AiCredential::EU_PRESETS, serialized into presetsValue by the view).
 // Presets ride the existing openai_compatible rail; every field stays editable
 // afterwards — a preset is a starting aid, not a lock-in.
 

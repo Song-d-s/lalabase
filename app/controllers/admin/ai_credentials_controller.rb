@@ -193,6 +193,7 @@ module Admin
         # it in this list the new seam select would post and be dropped silently.
         :display_name, :purpose, :region, :company_domicile, :included_in_quota, :api_base,
         :input_cost_per_1m_cents, :output_cost_per_1m_cents, :embedding_cost_per_1m_cents,
+        :audio_cost_per_hour_cents,
         additional_config: {}
       )
     end

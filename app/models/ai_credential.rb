@@ -9,6 +9,7 @@
 #  active                      :boolean          default(FALSE)
 #  additional_config           :json
 #  api_base                    :string
+#  audio_cost_per_hour_cents   :integer
 #  company_domicile            :string
 #  default_model               :string
 #  description                 :text
@@ -151,6 +152,27 @@ class AiCredential < ApplicationRecord
     }
   }.freeze
 
+  # The preset for the microphone button: live speech recognition of an EU company.
+  # A list of its own, because everything that reads EU_CHAT_PRESETS means chat.
+  # Same rules as above: a starting aid, the model pinned, no price (a price is
+  # what the operator agreed to). The address is the one of the chat preset; which
+  # service it stands for, and the live address behind it, is
+  # Lalabase::Speech::Protocols' to know. Checked against the provider's
+  # documentation on 2026-12-17.
+  EU_SPEECH_PRESETS = {
+    'mistral_speech' => {
+      display_name: 'Mistral (EU)',
+      api_base: 'https://api.mistral.ai/v1',
+      default_model: 'voxtral-mini-transcribe-realtime-3',
+      region: 'eu',
+      company_domicile: COMPANY_DOMICILE_EU,
+      purpose: AiCredentialPricing::SPEECH
+    }
+  }.freeze
+
+  # What the form for a new credential offers, chat first.
+  EU_PRESETS = EU_CHAT_PRESETS.merge(EU_SPEECH_PRESETS).freeze
+
   # Encrypt sensitive data
   encrypts :access_token, deterministic: false
 
@@ -180,6 +202,9 @@ class AiCredential < ApplicationRecord
   scope :active, -> { where(active: true) }
   scope :enabled, -> { where(enabled: true) }
   scope :for_provider, ->(provider) { where(provider: provider) }
+  # The operator's credentials for live speech recognition, in the order the
+  # routing takes them (Lalabase::Llm::Factory#speech_access).
+  scope :for_speech, -> { enabled.where(purpose: AiCredentialPricing::SPEECH_PURPOSES).order(:created_at, :id) }
 
   # Associations
   has_many :ai_usages, dependent: :nullify

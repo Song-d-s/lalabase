@@ -56,6 +56,15 @@ pin 'people_field', to: 'lib/people_field.js'
 # What the translate button remembers about its field and what a server answer means
 # (neo_translate_controller). Pure, node:test.
 pin 'translate_draft', to: 'lib/translate_draft.js'
+# The microphone button of a field (neo_dictation_controller): the sound, the course of a
+# dictation, the line to the server, the fields, the spaces. The part that runs in the
+# audio thread (worklets/dictation_capture.js) is loaded by its address and has no pin.
+pin 'dictation/audio', to: 'lib/dictation/audio.js'
+pin 'dictation/dictation', to: 'lib/dictation/dictation.js'
+pin 'dictation/field', to: 'lib/dictation/field.js'
+pin 'dictation/line', to: 'lib/dictation/line.js'
+pin 'dictation/microphone', to: 'lib/dictation/microphone.js'
+pin 'dictation/text', to: 'lib/dictation/text.js'
 # What the page does with the translation of a message somebody else wrote
 # (conversation_translate_controller): text into paragraphs, what a click does. Pure, node:test.
 pin 'message_translation', to: 'lib/message_translation.js'
@@ -270,6 +279,7 @@ else
   pin 'controllers/neo_avatar_crop_controller', to: 'controllers/neo_avatar_crop_controller.js'
   pin 'controllers/neo_button_controller', to: 'controllers/neo_button_controller.js'
   pin 'controllers/neo_chat_composer_controller', to: 'controllers/neo_chat_composer_controller.js'
+  pin 'controllers/neo_dictation_controller', to: 'controllers/neo_dictation_controller.js'
   pin 'controllers/neo_disclosure_controller', to: 'controllers/neo_disclosure_controller.js'
   pin 'controllers/neo_dropdown_controller', to: 'controllers/neo_dropdown_controller.js'
   pin 'controllers/neo_endless_scroll_controller', to: 'controllers/neo_endless_scroll_controller.js'

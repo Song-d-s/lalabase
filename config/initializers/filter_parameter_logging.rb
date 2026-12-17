@@ -18,6 +18,10 @@ Rails.application.config.filter_parameters << /\Aendpoint\z/
 # key itself, at any depth, and no other key that merely contains the word.
 Rails.application.config.filter_parameters << /\Afiles\z/
 
+# A piece of somebody's voice (DictationChannel#audio): Action Cable writes the
+# arguments of an action into the log. The key itself and no other.
+Rails.application.config.filter_parameters << /\Apcm\z/
+
 # Directory searches can contain a person's email or street address.
 # filtered_path sees the raw query keys, including percent-encoded and bracketed forms.
 Rails.application.config.filter_parameters << /\A(?:q|%71)(?:\z|\[|%5[bB])/

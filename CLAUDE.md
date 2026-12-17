@@ -1620,6 +1620,48 @@ guard stood before the first reader did.
     `conversation_posts_concurrency_spec.rb`, "the reach of a token" in
     `spec/services/conversations/across_organisations_spec.rb` and `locate_spec.rb`.
 
+### The microphone button: a voice goes to one service, named before, and is kept nowhere
+
+**Binding** (guards, all `:ci_guard`: `spec/channels/dictation_channel_spec.rb`,
+`spec/channels/application_cable/connection_messages_spec.rb`,
+`spec/services/dictations/{session,incoming_audio,slots}_spec.rb`,
+`spec/services/lalabase/llm/factory_speech_spec.rb`, `spec/services/lalabase/speech/protocols_spec.rb`,
+`spec/policies/dictation_policy_spec.rb`, `spec/system/dictation_spec.rb`):
+
+Since 2026-12-17 a person can speak into a field, and the words appear at the caret while they do:
+the reply field and the form of a conversation, a comment, the description of a ticket, the
+assistant. The way is browser, `DictationChannel`, one thread per dictation in the same process
+(`Dictations::Session`), the live speech recognition of the organisation (`Lalabase::Speech`), and
+back.
+
+* **The browser never speaks to the service**, and no key of one reaches a page. The channel
+  answers the one page that spoke: no stream, no broadcast.
+* **Nothing is kept.** The audio passes through memory. No record names a dictation but the usage
+  row (who, how long, which model), and no log line holds audio or a word. ⚠️ Action Cable logs a
+  message in four places: `pcm` is a filtered key, the channel answers past `#transmit`, every action
+  rescues, and `ApplicationCable::Connection` drops a message whose socket or subscription is gone.
+  An error of the service is logged by its code or class, never by its text.
+* **The page names the service before the first word** and sends its key back when a dictation
+  starts (`recipient`). Where another service would listen by then, the start is refused
+  (`recipient_changed`). Who listens is `Factory.speech_recipient` and nothing else.
+* **An organisation whose chat runs on its own key is heard on that key or not at all**, never by
+  a credential of the operator as a quiet way around. On a package, only a speech credential that
+  keeps what the package says about the data (`AiPackage#admits?`). Never in the public demo.
+* **Every limit stands on the server** (constants of `Dictations::Session`, `Slots`,
+  `IncomingAudio`): ten minutes, a minute without a word, fifteen seconds without a sound, two at
+  once per person, 25 per process, and audio that arrives faster than time passes. A request limit
+  does not see a cable connection.
+* **The form waits for the last words**: "Senden" and "Übersetzen" end the dictation first
+  (`neo-translate:before`). The page says "speak" once the first sound is there, not once the
+  microphone is open: nothing is heard in between, and those words would be lost.
+* ⚠️ The server sends reason CODES; the sentences stand in the markup
+  (`Neo::Dictation::PanelComponent::ENDINGS`, `components.dictation.endings.*`). A new reason is a
+  sentence in both languages (guard: `spec/components/neo/dictation/panel_component_spec.rb`).
+* **A new place** gets the controller `neo-dictation` on its form, the field as its target, and
+  the three components `Neo::Dictation::{Control,Panel,Source}Component`.
+* ⚠️ No spec speaks to a real service: `FakeSpeechService` answers on this machine in the protocol
+  as it is documented.
+
 ### A meeting write locks through `Meeting#lock_in_project!`
 
 **Binding** (guard spec: `spec/architecture/meeting_lock_guard_spec.rb`; runs through the

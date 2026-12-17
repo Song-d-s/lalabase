@@ -72,6 +72,13 @@ starts (`db:prepare lalabase:data_backfills`). Without Docker, run
   and every column head sorts. Pinned projects come first, then by last activity. The pin
   in front of a project's name puts it into the sidebar or takes it out, as the pin there
   does. The page shows the same figures as the project table of the overview.
+- A microphone button beside the fields people write in: what somebody says is written at the
+  cursor while they speak. It stands at the reply field and the new message of a
+  conversation, at the comment and the description of a ticket, and in the assistant. Before
+  the first time, the page names the provider that will listen and waits for a yes. Lalabase
+  stores no recording, and a dictation ends by itself after ten minutes or after a minute
+  without a word. "Send" and "Translate" wait for the last words. The button is always there;
+  where no speech recognition is set up, a click says why. See the upgrade notes.
 
 ### Changed
 
@@ -184,6 +191,14 @@ starts (`db:prepare lalabase:data_backfills`). Without Docker, run
   The codebase import sends its archive, up to 1 GB, to `/rails/active_storage/`: leave that
   path a larger limit if you use the import. Every refusal writes one line to the log,
   `[UploadLimits] upload refused: ...`, with the numbers and without the name of the file.
+- The microphone button needs a speech recognition, and none is set up by the update. In the
+  admin area, under the AI credentials, create one with the purpose "Speech recognition (live)";
+  the preset "Mistral (EU)" of that purpose fills in the endpoint and the model, the key and the
+  price per hour of audio are yours. OpenAI works as well. The credential serves every
+  organisation without a key of its own; an organisation with its own OpenAI or Mistral key is
+  heard on that key. The button works over https only, and a reverse proxy must not forbid the
+  microphone (`Permissions-Policy: microphone=()`). A dictation runs over the WebSocket of
+  `/cable` and runs in the web process, in a thread of its own; a process takes 25 at once.
 
 ## [2026.12.2] - 2026-12-12
 

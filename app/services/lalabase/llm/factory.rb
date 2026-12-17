@@ -271,6 +271,105 @@ module Lalabase
                          chat_provider_name(organisation, utility: utility))
       end
 
+      # ── live speech recognition (the microphone button) ─────────────────────────
+      #
+      # A lane of its own: no provider class answers it, it has a protocol of its
+      # own (Lalabase::Speech), and the credential of the chat says nothing about
+      # it. Who hears a person's voice follows the choice the organisation made for
+      # its chat:
+      #
+      # * Its chat runs on ITS OWN key: speech runs on that key as well, where the
+      #   service behind it has live speech recognition, and nowhere else. Such an
+      #   organisation chose whom its data goes to; a quiet way around that choice,
+      #   through a credential of the operator, would be the one thing it ruled out.
+      # * It is on a package: a speech credential of the operator, and only one that
+      #   keeps what the package says about the data (AiPackage#admits?).
+      # * Everybody else: a speech credential of the operator.
+      #
+      # Never in the public demo: everybody there is the same person, and the audio
+      # comes over a cable connection, which no request limit counts.
+
+      # Why speech has no route, or where it goes: the ONE resolution the gate
+      # (FeatureRegistry) and the routing (#for_speech) both read.
+      #   refusal        a reason of FeatureRegistry::REASONS, nil when it is usable
+      #   provider_name  the routing key the answer is about
+      SpeechAccess = Data.define(:refusal, :protocol, :credential, :provider_name)
+
+      # @return [SpeechAccess]
+      def speech_access(organisation)
+        return no_speech(:speech_not_set_up) if Lalabase::Demo.enabled?
+
+        package = curated_package(organisation)
+        name = chat_provider_name(organisation)
+        return own_speech_access(organisation, name) if package.nil? && organisation_has_own?(organisation, name)
+
+        operator_speech_access(package)
+      end
+
+      def no_speech(refusal, provider_name = nil)
+        SpeechAccess.new(refusal: refusal, protocol: nil, credential: nil, provider_name: provider_name)
+      end
+      private_class_method :no_speech
+
+      def operator_speech_access(package)
+        stored = ::AiCredential.for_speech
+        stored = stored.includes(:contracts) if package
+        candidates = stored.select { |credential| credential.usable_for?(:speech) }
+        return no_speech(:speech_not_set_up) if candidates.empty?
+
+        credential = candidates.detect { |candidate| package.nil? || package.admits?(candidate) }
+        return no_speech(:speech_outside_package, candidates.first.provider) unless credential
+
+        SpeechAccess.new(refusal: nil, credential: credential, provider_name: credential.provider,
+                         protocol: speech_protocol(credential.provider, credential.effective_api_base))
+      end
+      private_class_method :operator_speech_access
+
+      def own_speech_access(organisation, name)
+        protocol = speech_protocol(name, organisation.try(:ai_api_base))
+        return no_speech(:own_key_without_speech, name) unless protocol
+
+        SpeechAccess.new(refusal: nil, protocol: protocol, credential: nil, provider_name: name)
+      end
+      private_class_method :own_speech_access
+
+      def speech_protocol(provider_name, api_base)
+        Lalabase::Speech::Protocols.for(provider: provider_name, api_base: api_base)
+      end
+      private_class_method :speech_protocol
+
+      # @return [Lalabase::Speech::Route]
+      # @raise [AiDisabledError, MissingCredentialError, QuotaExceededError] in the
+      #   order of #build
+      def for_speech(organisation)
+        ensure_ai_enabled!(organisation)
+        access = speech_access(organisation)
+        raise MissingCredentialError, "No live speech recognition for this organisation (#{access.refusal})" if access.refusal
+
+        Gate.ensure_within_quota!(organisation, credential: access.credential)
+        Lalabase::Speech::Route.new(
+          protocol: access.protocol, credential: access.credential, provider_name: access.provider_name,
+          model: access.credential&.default_model.presence || access.protocol.default_model,
+          api_key: access.credential ? access.credential.access_token : organisation.ai_access_token,
+          recipient: speech_recipient_of(access)
+        )
+      end
+      private_class_method :for_speech
+
+      # Whom a person's voice goes to, named before they speak: the label for the
+      # page, and a key that changes with it. The page sends the key back, so
+      # nobody is heard by a service the page had not named.
+      # @return [ChatRecipient, nil] nil where there is no live speech recognition
+      def speech_recipient(organisation)
+        access = speech_access(organisation)
+        speech_recipient_of(access) unless access.refusal
+      end
+
+      def speech_recipient_of(access)
+        chat_recipient(access.provider_name, access.credential, access.protocol::ADDRESS)
+      end
+      private_class_method :speech_recipient_of
+
       ChatRecipient = Data.define(:label, :key)
 
       # A disclosure for private messages. Include the endpoint in its identity:
@@ -404,6 +503,8 @@ module Lalabase
       #   for_embeddings demands it: both conceivable defaults fail SILENTLY.
       def for_feature(key, organisation, lane: nil, space: nil)
         feature = FeatureRegistry.fetch(key)
+        return for_speech(organisation) if effective_lane(feature, lane) == :speech
+
         if effective_lane(feature, lane) == :embedding
           raise ArgumentError, "Feature #{key.inspect} needs an embedding space (space: :active | :configured)" if space.nil?
 

@@ -312,10 +312,10 @@ class AiPackage < ApplicationRecord
   # badge would be a false warning. The card makes the same exception for the
   # legal classification.
   # @return [String, nil]
-  def derived_training_usage(date = Date.current)
+  def derived_training_usage(date = Date.current, credentials: referenced_credentials)
     return nil if jurisdiction == SELF_HOSTED
 
-    answers = referenced_credentials.map { |credential| credential.training_usage_on(date) }
+    answers = credentials.map { |credential| credential.training_usage_on(date) }
     strictest(AiCredentialContract::TRAINING_SEVERITY, answers,
               AiCredentialContract::TRAINING_UNSPECIFIED)
   end
@@ -324,10 +324,10 @@ class AiPackage < ApplicationRecord
   # for 'limited', and then the HIGHEST of the involved credentials: naming the
   # smaller one would be the prettier and therefore false statement.
   # @return [Array(String, Integer), nil]
-  def derived_retention(date = Date.current)
+  def derived_retention(date = Date.current, credentials: referenced_credentials)
     return nil if jurisdiction == SELF_HOSTED
 
-    assessments = referenced_credentials.map { |credential| credential.contract_on(date) }
+    assessments = credentials.map { |credential| credential.contract_on(date) }
     policies = assessments.map { |c| c&.retention_policy || AiCredentialContract::RETENTION_UNSPECIFIED }
     worst = strictest(AiCredentialContract::RETENTION_SEVERITY, policies,
                       AiCredentialContract::RETENTION_UNSPECIFIED)
@@ -349,10 +349,10 @@ class AiPackage < ApplicationRecord
   # axis of the assessment — a provider that names nobody is a worse answer for
   # the whole package than one that does, no matter how many others disclose.
   # @return [String, nil]
-  def derived_subprocessors_disclosure(date = Date.current)
+  def derived_subprocessors_disclosure(date = Date.current, credentials: referenced_credentials)
     return nil if jurisdiction == SELF_HOSTED
 
-    answers = referenced_credentials.map { |credential| credential.subprocessors_disclosure_on(date) }
+    answers = credentials.map { |credential| credential.subprocessors_disclosure_on(date) }
     strictest(AiCredentialContract::SUBPROCESSORS_SEVERITY, answers,
               AiCredentialContract::SUBPROCESSORS_UNSPECIFIED)
   end
@@ -496,6 +496,27 @@ class AiPackage < ApplicationRecord
     processing_axis == true
   end
 
+  # Would everything this package tells its customers still be true if this
+  # credential served them as well? Asked for a credential the package does not
+  # reference: the operator's live speech recognition, which an organisation on a
+  # package uses beside it (Lalabase::Llm::Factory#speech_access). A package says
+  # where the data goes and what happens to it there, and the customer chose it
+  # for that; a microphone that sends their voice somewhere else would break it.
+  #
+  # Fail closed on every question: a region, a company seat or contract terms
+  # nobody recorded do not keep a promise. A self-hosted package promises that no
+  # third party receives anything, so no outside service ever fits it.
+  def admits?(credential, date = Date.current)
+    return false if effective_jurisdiction == SELF_HOSTED
+
+    company, processing = JURISDICTION_MATRIX.key(effective_jurisdiction)
+    return false if company.nil?
+    return false if company && eu_company_credential?(credential) != true
+    return false if processing && eu_processing_credential?(credential) != true
+
+    keeps_contract_answers?(credential, date)
+  end
+
   # Would putting this org on this package MOVE its embedding lane? P2 refuses
   # exactly that switch: a new lane needs a reindex, and the seamless one is
   # P4's guided path (§8, E5).
@@ -511,6 +532,18 @@ class AiPackage < ApplicationRecord
   end
 
   private
+
+  # The three answers of the customer card, asked once as they stand and once with
+  # this credential among the referenced ones: equal means it weakens none. The
+  # contracts are read in one statement first (#contract_on then picks in memory):
+  # a page asks this each time it draws a microphone.
+  def keeps_contract_answers?(credential, date)
+    widened = referenced_credentials | [credential]
+    ActiveRecord::Associations::Preloader.new(records: widened, associations: :contracts).call
+    %i[derived_training_usage derived_retention derived_subprocessors_disclosure].all? do |answer|
+      public_send(answer, date) == public_send(answer, date, credentials: widened)
+    end
+  end
 
   # The strictest value by the severity order, with a fail-closed outcome for
   # everything that does NOT appear in the order. Third appearance of the same

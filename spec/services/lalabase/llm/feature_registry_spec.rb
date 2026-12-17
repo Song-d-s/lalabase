@@ -25,12 +25,14 @@ RSpec.describe Lalabase::Llm::FeatureRegistry do
     # classifier sends texts of the whole organisation and runs on the org rung.
     # The fourteenth is the translation of a draft: the first row whose text is
     # neither stored nor read from a record, only typed by the person who asks.
-    it 'holds the twelve v1 entries, the glossary extraction and the translation of a draft' do
+    # The fifteenth is the live dictation: the first on the speech lane, where no
+    # rung of a ladder and no chat model has a say.
+    it 'holds the twelve v1 entries and the three decisions added since' do
       expect(described_class.keys).to contain_exactly(
         :chat, :document_summary, :ticket_summary, :ask_ai_post, :customer_description,
         :meeting_participant_detection, :meeting_summary, :meeting_analysis,
         :meeting_ticket_suggestions, :content_indexing, :semantic_search, :repository_indexing,
-        :glossary_extraction, :draft_translation
+        :glossary_extraction, :draft_translation, :dictation
       )
     end
 
@@ -48,6 +50,13 @@ RSpec.describe Lalabase::Llm::FeatureRegistry do
 
       expect([feature.lanes, feature.seam, feature.action, feature.pin, feature.utility?])
         .to eq([%i[chat], 'Translations::Draft', 'translation', nil, true])
+    end
+
+    it 'routes the dictation through its session, on its own lane and action, unpinned' do
+      feature = described_class.fetch(:dictation)
+
+      expect([feature.lanes, feature.seam, feature.action, feature.pin, feature.utility?])
+        .to eq([%i[speech], 'Dictations::Session', 'dictation', nil, false])
     end
 
     it 'raises loudly for an unknown key — a typo must not read as "not available"' do
@@ -191,7 +200,7 @@ RSpec.describe Lalabase::Llm::FeatureRegistry do
     it 'leaves the paths the customer reads on the org rung' do
       expect(described_class.all.reject(&:utility?).map(&:key)).to contain_exactly(
         :chat, :ask_ai_post, :customer_description, :meeting_summary, :meeting_analysis,
-        :content_indexing, :semantic_search, :glossary_extraction
+        :content_indexing, :semantic_search, :glossary_extraction, :dictation
       )
     end
 
@@ -210,6 +219,7 @@ RSpec.describe Lalabase::Llm::FeatureRegistry do
     it 'leaves the embedding-only rows alone' do
       expect(described_class.fetch(:content_indexing)).not_to be_utility
       expect(described_class.fetch(:semantic_search)).not_to be_utility
+      expect(described_class.fetch(:dictation)).not_to be_utility
     end
   end
 

@@ -57,7 +57,7 @@ RSpec.describe 'Chrome driver registrations', type: :model do
   it 'actually finds the registrations it is scanning' do
     counts = driver_files.index_with { |relative_path| driver_calls(relative_path).size }
 
-    expect(counts['spec/support/capybara.rb']).to eq(4)
+    expect(counts['spec/support/capybara.rb']).to eq(5)
   end
 
   it 'registers every driver name once' do

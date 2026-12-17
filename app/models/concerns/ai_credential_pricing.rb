@@ -9,9 +9,15 @@
 module AiCredentialPricing
   extend ActiveSupport::Concern
 
-  PURPOSES = %w[chat embedding both].freeze
+  # `speech` is live speech recognition (the microphone button) and stands alone:
+  # it speaks a protocol of its own on an address of its own and is billed by the
+  # length of the audio, so no credential serves it beside chat or embeddings.
+  # `both` means chat and embeddings, as it did before speech existed.
+  SPEECH = 'speech'
+  PURPOSES = ['chat', 'embedding', 'both', SPEECH].freeze
   CHAT_PURPOSES = %w[chat both].freeze
   EMBEDDING_PURPOSES = %w[embedding both].freeze
+  SPEECH_PURPOSES = [SPEECH].freeze
 
   included do
     validates :purpose, inclusion: { in: PURPOSES }
@@ -30,6 +36,7 @@ module AiCredentialPricing
       require_price(:output_cost_per_1m_cents)
     end
     require_price(:embedding_cost_per_1m_cents) if EMBEDDING_PURPOSES.include?(purpose)
+    require_price(:audio_cost_per_hour_cents) if SPEECH_PURPOSES.include?(purpose)
   end
 
   def require_price(attribute)

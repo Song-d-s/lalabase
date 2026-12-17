@@ -10,7 +10,9 @@
 
     Under the field stands the translate button (Neo::Translate::*, the form's
     second controller): the control in the row of "Senden", its line beside
-    the hint, the organisation's part at the end.
+    the hint, the organisation's part at the end. Beside it the microphone
+    button (Neo::Dictation::*, its controller on the form as well): while
+    somebody speaks, its line takes the place of the two.
 
     The form says which page it stands on (viewport): the answer to a reply
     draws this field again, from what the reply sent, and a phone's field
@@ -29,7 +31,7 @@
 <div id="conversation_composer">
   <%= form_with url: organisation_conversation_posts_path(current_organisation, conversation), scope: :post,
                 class: 'people-form', multipart: true,
-                data: { controller: 'neo-chat-composer neo-translate message-files',
+                data: { controller: 'neo-chat-composer neo-translate neo-dictation message-files',
                         action: ['submit->neo-translate#holdSubmit', 'submit->message-files#submit',
                                  'turbo:submit-end->message-files#submitted', 'dragover->message-files#dragover',
                                  'drop->message-files#drop', 'paste->message-files#paste',
@@ -55,29 +57,36 @@
                                   class: 'people-input people-input--area message-files-field',
                                   aria: { describedby: ['conversation-composer-hint', ('conversation-composer-error' if error.present?)].compact.join(' '),
                                           invalid: (error.present? || nil) },
-                                  data: { neo_chat_composer_target: 'field', neo_translate_target: 'field',
+                                  data: { neo_chat_composer_target: 'field', neo_translate_target: 'field', neo_dictation_target: 'field',
                                           action: actions.join(' '), lane_draft: true } %>
         <%= render 'organisations/conversations/message_files_button', scope: :post %>
       </div>
     </div>
     <%= render 'organisations/conversations/message_files_list', scope: :post %>
     <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-      <%= render Neo::Translate::ControlComponent.new(user: current_user) %>
+      <div class="flex items-center gap-2">
+        <%= render Neo::Translate::ControlComponent.new(user: current_user) %>
+        <%= render Neo::Dictation::ControlComponent.new %>
+      </div>
       <%= render Neo::Buttons::ButtonComponent.new(variant: :primary, size: :medium, tag: :button, type: 'submit',
                                                     data: { neo_chat_composer_target: 'send' }) do %>
         <%= t('views.organisations.conversations.composer.submit') %>
       <% end %>
     </div>
     <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-      <%= render Neo::Translate::PanelComponent.new %>
-      <p id="conversation-composer-hint" class="text-xs text-muted group-disabled:hidden">
-        <%= conversation_enter_sends?(viewport_mode) ? t('views.organisations.conversations.composer.hint_enter') : t('views.organisations.conversations.composer.hint_button') %>
-      </p>
-      <% if error.blank? %>
-        <p class="hidden text-xs text-muted group-disabled:block" data-conversation-alone-hint><%= t('services.actors.conversations.alone') %></p>
-      <% end %>
+      <%= render Neo::Dictation::PanelComponent.new %>
+      <div class="contents" data-neo-dictation-target="rest">
+        <%= render Neo::Translate::PanelComponent.new %>
+        <p id="conversation-composer-hint" class="text-xs text-muted group-disabled:hidden">
+          <%= conversation_enter_sends?(viewport_mode) ? t('views.organisations.conversations.composer.hint_enter') : t('views.organisations.conversations.composer.hint_button') %>
+        </p>
+        <% if error.blank? %>
+          <p class="hidden text-xs text-muted group-disabled:block" data-conversation-alone-hint><%= t('services.actors.conversations.alone') %></p>
+        <% end %>
+      </div>
     </div>
     <%= render Neo::Translate::SourceComponent.new(organisation: current_organisation, user: current_user) %>
+    <%= render Neo::Dictation::SourceComponent.new(organisation: current_organisation, user: current_user) %>
   </fieldset>
   <% end %>
 </div>

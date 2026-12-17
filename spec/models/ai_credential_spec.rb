@@ -340,17 +340,18 @@ RSpec.describe AiCredential, type: :model do
       expect(build(:ai_credential, :anthropic, purpose: 'chat')).to be_valid
     end
 
-    it 'accepts every purpose for embedding-capable providers (openai, openai_compatible)' do
+    # Speech is another question than embeddings and has a rule of its own below.
+    it 'accepts every chat and embedding purpose for embedding-capable providers (openai, openai_compatible)' do
       %w[openai openai_compatible].each do |provider|
-        AiCredentialPricing::PURPOSES.each do |purpose|
+        %w[chat embedding both].each do |purpose|
           credential = build(:ai_credential, provider: provider, purpose: purpose)
           expect(credential).to be_valid, "Expected #{provider} + #{purpose} to be valid"
         end
       end
     end
 
-    it 'accepts every purpose for google (embedding-capable via the 1536-truncated gemini-embedding-001)' do
-      AiCredentialPricing::PURPOSES.each do |purpose|
+    it 'accepts every one of them for google (embedding-capable via the 1536-truncated gemini-embedding-001)' do
+      %w[chat embedding both].each do |purpose|
         credential = build(:ai_credential, :google, purpose: purpose)
         expect(credential).to be_valid, "Expected google + #{purpose} to be valid"
       end
@@ -549,18 +550,87 @@ RSpec.describe AiCredential, type: :model do
   describe 'purpose' do
     it 'accepts every value in the PURPOSES whitelist (iterates the constant, not literals)' do
       described_class::PURPOSES.each do |p|
-        expect(build(:ai_credential, purpose: p)).to be_valid, "expected purpose #{p.inspect} to be valid"
+        credential = p == 'speech' ? build(:ai_credential, :speech) : build(:ai_credential, purpose: p)
+        expect(credential).to be_valid, "expected purpose #{p.inspect} to be valid"
       end
     end
 
-    it 'pins the whitelist to exactly [chat, embedding, both] (shrinking it must break a test)' do
-      expect(described_class::PURPOSES).to eq(%w[chat embedding both])
+    it 'pins the whitelist to exactly [chat, embedding, both, speech] (shrinking it must break a test)' do
+      expect(described_class::PURPOSES).to eq(%w[chat embedding both speech])
     end
 
     it 'rejects an unknown purpose' do
       credential = build(:ai_credential, purpose: 'vision')
       expect(credential).not_to be_valid
       expect(credential.errors[:purpose]).to be_present
+    end
+  end
+
+  # Live speech recognition speaks a protocol of its own, so only a service this
+  # code knows can be stored, and never as the default of a provider: the chat of
+  # every organisation without a package resolves to that row.
+  [described_class, Admin::AiCredential].each do |model|
+    describe "purpose speech on #{model}" do
+      let(:attributes) { attributes_for(:ai_credential, :speech) }
+
+      def errors_of(record)
+        record.validate
+        record.errors.details.transform_values { |details| details.pluck(:error) }
+      end
+
+      it 'is stored for Mistral and for OpenAI, and for no other address' do
+        expect(errors_of(model.new(**attributes))).to eq({})
+        expect(errors_of(model.new(**attributes, provider: 'openai', api_base: nil))).to eq({})
+
+        [{ api_base: 'https://llm.example.com/v1' }, { api_base: 'https://api.mistral.ai.example.com/v1' },
+         { provider: 'anthropic', api_base: nil }].each do |elsewhere|
+          expect(errors_of(model.new(**attributes, **elsewhere))[:purpose]).to include(:speech_service_unknown), elsewhere.inspect
+        end
+      end
+
+      it 'is never the default of a provider' do
+        expect(errors_of(model.new(**attributes, active: true))).to eq(active: [:speech_is_no_default])
+      end
+
+      it 'needs the price of an hour of audio where it counts against the budget, and no price per token' do
+        expect(errors_of(model.new(**attributes, audio_cost_per_hour_cents: nil)).keys).to eq([:audio_cost_per_hour_cents])
+        expect(errors_of(model.new(**attributes, audio_cost_per_hour_cents: nil, included_in_quota: false))).to eq({})
+      end
+
+      it 'serves the microphone and neither the chat nor the search' do
+        credential = model.new(**attributes)
+
+        expect(%i[chat embedding speech].select { |lane| credential.usable_for?(lane) }).to eq([:speech])
+        expect(%i[chat embedding speech].select { |lane| model.new(**attributes, enabled: false).usable_for?(lane) }).to eq([])
+      end
+    end
+  end
+
+  describe '.for_speech' do
+    it 'lists the enabled speech credentials, oldest first, and nothing else' do
+      newer = create(:ai_credential, :speech, created_at: 1.day.ago)
+      older = create(:ai_credential, :speech, created_at: 2.days.ago)
+      create(:ai_credential, :speech, enabled: false)
+      create(:ai_credential, :active)
+
+      expect(described_class.for_speech).to eq([older, newer])
+    end
+  end
+
+  describe 'EU_SPEECH_PRESETS' do
+    it 'builds a valid credential of an EU company on a pinned model from every preset' do
+      expect(described_class::EU_SPEECH_PRESETS).to be_frozen
+      described_class::EU_SPEECH_PRESETS.each do |key, preset|
+        credential = build(:ai_credential, :not_metered, provider: 'openai_compatible', access_token: 'eu-preset-test-token', **preset)
+
+        expect(credential).to be_valid, "#{key}: #{credential.errors.full_messages.join(', ')}"
+        expect(preset).to include(region: 'eu', company_domicile: 'eu', purpose: 'speech')
+        expect(preset[:default_model]).not_to end_with('-latest')
+      end
+    end
+
+    it 'takes no key of a chat preset' do
+      expect(described_class::EU_PRESETS.size).to eq(described_class::EU_CHAT_PRESETS.size + described_class::EU_SPEECH_PRESETS.size)
     end
   end
 
