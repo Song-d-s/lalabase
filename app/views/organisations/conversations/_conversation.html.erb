@@ -110,6 +110,7 @@
     <%= render 'organisations/conversations/alone', conversation: conversation, alone: alone %>
     <%= render 'organisations/conversations/composer', conversation: conversation, seen_up_to: newest&.id,
                                                         after: newest&.position, body: '', error: nil,
-                                                        viewport_mode: viewport_mode, alone: alone %>
+                                                        viewport_mode: viewport_mode, alone: alone,
+                                                        autofocus: in_lane && panel.nil? && !alone %>
   </div>
 </div>
