@@ -345,6 +345,7 @@ jobs:
           spec/requests/session_handoff_spec.rb
           spec/requests/admin/admin_only_gate_spec.rb
           spec/requests/admin/dashboard_spec.rb
+          spec/requests/admin/organisation_settings_spec.rb
           spec/requests/admin/organisations_spec.rb
           spec/requests/admin/prompt_personas_spec.rb
           spec/requests/admin/users_show_spec.rb
@@ -544,6 +545,7 @@ jobs:
           spec/helpers/inbox_helper_spec.rb
           spec/system/inbox_spec.rb
           spec/system/all_inboxes_spec.rb
+          spec/system/admin_organisations_spec.rb
           spec/system/all_people_spec.rb
           spec/system/all_people_merge_spec.rb
           spec/system/all_people_card_spec.rb

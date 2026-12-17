@@ -1,0 +1,56 @@
+<%# locals: (form:, ledger:) %>
+<% state = ai_quota_state(form.object, ledger) %>
+<% history = ledger.history %>
+<section class="section">
+  <h3><%= t('.usage', month: l(history.last[:month], format: '%B')) %></h3>
+  <p id="org-usage"><%= t('.used', used: number_with_delimiter(ledger.used), limit: number_with_delimiter(ledger.hard_limit)) %></p>
+  <%# The bar shows the combined limit including the buffer, so it uses the same denominator as the text. %>
+  <% percent = ledger.hard_exhausted? ? 100 : (ledger.used * 100.0 / ledger.hard_limit).round(1) %>
+  <div id="org-meter" class="<%= 'full' if state == :exhausted %>" aria-hidden="true"><i style="width: <%= percent %>%"></i></div>
+  <p id="org-cap" class="hint">
+    <% if state == :off %>
+      <%= t('.disabled') %>
+    <% elsif state == :exhausted %>
+      <%= t('.exhausted') %>
+    <% elsif state == :grace %>
+      <%= t('.in_buffer', remaining: number_with_delimiter(ledger.hard_limit - ledger.used)) %>
+    <% else %>
+      <%= t('.remaining', remaining: number_with_delimiter(ledger.hard_limit - ledger.used)) %>
+    <% end %>
+  </p>
+</section>
+<section class="section">
+  <h3><%= t('.monthly_limit') %></h3>
+  <div class="budget">
+    <% fields = { budget: [:ai_quota_credits_override, :ai_quota_monthly_credits],
+                  buffer: [:ai_quota_buffer_override, :ai_quota_grace_buffer_credits] } %>
+    <% fields.each do |key, (attribute, setting)| %>
+      <% original = form.object.attribute_in_database(attribute) %>
+      <%# Without an override the ledger already read the system default. %>
+      <% default = original.nil? ? ledger.public_send(key) : SystemSetting.public_send(setting) %>
+      <label class="field" for="org-<%= key %>">
+        <span><%= t(".#{key}") %></span>
+        <%= form.number_field attribute, id: "org-#{key}", min: 0, max: Organisation::MAX_QUOTA_CREDITS, step: 1,
+                                         inputmode: 'numeric', placeholder: t('.standard', value: number_with_delimiter(default)),
+                                         aria: { describedby: 'org-hint' },
+                                         data: { default: default, original: original.to_s } %>
+      </label>
+    <% end %>
+  </div>
+  <p id="org-hint" class="hint"><%= t('.hint') %></p>
+  <p id="org-limit" aria-live="polite" data-current-label="<%= t('.limit', limit: '%{limit}') %>"
+     data-pending-label="<%= t('.pending', limit: '%{limit}') %>" data-invalid-label="<%= t('.invalid') %>">
+    <%= t('.limit', limit: number_with_delimiter(ledger.hard_limit)) %>
+  </p>
+</section>
+<details id="org-history">
+  <summary><%= t('.history') %></summary>
+  <dl class="details" id="org-previous">
+    <% history.reverse.drop(1).each do |row| %>
+      <div>
+        <dt><%= l(row[:month], format: :month_year) %></dt>
+        <dd><%= t('.credits', value: number_with_delimiter(row[:used])) %></dd>
+      </div>
+    <% end %>
+  </dl>
+</details>

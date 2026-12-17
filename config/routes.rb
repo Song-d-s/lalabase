@@ -14,6 +14,8 @@ Rails.application.routes.draw do
     resources :organisations, only: %i[index show update] do
       member do
         get :roles
+        get :panel
+        patch :update_settings
         patch :toggle_code_indexing # operator flips whether repositories are indexed
         patch :toggle_assistant    # operator flips the per-org assistant (S3a, §13-2)
         patch :toggle_data_import  # operator flips the per-org CodebaseHQ import

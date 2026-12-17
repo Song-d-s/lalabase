@@ -1,0 +1,93 @@
+<%# locals: (organisation:, routing:, ledger:, saved:) %>
+<% features = organisation_feature_attributes %>
+<% active = features.filter_map { |key, attribute| key if organisation.attribute_in_database(attribute) } %>
+<% quota_error = organisation.errors.include?(:ai_quota_credits_override) || organisation.errors.include?(:ai_quota_buffer_override) %>
+<% close_data = { action: 'click->admin-organisations#close', turbo_frame: '_top' } %>
+<aside id="org-panel" class="org-panel" tabindex="-1" aria-labelledby="org-name" data-admin-organisations-target="panel"
+       data-id="<%= organisation.id %>" data-name="<%= organisation.name %>" data-features="<%= active.join(' ') %>" data-saved="<%= saved %>">
+  <%= link_to admin_organisations_path, id: 'org-back', class: 'plain', data: close_data do %>
+    <i class="bi bi-chevron-left" aria-hidden="true"></i><%= t('buttons.back_to_list') %>
+  <% end %>
+  <header class="flex">
+    <div class="avatar" aria-hidden="true"><%= organisation.name.first.upcase %></div>
+    <div>
+      <h2 id="org-name"><%= organisation.name %></h2>
+      <p class="meta"><%= t('organisations.index.members_count', count: organisation.memberships.size) %> · <%= t('.since', date: l(organisation.created_at.to_date)) %></p>
+    </div>
+    <%= link_to admin_organisations_path, id: 'org-close', class: 'icon', data: close_data,
+                                          title: t('.close'), aria: { label: t('.close') } do %>
+      <i class="bi bi-x-lg" aria-hidden="true"></i>
+    <% end %>
+  </header>
+  <% if organisation.errors.any? %>
+    <ul class="warn" id="org-errors" role="alert">
+      <% organisation.errors.full_messages.each do |message| %>
+        <li><%= message %></li>
+      <% end %>
+    </ul>
+  <% end %>
+  <div class="tabs" role="tablist" aria-labelledby="org-name">
+    <button type="button" id="org-overviewTab" role="tab" aria-controls="org-overview"
+            aria-selected="<%= !quota_error %>" tabindex="<%= quota_error ? -1 : 0 %>"
+            data-action="click->admin-organisations#tab"><%= t('.overview') %></button>
+    <button type="button" id="org-quotaTab" role="tab" aria-controls="org-quota"
+            aria-selected="<%= quota_error %>" tabindex="<%= quota_error ? 0 : -1 %>"
+            data-action="click->admin-organisations#tab"><%= t('.quota') %></button>
+  </div>
+  <%= form_with model: organisation, url: update_settings_admin_organisation_path(organisation),
+                method: :patch, id: 'org-edit', html: { novalidate: true },
+                data: { action: 'input->admin-organisations#refresh submit->admin-organisations#submit formdata->admin-organisations#prune' } do |form| %>
+    <div id="org-scroll">
+      <%= tag.div id: 'org-overview', role: 'tabpanel', aria: { labelledby: 'org-overviewTab' }, hidden: quota_error do %>
+        <section class="section">
+          <h3><%= t('.features') %></h3>
+          <div id="org-switches">
+            <% features.each do |key, attribute| %>
+              <% label = organisation_column_label(key) %>
+              <label class="switch" for="org-<%= key %>">
+                <span><%= label %><small id="org-hint-<%= key %>"><%= t(".hints.#{key}") %></small></span>
+                <%= form.check_box attribute, id: "org-#{key}", role: 'switch', data: { original: active.include?(key) ? 1 : 0 },
+                                              aria: { label: label, describedby: "org-hint-#{key}" } %>
+                <span class="track" aria-hidden="true"><i class="bi bi-check"></i></span>
+              </label>
+            <% end %>
+          </div>
+        </section>
+        <section class="section">
+          <h3><%= t('.chat') %></h3>
+          <dl class="details" id="org-routing">
+            <div><dt><%= t('.access') %></dt><dd><%= organisation_access(routing.source) %></dd></div>
+            <% if routing.label.present? %>
+              <div><dt><%= t('.provider') %></dt><dd><%= routing.label %></dd></div>
+            <% end %>
+            <% unless routing.source == :none %>
+              <div><dt><%= t('.model') %></dt><dd><%= routing.model.presence || t('admin.organisations.ai_routing.model_default') %></dd></div>
+            <% end %>
+            <% if routing.package %>
+              <div><dt><%= t('.sources.package') %></dt><dd><%= routing.package.name %></dd></div>
+            <% end %>
+            <% if routing.tier&.label.present? %>
+              <div><dt><%= t('.tier') %></dt><dd><%= routing.tier.label %></dd></div>
+            <% end %>
+          </dl>
+          <% if routing.broken %>
+            <p class="warn" id="org-warning"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i><%= t('.unavailable') %></p>
+          <% end %>
+          <%= link_to admin_organisation_path(organisation), id: 'org-details', class: 'plain', data: { turbo_frame: '_top' } do %>
+            <%= t('.details') %><i class="bi bi-chevron-right" aria-hidden="true"></i>
+          <% end %>
+        </section>
+      <% end %>
+      <%= tag.div id: 'org-quota', role: 'tabpanel', aria: { labelledby: 'org-quotaTab' }, hidden: !quota_error do %>
+        <%= render 'panel_quota', form: form, ledger: ledger %>
+      <% end %>
+    </div>
+    <footer class="flex" id="org-save">
+      <span role="status" id="org-saveStatus" data-change="<%= t('admin.organisations.directory.change') %>"
+            data-changes="<%= t('admin.organisations.directory.changes') %>"
+            data-failure="<%= t('admin.organisations.directory.failure') %>"><%= t('.saved') if saved %></span>
+      <button type="button" class="plain" id="org-revert" data-action="click->admin-organisations#revert"><%= t('.revert') %></button>
+      <button type="submit" class="primary"><%= t('buttons.save') %></button>
+    </footer>
+  <% end %>
+</aside>

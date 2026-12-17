@@ -146,27 +146,43 @@ RSpec.describe 'Admin::Organisations project-chat toggle', type: :request do
     end
   end
 
-  describe 'GET /admin/organisations (the toggle column)' do
-    it 'renders the state badge + toggle button targeting the toggle route' do
-      organisation.update!(code_indexing_enabled: true)
+  describe 'GET /admin/organisations (the directory)' do
+    it 'summarises independent features in four default columns and opens the editor without inline switches' do
+      organisation.update!(code_indexing_enabled: true, assistant_enabled: true)
+      ActsAsTenant.with_tenant(organisation) { create(:membership, organisation: organisation) }
       log_in_admin
       get admin_organisations_path
 
-      expect(response.body).to include(I18n.t('admin.organisations.index.code_indexing_on'))     # badge reflects state
-      expect(response.body).to include(I18n.t('admin.organisations.index.toggle_code_indexing')) # button label
-      expect(response.body).to include(toggle_code_indexing_admin_organisation_path(organisation)) # targets route
+      doc = Nokogiri::HTML(response.body)
+      expect(doc.at_css('#org-title').text).to eq(I18n.t('admin.organisations.index.title'))
+      row = doc.at_css("tr[data-id='#{organisation.id}']")
+      expect(row.at_css('td[data-column="members"]').text).to eq('1')
+      expect(row.css('td[data-column]:not([hidden])').map { |cell| cell['data-column'] }).to eq(%w[name members source features])
+      expect(row.at_css('td[data-column="features"]').text).to eq('Code-Index, Assistent')
+      expect(row.at_css('td[data-column="imports"]').text).to eq('Aus')
+      expect(row.css('button, form, input')).to be_empty
+      expect(row.at_css('a[data-turbo-frame="admin_organisation_panel"]')['href']).to eq(panel_admin_organisation_path(organisation))
     end
 
-    # The route path is the only UNIQUE needle here: both flags render the same
-    # "An"/"Umschalten" wording, so asserting on the label alone would pass while
-    # the column pointed at the wrong switch.
-    it 'renders a second switch for the data-import flag targeting its own route' do
-      organisation # the row has to exist BEFORE the page is fetched
+    it 'keeps the editor accessible when the row link is opened in its own tab' do
+      log_in_admin
+      get panel_admin_organisation_path(organisation)
+
+      expect(response).to have_http_status(:ok)
+      doc = Nokogiri::HTML(response.body)
+      expect(doc.at_css('head meta[name="viewport"]')).to be_present
+      expect(doc.at_css('[data-standalone="true"] #org-name').text).to eq(organisation.name)
+      expect(doc.at_css('#org-details')['href']).to eq(admin_organisation_path(organisation))
+    end
+
+    it 'keeps the import flag independent and marks a missing AI connection beside the name' do
+      organisation.update!(data_import_enabled: true)
       log_in_admin
       get admin_organisations_path
 
-      expect(response.body).to include(toggle_data_import_admin_organisation_path(organisation))
-      expect(response.body).to include(I18n.t('admin.organisations.index.table.data_import'))
+      row = Nokogiri::HTML(response.body).at_css("tr[data-id='#{organisation.id}']")
+      expect(row.at_css('td[data-column="features"]').text).to eq('Datenimport')
+      expect(row.at_css('td[data-column="name"] .warn').text).to include(I18n.t('admin.organisations.directory.broken'))
     end
   end
 
@@ -181,7 +197,7 @@ RSpec.describe 'Admin::Organisations project-chat toggle', type: :request do
 
       expect(response.body).to include('OpenAI (GPT)')
       expect(response.body).to include('gpt-5')
-      expect(response.body).to include(I18n.t('admin.organisations.ai_routing.source_system'))
+      expect(Nokogiri::HTML(response.body).at_css('td[data-column="source"]').text).to eq('System')
     end
 
     # The defect this column exists for: a curated org brought no token, so the
@@ -196,11 +212,13 @@ RSpec.describe 'Admin::Organisations project-chat toggle', type: :request do
       get admin_organisations_path
 
       expect(response.body).to include('Mistral (EU)')
-      expect(response.body).to include(I18n.t('admin.organisations.ai_routing.source_package'))
+      doc = Nokogiri::HTML(response.body)
+      expect(doc.at_css('td[data-column="source"]').text).to eq('Paket')
+      counts = doc.css('.distribution div').to_h { |item| [item.at_css('dt').text, item.at_css('dd').text.strip] }
+      expect(counts).to include('Paket' => '1', 'System' => '0')
+
+      get panel_admin_organisation_path(organisation), headers: { 'Turbo-Frame' => 'admin_organisation_panel' }
       expect(response.body).to include(package.name)
-      # The stats card splits the non-BYOK remainder by where it routes.
-      expect(response.body).to include(I18n.t('admin.organisations.index.stats.routing_split',
-                                              package: 1, system: 0))
     end
 
     it 'no longer renders the domain and subdomain columns' do
@@ -325,18 +343,6 @@ RSpec.describe 'Admin::Organisations project-chat toggle', type: :request do
       patch toggle_assistant_admin_organisation_path(organisation)
 
       expect(organisation.reload.code_indexing_enabled).to be(false)
-    end
-  end
-
-  describe 'GET /admin/organisations (the assistant toggle column)' do
-    it 'renders the state badge + toggle button targeting the assistant route' do
-      organisation.update!(assistant_enabled: true)
-      log_in_admin
-      get admin_organisations_path
-
-      expect(response.body).to include(I18n.t('admin.organisations.index.assistant_on'))
-      # The route path is the only UNIQUE needle (same wording as the other flags).
-      expect(response.body).to include(toggle_assistant_admin_organisation_path(organisation))
     end
   end
 
