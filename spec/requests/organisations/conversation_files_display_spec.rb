@@ -310,13 +310,13 @@ RSpec.describe 'The files of a message on the page', :ci_guard, type: :request d
       end
     end
 
-    it 'say how many files a message without a text has, with who sent it' do
+    it 'show the file count without repeating the other person and mark files the reader sent' do
       send_files(io_file('a', 'geheim.txt'))
       as(reader)
-      expect(last_lines).to eq(['Ada Autorin: 1 Datei'] * 2)
+      expect(last_lines).to eq(['1 Datei'] * 2)
 
       send_files(io_file('a', 'geheim.txt'), io_file(png, 'geheim.png', 'image/png'))
-      expect(last_lines).to eq(['Ada Autorin: 2 Dateien'] * 2)
+      expect(last_lines).to eq(['2 Dateien'] * 2)
       expect(response.body).not_to include('geheim')
 
       as(author, language: 'en')
@@ -327,25 +327,25 @@ RSpec.describe 'The files of a message on the page', :ci_guard, type: :request d
       send_files(io_file('a', 'geheim.txt'), body: 'Hier die Liste.')
       as(reader)
 
-      expect(last_lines).to eq(['Ada Autorin: Hier die Liste.'] * 2)
+      expect(last_lines).to eq(['Hier die Liste.'] * 2)
     end
 
     it 'say that files were taken back once none is left, and count those that are' do
       one = send_files(io_file('a', 'geheim.txt'))
       take_back(one, 1)
       as(reader)
-      expect(last_lines).to eq(['Ada Autorin: Datei entfernt'] * 2)
+      expect(last_lines).to eq(['Datei entfernt'] * 2)
       as(reader, language: 'en')
-      expect(last_lines).to eq(['Ada Autorin: File removed'] * 2)
+      expect(last_lines).to eq(['File removed'] * 2)
 
       three = send_files(io_file('a', 'x.txt'), io_file('b', 'y.txt'), io_file('c', 'z.txt'))
       take_back(three, 2)
       as(reader)
-      expect(last_lines).to eq(['Ada Autorin: 1 Datei'] * 2)
+      expect(last_lines).to eq(['1 Datei'] * 2)
       take_back(three, 1)
-      expect(last_lines).to eq(['Ada Autorin: 3 Dateien entfernt'] * 2)
+      expect(last_lines).to eq(['3 Dateien entfernt'] * 2)
       as(reader, language: 'en')
-      expect(last_lines).to eq(['Ada Autorin: 3 files removed'] * 2)
+      expect(last_lines).to eq(['3 files removed'] * 2)
     end
 
     it 'have no line for a conversation without a message' do

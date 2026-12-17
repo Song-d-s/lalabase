@@ -293,17 +293,30 @@ module ConversationsHelper
     }
   end
 
-  # "Du: ..." or "<name>: ...": the newest message of a conversation as a list names it
-  # under the conversation, nil without a text and without a file. One wording for every
-  # list that does (today the list of the conversations; the line itself is read by
-  # Conversations::LastMessages). An author whose account was erased is no longer
-  # loaded: viewer_display_name names them as unknown, as the conversation's page does.
-  def conversation_last_line(text:, author:, own:, organisation_id:, files_count: 0, withdrawn_files_count: 0)
-    text = text.presence || conversation_files_words(files_count, withdrawn_files_count)
-    return if text.blank?
+  # Keep the names in avatar order. The conversation itself still names everyone.
+  def conversation_row_names(people, organisation_id)
+    names = people.pictured.map { |person| conversation_person_name(person, organisation_id) }
+    names << t('views.organisations.conversations.index.more_people', count: people.remaining) if people.remaining.positive?
+    names.to_sentence
+  end
 
-    who = own ? t('views.organisations.conversations.shared.you') : conversation_person_name(author, organisation_id)
+  # Only omit the author when the row already names that one person. In
+  # particular, a former participant's last post still needs attribution.
+  def conversation_last_line(message, people, organisation_id)
+    return unless message
+
+    text = message.text.presence || conversation_files_words(message.files_count, message.withdrawn_files_count)
+    return if text.blank?
+    return text if people.sole_counterpart?(message.author)
+
+    who = message.own ? t('views.organisations.conversations.shared.you') : conversation_person_name(message.author, organisation_id)
     t('views.organisations.notifications.item.conversation_last_line', author: who, text: text)
+  end
+
+  def conversation_compact_time(time)
+    return l(time, format: :clock) if time.today?
+
+    l(time.to_date, format: time.year == Date.current.year ? :short : :default)
   end
 
   # What a list says of a message without a text: how many files it has, or that they
