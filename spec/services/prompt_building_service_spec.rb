@@ -84,6 +84,15 @@ RSpec.describe PromptBuildingService do
       expect(included).to eq(described_class::RELEVANT_FRAGMENTS_LIMIT)
     end
 
+    it 'asks in English for a person who reads English' do
+      embedded_fragment(query_vector, 'Reproduktionsschritte fuer den Login-Bug')
+
+      prompt = I18n.with_locale(:en) { prompt_for }
+      expect(prompt).to include('Context:')
+      expect(prompt).not_to include('Kontext:')
+      expect(prompt).to include('Reproduktionsschritte fuer den Login-Bug')
+    end
+
     it 'yields an empty context section when nothing is embedded (no crash)' do
       prompt = prompt_for
       expect(prompt).to include('Kontext:')

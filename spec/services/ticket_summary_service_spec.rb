@@ -180,6 +180,20 @@ RSpec.describe TicketSummaryService do
         end
       end
 
+      # A reader of English gets the English instructions, with the same rule against
+      # repetition: the sentence stands in both files, and each is pinned.
+      it 'builds the prompt in English for a person who reads English' do
+        I18n.with_locale(:en) { service.call }
+
+        expect(provider).to have_received(:chat) do |messages:, **|
+          prompt = messages.first[:content]
+          expect(prompt).to start_with('We have the following initial statement: ')
+          expect(prompt).to include("heading 'Modification'")
+          expect(prompt).to include('in English')
+          expect(prompt).to include('Avoid duplicate information')
+        end
+      end
+
       # Replaces "requests the task-specific model with the pinned parameters".
       # The model is now resolved by the factory precedence (org.preferred_chat_model
       # > credential.default_model > provider constant); passing one from here would

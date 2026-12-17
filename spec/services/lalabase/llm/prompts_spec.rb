@@ -21,7 +21,7 @@ RSpec.describe Lalabase::Llm::Prompts do
   let(:language_named) { { de: /\b(Deutsch|deutsch)\b/, en: /\bEnglish\b/ } }
 
   it 'asks for the language of the person who asked, whatever the language of the source' do
-    %i[de en].each do |language|
+    I18n.available_locales.each do |language|
       I18n.with_locale(language) do
         written_for_people.each do |key, values|
           expect(described_class.text(key, **values.index_with('x'))).to match(language_named.fetch(language)), "#{key} in #{language}"
@@ -38,6 +38,12 @@ RSpec.describe Lalabase::Llm::Prompts do
       expect(german).not_to match(language_named[:en]), key
       expect(english).not_to match(language_named[:de]), key
     end
+  end
+
+  # A job nobody started (a recurring one, a webhook) carries no language of a person.
+  it 'asks in German where nobody asked' do
+    expect(described_class.language).to eq(:de)
+    expect(described_class.text('ticket_summary.instructions')).to match(language_named[:de])
   end
 
   it 'leaves the language of the request alone' do

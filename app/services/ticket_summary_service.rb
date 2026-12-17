@@ -117,7 +117,7 @@ class TicketSummaryService
   # answered with a 400 on an unknown field — the same defect class as the model
   # literal, only with a different status code. top_p: 1 and frequency_penalty: 0.0
   # were the OpenAI defaults anyway (no-ops); presence_penalty: 0.6 WAS behavioural,
-  # so its intent moved into the prompt itself ("keine doppelten Informationen") —
+  # so its intent moved into the prompt itself ("Vermeide doppelte Informationen") —
   # the same place the sibling services keep it. A vendor knob that only takes
   # effect at one provider is the weaker version of the same instruction: as a
   # sentence it survives the switch AND reaches the other providers for the first
@@ -143,11 +143,12 @@ class TicketSummaryService
 
   # The wording lives in config/locales/prompts.*.yml; its language is decided in Prompts.
   #
-  # ONE sentence there ("Avoid duplicate information ...") carries what
-  # presence_penalty: 0.6 used to do — see #request_summary. That knob only ever reached
-  # OpenAI; as a sentence the instruction survives a provider switch AND reaches the
-  # other providers. Pinned in the spec's prompt example, because an unguarded string
-  # would make the whole trade deletable without a red test.
+  # ONE sentence there, in each language ("Vermeide doppelte Informationen ...", "Avoid
+  # duplicate information ..."), carries what presence_penalty: 0.6 used to do — see
+  # #request_summary. That knob only ever reached OpenAI; as a sentence the instruction
+  # survives a provider switch AND reaches the other providers. Pinned in both languages
+  # in the spec's prompt examples, because an unguarded string would make the whole trade
+  # deletable without a red test.
   def build_prompt
     prompt = [Lalabase::Llm::Prompts.text('ticket_summary.opening'), ticket.content.to_plain_text, "\n",
               Lalabase::Llm::Prompts.text('ticket_summary.conversation'), "\n"]
