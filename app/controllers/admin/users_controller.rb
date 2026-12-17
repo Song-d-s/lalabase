@@ -6,7 +6,7 @@
 # Handles administrative operations for user management in the admin backend.
 #
 # Features:
-# - List all users with filtering by active/inactive status
+# - List all users, edit one in the panel beside the list
 # - Create new users with associated organizations
 # - Toggle user active/inactive status
 #
@@ -25,31 +25,37 @@ module Admin
     # ==========================================================================
     # GET /admin/users
     # ==========================================================================
-    # Displays a paginated list of all users with optional status filtering.
+    # Every account with its organisations. Search, filters, order and pages
+    # work on this one answer in the browser (app/views/admin/directory).
     #
-    # Query Parameters:
-    # - status: 'active' | 'inactive' | nil (all users)
-    #
-    # View Variables:
-    # - @users: Filtered and ordered collection of users
+    # Reads through Admin::User, which has no tenant. The Lalabase system
+    # account (onboarding seed actor) and deleted accounts are no rows here.
     # ==========================================================================
     def index
-      # Use Admin::User model which operates without tenant restrictions.
-      # The Lalabase system account (onboarding seed actor) is not a real user
-      # and stays out of the admin listing entirely.
-      @users = Admin::User.without_system
+      @users = Admin::User.listed.with_memberships.ordered_by_creation.to_a
+      @deleted_count = Admin::User.without_system.where.not(deleted_at: nil).count
+    end
 
-      # Apply status filter based on query parameter
-      # This allows admins to quickly view only active or inactive users
-      case params[:status]
-      when 'active'
-        @users = @users.active    # Uses Admin::User.active scope
-      when 'inactive'
-        @users = @users.inactive  # Uses Admin::User.inactive scope
+    # GET /admin/users/:id/panel
+    def panel
+      @user = find_listed_user
+      render_panel
+    end
+
+    # ==========================================================================
+    # PATCH /admin/users/:id
+    # ==========================================================================
+    # The switch of the panel. It sends the state it should have, so a save that
+    # arrives twice never turns it back (toggle_active does).
+    # ==========================================================================
+    def update
+      @user = find_listed_user
+      saved = save_active(params.expect(user: [:active])[:active])
+      if saved && !turbo_frame_request?
+        redirect_to admin_users_path, notice: t('admin.users.directory.saved', name: @user.display_name)
+      else
+        render_panel(written: saved, errors: @user.errors.full_messages, notice: (t('admin.directory.saved') if saved))
       end
-
-      # Order by creation date for consistent display
-      @users = @users.ordered_by_creation
     end
 
     # ==========================================================================
@@ -318,7 +324,10 @@ module Admin
       membership = @user.memberships.find(params[:membership_id])
       service = RemoveMembershipService.new(membership: membership, admin: current_user)
 
-      if service.call
+      removed = service.call
+      return render_panel_after_removal(membership, removed, service.errors) if turbo_frame_request?
+
+      if removed
         notice = t('flash.admin.users.membership_removed', email: @user.email, org_name: membership.organisation.name)
         notice += t('flash.admin.users.deletion_recommended') if service.target_user.deletion_recommended?
         redirect_to admin_user_path(@user), notice: notice
@@ -330,6 +339,38 @@ module Admin
     end
 
     private
+
+    # ==========================================================================
+    # The panel beside the list
+    # ==========================================================================
+    def find_listed_user
+      Admin::User.listed.with_memberships.find(params[:id])
+    end
+
+    # written: the request changed something, so the answer brings the row of the
+    # list along. Errors answer 422 and keep the list as it is.
+    def render_panel(written: false, errors: [], notice: nil, open_tab: nil)
+      sign_ins = ::User.find(@user.id)
+      @panel = { user: @user, written: written, errors: errors, notice: notice, open_tab: open_tab,
+                 last_login: sign_ins.last_login_at, failed_logins: sign_ins.failed_login_count(since: 24.hours.ago) }
+      render :panel, formats: [:html], layout: !turbo_frame_request?, status: errors.any? ? :unprocessable_content : :ok
+    end
+
+    def render_panel_after_removal(membership, removed, errors)
+      @user = find_listed_user
+      render_panel(written: removed, errors: errors, open_tab: :organisations,
+                   notice: (t('admin.users.directory.removed', organisation: membership.organisation.name) if removed))
+    end
+
+    # Only what this form writes is checked: an account with an old blank name
+    # must still be possible to switch off. Rails casts almost any text to true,
+    # so a malformed value is refused here and never activates an account.
+    def save_active(value)
+      @user.active = { '1' => true, '0' => false }[value.to_s]
+      @user.validate
+      (@user.errors.attribute_names - [:active]).each { |name| @user.errors.delete(name) }
+      @user.errors.empty? && @user.save!(validate: false)
+    end
 
     # ==========================================================================
     # Deletion Confirmation

@@ -350,6 +350,7 @@ jobs:
           spec/requests/admin/prompt_personas_spec.rb
           spec/requests/admin/users_show_spec.rb
           spec/requests/admin/users_membership_removal_spec.rb
+          spec/requests/admin/users_directory_spec.rb
           spec/requests/admin/system_settings_push_delivery_spec.rb
           spec/requests/admin/without_operator_extensions_spec.rb
           spec/requests/api/mcp_spec.rb
@@ -547,6 +548,7 @@ jobs:
           spec/system/inbox_spec.rb
           spec/system/all_inboxes_spec.rb
           spec/system/admin_organisations_spec.rb
+          spec/system/admin_users_spec.rb
           spec/system/all_people_spec.rb
           spec/system/all_people_merge_spec.rb
           spec/system/all_people_card_spec.rb

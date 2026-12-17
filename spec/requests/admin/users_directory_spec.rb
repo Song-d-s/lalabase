@@ -1,0 +1,286 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+# GET /admin/users, the panel beside the list (GET :id/panel) and what it saves
+# (PATCH :id, DELETE :id/membership/:membership_id from the frame).
+RSpec.describe 'Admin::Users directory', :ci_guard, type: :request do
+  let(:operator) { create(:beuser) }
+  let(:person) { create(:user, first_name: 'Clara', last_name: 'Voss', email: 'clara@example.com') }
+  let(:frame) { { 'Turbo-Frame' => Admin::DirectoryHelper::DIRECTORY_FRAME } }
+
+  before do
+    post admin_log_in_path, params: { email: operator.email, password: operator.password }
+    expect(response).to redirect_to(admin_dashboard_path)
+  end
+
+  def join(user, name, role: 'Projektleitung', active: true)
+    organisation = create(:organisation, name: name)
+    ActsAsTenant.with_tenant(organisation) do
+      role = role == :admin ? organisation.find_or_create_account_admin_role : create(:role, organisation: organisation, title: role)
+      create(:membership, user: user, organisation: organisation, role: role, active: active)
+    end
+  end
+
+  def page
+    Nokogiri::HTML(response.body)
+  end
+
+  def row(user)
+    page.at_css("tr[data-id='#{user.id}']")
+  end
+
+  def cell(user, column)
+    row(user).at_css("td[data-column='#{column}']")
+  end
+
+  def save(user, value)
+    patch admin_user_path(user), params: { user: { active: value } }, headers: frame
+  end
+
+  describe 'the list' do
+    it 'shows name, address, organisations, state and the last visit' do
+      join(person, 'Werkstatt Nord')
+      join(person, 'Atelier Birke', role: 'Buchhaltung', active: false)
+      person.update!(last_seen_at: 3.hours.ago)
+
+      get admin_users_path
+
+      expect(response).to have_http_status(:ok)
+      expect(row(person).at_css('.dir-link').text.squish).to eq('CV Clara Voss clara@example.com')
+      expect(row(person)['data-search']).to eq('Clara Voss clara@example.com')
+      expect(cell(person, :organisations).text).to eq('Atelier Birke +1')
+      expect(cell(person, :organisations).at_css('span')['title']).to eq('Werkstatt Nord')
+      expect(cell(person, :status).text).to eq('Aktiv')
+      expect(cell(person, :seen).text).to eq('vor etwa 3 Stunden')
+      expect(cell(person, :roles).text).to eq('Buchhaltung, Projektleitung')
+      expect(page.at_css('#dir-count').text).to eq(Admin::User.listed.count.to_s)
+      expect(page.css('[hidden][data-column]').pluck('data-column').uniq).to match_array(%w[roles created language])
+    end
+
+    it 'names the date of an older visit, and says when there was none' do
+      person.update!(last_seen_at: Time.zone.local(2026, 3, 4, 12))
+      newcomer = create(:user, last_seen_at: nil)
+
+      get admin_users_path
+
+      expect(cell(person, :seen).text).to eq('04.03.2026')
+      expect(cell(newcomer, :seen).text).to eq('Noch nie')
+      expect(cell(newcomer, :seen)['data-sort']).to eq('0')
+      expect(cell(newcomer, :organisations).text).to eq('Keine')
+      expect(row(newcomer)['data-filter-organisation']).to eq('none')
+    end
+
+    it 'says what is out of the ordinary about an account, and finds it by each of it' do
+      locked = create(:user, locked_at: 5.minutes.ago)
+      unlocked = create(:user, locked_at: 2.days.ago)
+      unconfirmed = create(:user)
+      unconfirmed.update_columns(confirmed_at: nil)
+      leaving = create(:user, active: false, scheduled_deletion_at: 10.days.from_now)
+
+      get admin_users_path
+
+      expect(cell(locked, :status).text).to eq('Gesperrt')
+      expect(cell(unlocked, :status).text).to eq('Aktiv')
+      expect(cell(unconfirmed, :status).text).to eq('E-Mail unbestätigt')
+      expect(cell(leaving, :status).text).to eq("Löschung am #{I18n.l(leaving.scheduled_deletion_at.to_date)}")
+      expect(row(leaving)['data-filter-status']).to eq('deletion inactive')
+      expect(row(unlocked)['data-filter-status']).to eq('active')
+    end
+
+    it 'leaves the system account and deleted accounts out, and counts the deleted ones' do
+      User.system
+      deleted = create(:user, first_name: 'Gone', deleted_at: 1.day.ago)
+
+      get admin_users_path
+
+      expect(row(deleted)).to be_nil
+      expect(response.body).not_to include(User::SystemAccount::EMAIL)
+      count = page.css('.dir-statistics dl.distribution div').find { |entry| entry.text.include?('Gelöschte Konten') }
+      expect(count.at_css('dd').text.strip).to eq('1')
+
+      get admin_dashboard_path
+      expect(page.text).to match(/Benutzer.*#{Admin::User.listed.count}/m)
+    end
+
+    it 'asks the database the same number of questions for any number of users' do
+      join(person, 'Werkstatt Nord')
+      get admin_users_path
+      few = count_queries { get admin_users_path }
+      3.times { |index| join(create(:user), "Atelier #{index}") }
+
+      expect(count_queries { get admin_users_path }).to eq(few)
+    end
+
+    it 'answers in English for an operator who reads English' do
+      get admin_users_path, headers: { 'Accept-Language' => 'en' }, params: { locale: 'en' }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include('translation missing', 'translation_missing')
+    end
+  end
+
+  def count_queries(&)
+    count = 0
+    counter = ->(*, payload) { count += 1 unless payload[:cached] || payload[:name] == 'SCHEMA' }
+    ActiveSupport::Notifications.subscribed(counter, 'sql.active_record', &)
+    count
+  end
+
+  describe 'the panel' do
+    it 'holds the switch, the sign-in facts and the organisations of one person' do
+      membership = join(person, 'Werkstatt Nord')
+      join(person, 'Atelier Birke', active: false)
+
+      get panel_admin_user_path(person), headers: frame
+
+      expect(response).to have_http_status(:ok)
+      expect(page.at_css('#dir-name').text).to eq('Clara Voss')
+      expect(page.at_css('#user-active')['checked']).to be_present
+      expect(page.css('.entries li a').map(&:text)).to eq(['Atelier Birke', 'Werkstatt Nord'])
+      expect(page.css('.entries li small').map { |entry| entry.text.squish }).to eq(['Projektleitung · Inaktiv', 'Projektleitung · Aktiv'])
+      expect(page.at_css("#user-remove-#{membership.id}")['data-turbo-confirm']).to include('Clara Voss', 'Werkstatt Nord')
+      expect(page.at_css('#user-details')['href']).to eq(admin_user_path(person))
+      # A form within a form would be dropped by the parser and its button would send the outer one.
+      expect(page.css('form form, #dir-edit button[form=dir-edit]')).to be_empty
+      expect(page.at_css("button[form='user-remove-#{membership.id}']")['aria-label']).to eq('Aus Werkstatt Nord entfernen')
+      # Nothing was written, so the list keeps its row.
+      expect(page.at_css('template')).to be_nil
+    end
+
+    it 'stands on a page of its own without the frame' do
+      get panel_admin_user_path(person)
+
+      expect(page.at_css('.admin-directory')['data-standalone']).to eq('true')
+      expect(page.at_css('#dir-name').text).to eq('Clara Voss')
+    end
+
+    it 'says that an account is locked or about to be deleted' do
+      person.update!(locked_at: 1.minute.ago, scheduled_deletion_at: 10.days.from_now)
+
+      get panel_admin_user_path(person), headers: frame
+
+      expect(page.at_css('#user-locked')).to be_present
+      expect(page.at_css('#user-deletion').text).to include(I18n.l(10.days.from_now.to_date))
+    end
+
+    it 'is not there for a deleted account, the system account and an unknown id' do
+      system = User.system
+      deleted = create(:user, active: false, deleted_at: 1.day.ago)
+
+      Prosopite.pause do
+        [deleted.id, system.id, SecureRandom.uuid].each do |id|
+          get panel_admin_user_path(id), headers: frame
+          expect(response).to have_http_status(:not_found)
+          patch admin_user_path(id), params: { user: { active: '1' } }, headers: frame
+          expect(response).to have_http_status(:not_found)
+        end
+      end
+      expect(User.unscoped.where(id: [system.id, deleted.id]).pluck(:active)).to eq([false, false])
+    end
+  end
+
+  describe 'saving' do
+    it 'switches an account off and brings its row along' do
+      save(person, '0')
+
+      expect(response).to have_http_status(:ok)
+      expect(person.reload).not_to be_active
+      expect(page.at_css('template tr')['data-id']).to eq(person.id)
+      expect(page.at_css('template tr td[data-column=status]').text).to eq('Inaktiv')
+      expect(page.at_css('#dir-saveStatus').text).to eq(I18n.t('admin.directory.saved'))
+      expect(page.at_css('#user-active')['data-original']).to eq('0')
+    end
+
+    it 'stays as it is when the same save arrives twice' do
+      Prosopite.pause { 2.times { save(person, '0') } }
+      expect(person.reload).not_to be_active
+
+      Prosopite.pause { 2.times { save(person, '1') } }
+      expect(person.reload).to be_active
+    end
+
+    it 'refuses anything that is neither on nor off' do
+      person.update!(active: false)
+
+      Prosopite.pause do
+        ['', 'maybe', 'true', '2'].each do |value|
+          save(person, value)
+          expect(response).to have_http_status(:unprocessable_content)
+          expect(page.at_css('#dir-errors')).to be_present
+          expect(page.at_css('template')).to be_nil
+          expect(person.reload).not_to be_active
+        end
+      end
+      patch admin_user_path(person), params: { user: { active: { '0' => '1' } } }, headers: frame
+      expect(response).to have_http_status(:bad_request)
+      expect(person.reload).not_to be_active
+    end
+
+    it 'writes nothing but the switch' do
+      patch admin_user_path(person), params: { user: { active: '0', email: 'other@example.com', first_name: 'Other' } }, headers: frame
+
+      expect(person.reload).to have_attributes(active: false, email: 'clara@example.com', first_name: 'Clara')
+    end
+
+    it 'switches off an account that is invalid for another reason' do
+      person.update_columns(first_name: '')
+
+      save(person, '0')
+
+      expect(response).to have_http_status(:ok)
+      expect(person.reload).not_to be_active
+    end
+
+    it 'leads back to the list without the frame' do
+      patch admin_user_path(person), params: { user: { active: '0' } }
+
+      expect(response).to redirect_to(admin_users_path)
+      expect(flash[:notice]).to include(person.display_name)
+    end
+  end
+
+  describe 'taking somebody out of an organisation from the panel' do
+    def remove(membership)
+      delete membership_admin_user_path(membership.user_id, membership.id), headers: frame
+    end
+
+    it 'draws the panel and the row without the organisation' do
+      membership = join(person, 'Werkstatt Nord')
+      join(person, 'Atelier Birke')
+
+      remove(membership)
+
+      expect(response).to have_http_status(:ok)
+      expect(Membership.exists?(membership.id)).to be(false)
+      expect(page.css('.entries li a').map(&:text)).to eq(['Atelier Birke'])
+      expect(page.at_css('#dir-section-organisations')['hidden']).to be_nil
+      expect(page.at_css('#dir-saveStatus').text).to eq('Aus Werkstatt Nord entfernt')
+      expect(page.at_css('template tr td[data-column=organisations]').text).to eq('Atelier Birke')
+    end
+
+    it 'keeps the last account admin and says why in the panel' do
+      membership = join(person, 'Werkstatt Nord', role: :admin)
+
+      remove(membership)
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(Membership.exists?(membership.id)).to be(true)
+      expect(page.at_css('#dir-errors').text).to include(I18n.t('flash.memberships.last_active_admin', organisation: 'Werkstatt Nord'))
+      expect(page.at_css('template')).to be_nil
+      expect(page.css('.entries li a').map(&:text)).to eq(['Werkstatt Nord'])
+    end
+  end
+
+  it 'asks for the sign-in of the backend' do
+    get admin_log_out_path
+
+    get admin_users_path
+    expect(response).to redirect_to(admin_log_in_path)
+    get panel_admin_user_path(person)
+    expect(response).to redirect_to(admin_log_in_path)
+    patch admin_user_path(person), params: { user: { active: '0' } }
+    expect(response).to redirect_to(admin_log_in_path)
+    expect(person.reload).to be_active
+  end
+end

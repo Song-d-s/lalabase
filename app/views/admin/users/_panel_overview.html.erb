@@ -1,0 +1,29 @@
+<%# locals: (form:, last_login:, failed_logins:) %>
+<% user = form.object %>
+<% scope = 'admin.users.panel' %>
+<section class="section">
+  <h3><%= t("#{scope}.account") %></h3>
+  <div class="switches">
+    <%= render 'admin/directory/switch', form: form, attribute: :active, id: 'user-active', label: t("#{scope}.active"),
+                                         hint: t("#{scope}.active_hint"), saved: user.attribute_in_database(:active) %>
+  </div>
+  <% if user.deletion_scheduled? %>
+    <p class="warn notice" id="user-deletion"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i><%= t("#{scope}.deletion", date: l(user.scheduled_deletion_at.to_date)) %></p>
+  <% end %>
+  <% if user.access_locked? %>
+    <p class="warn notice" id="user-locked"><i class="bi bi-lock" aria-hidden="true"></i><%= t("#{scope}.locked") %></p>
+  <% end %>
+</section>
+<section class="section">
+  <h3><%= t("#{scope}.sign_in") %></h3>
+  <%= render 'admin/directory/details', entries: {
+        t("#{scope}.last_seen") => admin_user_moment(user.last_seen_at),
+        t("#{scope}.last_login") => admin_user_moment(last_login),
+        t("#{scope}.failed_logins") => failed_logins.to_s,
+        t("#{scope}.confirmed") => user.confirmed_at ? l(user.confirmed_at.to_date) : t("#{scope}.not_confirmed"),
+        t("#{scope}.language") => invitation_language_name(user.language_preference)
+      } %>
+  <%= link_to admin_user_path(user), id: 'user-details', class: 'plain more', data: { turbo_frame: '_top' } do %>
+    <%= t("#{scope}.details") %><i class="bi bi-chevron-right" aria-hidden="true"></i>
+  <% end %>
+</section>

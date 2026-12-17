@@ -75,6 +75,11 @@ starts (`db:prepare lalabase:data_backfills`). Without Docker, run
 
 ### Changed
 
+- The users in the admin area have the list of the organisations: search by name or address,
+  filters for the state and the organisation, columns to choose, and a panel beside the list
+  that switches an account on or off and takes somebody out of an organisation. The list
+  says when an account is locked, unconfirmed or about to be deleted. Deleted accounts are
+  no longer in it; they keep their own page, linked from the statistics.
 - Open a role beside the organisation's role list or edit its permissions in the
   comparison. Both views keep the same draft. The list shows how many members
   and pending invitations use each role. Move them and choose a new default

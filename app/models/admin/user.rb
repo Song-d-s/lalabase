@@ -136,6 +136,11 @@ module Admin
     # definition lives in User::SystemAccount.
     scope :without_system, -> { where.not(email: ::User::SystemAccount::EMAIL) }
 
+    # The accounts the admin area lists, opens in the panel and counts. This class has
+    # no default scope, and an anonymised account keeps its active flag, so without
+    # the term every deleted account stood in the list as active.
+    scope :listed, -> { without_system.where(deleted_at: nil) }
+
     # Deletion fence for the system account: Admin::User bypasses the regular
     # User callbacks, so the shared fence concern is registered here as well
     # (one implementation, two registrations — see User::SystemAccount).
@@ -197,6 +202,12 @@ module Admin
       deleted_at.present?
     end
 
+    # Devise answers: its module is not on this twin, and the timestamp alone says
+    # nothing, because a lock ends by itself after unlock_in.
+    def access_locked?
+      locked_at.present? && ::User.new(locked_at: locked_at).access_locked?
+    end
+
     def deletion_scheduled?
       scheduled_deletion_at.present? && scheduled_deletion_at > Time.current
     end
@@ -245,6 +256,9 @@ module Admin
         )
       end
     end
+
+    # What a row of the admin list reads: no query per row.
+    scope :with_memberships, -> { includes(memberships: %i[organisation role]) }
 
     # Eager loading for admin views
     def memberships_with_details

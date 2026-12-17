@@ -256,6 +256,28 @@ RSpec.describe Admin::User, type: :model do
     end
   end
 
+  describe '.listed' do
+    it 'holds people, whatever their switch says, and neither deleted accounts nor the system account' do
+      active = create(:user)
+      inactive = create(:user, active: false)
+      deleted = create(:user, deleted_at: 1.day.ago)
+      system = ::User.system
+
+      ids = described_class.listed.pluck(:id)
+
+      expect(ids).to include(active.id, inactive.id)
+      expect(ids).not_to include(deleted.id, system.id)
+    end
+  end
+
+  describe '#access_locked?' do
+    it 'is true while the sign-in refuses, and false again once the lock ended by itself' do
+      expect(described_class.new(locked_at: nil)).not_to be_access_locked
+      expect(described_class.new(locked_at: 1.minute.ago)).to be_access_locked
+      expect(described_class.new(locked_at: (::User.unlock_in + 1.minute).ago)).not_to be_access_locked
+    end
+  end
+
   describe 'display methods' do
     describe '#full_name' do
       it 'returns first and last name combined' do

@@ -98,6 +98,7 @@ html:has(.admin-directory), body:has(.admin-directory) { background: rgb(var(--w
 .dir-statistics .distribution dd { flex-basis: 50%; }
 .dir-statistics meter { width: 78%; height: 12px; }
 .dir-statistics meter::-webkit-meter-optimum-value { background: var(--dir-green); }
+.dir-statistics .more { margin-top: 10px; }
 .dir-statistics h3 { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--dir-line); font-weight: 600; }
 
 /* Shared list-table rules provide the height and horizontal rules. */
@@ -109,6 +110,8 @@ html:has(.admin-directory), body:has(.admin-directory) { background: rgb(var(--w
 .dir-list :is(th, td):last-child { width: 24px; padding-inline: 0 9px; color: var(--dir-muted); font-size: 12px; }
 .dir-list tbody tr { cursor: pointer; color: rgb(var(--cream-700)); }
 .dir-list .dir-muted { color: var(--dir-muted); }
+.dir-list .dir-attention { color: #994907; font-weight: 540; }
+.dir-link small { display: block; color: var(--dir-muted); font-size: 12px; font-weight: 425; letter-spacing: 0; margin-top: 1px; }
 .dir-link { display: flex; align-items: center; gap: 12px; min-height: 40px; font-weight: 555; letter-spacing: -.012em; color: rgb(var(--cream-900)); line-height: 1.35; overflow-wrap: anywhere; }
 .dir-link:focus-visible { outline-offset: -2px; }
 .admin-directory .avatar {
@@ -143,7 +146,7 @@ html:has(.admin-directory), body:has(.admin-directory) { background: rgb(var(--w
   .dir-compact { display: block; color: var(--dir-muted); font-size: 12px; font-weight: 425; line-height: 1.5; margin-top: 3px; letter-spacing: 0; }
 }
 @container (max-width: 28rem) {
-  .dir-statistics summary span, .dir-statistics summary .bi-chevron-down { display: none; }
+  .dir-statistics summary span, .dir-statistics summary .bi-chevron-down, .dir-title .primary span { display: none; }
   .dir-pages { font-size: 12px; }
   .dir-pages nav button { min-width: 28px; }
 }
@@ -195,14 +198,14 @@ html:has(.admin-directory), body:has(.admin-directory) { background: rgb(var(--w
 .dir-panel input:checked + .track .bi { opacity: 1; }
 .dir-panel input:focus-visible + .track { outline: 2px solid rgb(var(--ink)); outline-offset: 3px; }
 .dir-panel .details { margin: 14px 0; font-size: 13px; display: grid; gap: 11px; }
-.dir-panel .details div { display: grid; grid-template-columns: 30% minmax(0, 1fr); gap: 8px; }
+.dir-panel .details div { display: grid; grid-template-columns: minmax(30%, max-content) minmax(0, 1fr); gap: 8px; }
 .dir-panel .details dd { font-weight: 510; text-align: right; }
 .dir-panel .details dt { color: var(--dir-muted); }
 .dir-panel .notice, #dir-errors { margin-block: 12px; }
 .dir-panel .notice .bi { margin-right: 5px; }
 .dir-panel .field input::placeholder { color: var(--dir-muted); }
-.admin-directory .dir-panel .more { color: var(--dir-green); padding: 0; }
-.dir-panel .primary { padding-inline: 15px; background: rgb(var(--btn-primary)); font-weight: 610; border: 1px solid var(--dir-green); }
+.admin-directory :is(.dir-panel, .dir-statistics) .more { color: var(--dir-green); padding: 0; }
+.admin-directory .primary { padding-inline: 15px; background: rgb(var(--btn-primary)); font-weight: 610; border: 1px solid var(--dir-green); }
 #dir-save { align-items: center; padding: 15px 0 7px; border-top: 1px solid var(--dir-line); flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 #dir-saveStatus { margin-right: auto; font-size: 12px; color: var(--dir-green); }
 #dir-save:not(.dirty) button, #dir-save:not(.dirty):has(#dir-saveStatus:empty) { display: none; }
@@ -243,15 +246,31 @@ html:has(.admin-directory), body:has(.admin-directory) { background: rgb(var(--w
 }
 @media (hover: hover) and (pointer: fine) {
   .admin-directory :is(.dir-tool, .icon, .plain, .dir-pages button:enabled):hover,
-  .dir-list tbody tr:not(:has([aria-expanded="true"])):hover td { background: var(--dir-soft); color: rgb(var(--ink)); }
+  .dir-list tbody tr:not(:has([aria-expanded="true"])):hover td { background: var(--dir-soft); }
+  .admin-directory :is(.dir-tool, .icon, .plain, .dir-pages button:enabled):hover,
+  .dir-list tbody tr:not(:has([aria-expanded="true"])):hover td:not(.dir-attention) { color: rgb(var(--ink)); }
   .dir-list th button:hover, .dir-pop-foot button:hover, .dir-panel summary:hover { text-decoration: underline; text-underline-offset: 3px; }
-  .dir-panel .primary:hover { filter: brightness(.96); }
+  .admin-directory .primary:hover { filter: brightness(.96); }
 }
 @media (forced-colors: active) {
   .dir-panel .switch input[type=checkbox] { position: static; opacity: 1; }
   .dir-panel .track { display: none; }
   .dir-list tr:has([aria-expanded="true"]) { outline: 2px solid Highlight; outline-offset: -2px; }
 }
+
+/* The users: their columns and the organisations of one. */
+.dir-list [data-column="organisations"] { width: 24%; }
+.dir-list [data-column="status"] { width: 20%; }
+.dir-list [data-column="seen"] { white-space: nowrap; }
+.dir-panel .entries li {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0;
+  border-bottom: 1px solid var(--dir-line); font-size: 14px;
+}
+.dir-panel .entries li:first-child { padding-top: 0; }
+.dir-panel .entries li:last-child { border-bottom: 0; }
+.dir-panel .entries a { font-weight: 560; }
+.dir-panel .entries small { display: block; color: var(--dir-muted); font-size: 12px; margin-top: 2px; }
+.dir-panel .entries button { margin-right: -10px; }
 
 /* The organisations: their columns and the AI quota. */
 .dir-list [data-column="members"] { width: 14%; padding-right: clamp(16px, 4cqi, 64px); text-align: right; }

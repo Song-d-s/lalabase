@@ -1,0 +1,10 @@
+<% panel = turbo_frame_tag Admin::DirectoryHelper::DIRECTORY_FRAME do %>
+  <%= render 'panel', **@panel %>
+<% end %>
+<% if turbo_frame_request? %>
+  <%= panel %>
+<% else %>
+  <%= render layout: 'admin/directory/workspace', locals: { standalone: true, load_failure: t('admin.users.directory.load_failure') } do %>
+    <%= panel %>
+  <% end %>
+<% end %>

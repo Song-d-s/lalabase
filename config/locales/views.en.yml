@@ -167,7 +167,6 @@ en:
       email: Email address
       details: Details
       role: Role
-      none: None
       all: All
       remove: Remove
       protected: Protected
@@ -867,22 +866,6 @@ en:
           btn_back: Back to all activities
           btn_export: Export security report
       users:
-        index:
-          title: Users
-          subtitle: Management of all users in the system
-          total: Total
-          show_deleted: Show deleted
-          create_new_user: Create new user
-          active_users: Active Users
-          inactive_users: Inactive Users
-          all_users: All Users
-          user: User
-          created: Created
-          deletion_scheduled: Deletion scheduled
-          no_users_found: No users found
-          organisation_count:
-            one: "%{count} Organisation"
-            other: "%{count} Organisations"
         show:
           breadcrumb_users: Users
           deactivate: Deactivate
