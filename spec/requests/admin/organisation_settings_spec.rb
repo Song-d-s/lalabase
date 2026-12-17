@@ -115,6 +115,19 @@ RSpec.describe 'Organisation settings in the admin directory', :ci_guard, type: 
     expect(organisation.reload).to have_attributes(assistant_enabled: true, ai_quota_buffer_override: -1)
   end
 
+  # The toggles the panel replaced wrote through Admin::Organisation, which never
+  # validated the embedding settings. A provider that left the registry ('cohere')
+  # is the organisation's own setting to fix, not a reason to refuse a switch.
+  it 'switches a feature although a stored setting the panel does not write is no longer valid' do
+    sign_in_operator
+    organisation.update_columns(embedding_provider: 'cohere')
+    submit_panel(assistant_enabled: '1')
+
+    expect(response).to have_http_status(:ok)
+    expect(panel.at_css('#org-errors')).to be_nil
+    expect(organisation.reload).to have_attributes(assistant_enabled: true, embedding_provider: 'cohere')
+  end
+
   it 'lets the detail form change the budget although it sends back a legacy buffer unchanged' do
     sign_in_operator
     organisation.update_columns(ai_quota_buffer_override: -1)

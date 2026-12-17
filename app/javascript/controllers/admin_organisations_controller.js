@@ -229,8 +229,9 @@ export default class extends Controller {
 
   missing(event) {
     // A login/CSRF redirect belongs to the whole page, not the editor frame.
+    // The draft guard may keep the operator here, so the panel must not stay inert.
     event.preventDefault()
+    this.failed()
     if (event.detail.response.redirected) event.detail.visit(event.detail.response)
-    else this.failed()
   }
 }

@@ -134,6 +134,24 @@ RSpec.describe 'Admin organisation management', type: :system do
     expect(north.reload.assistant_enabled?).to be(true)
   end
 
+  it 'keeps the draft editable when a save is answered by the sign-in page and the operator stays' do
+    visit_list
+    row(north).find('a').click
+    find('#org-assistant + .track').click
+    create(:beuser) # The last active administrator cannot be deactivated.
+    operator.update!(active: false)
+
+    find('#org-save .primary').click
+    expect(page).to have_css('dialog#org-guard[open]')
+    find('#org-stay').click
+
+    expect(page).to have_css('#org-saveStatus', text: I18n.t('admin.organisations.directory.failure'))
+    expect(page.evaluate_script("document.querySelector('#org-panel').inert")).to be(false)
+    find('#org-assistant + .track').click
+    expect(page).to have_unchecked_field('org-assistant', visible: :all)
+    expect(north.reload.assistant_enabled?).to be(false)
+  end
+
   it 'combines search and feature filters and remembers optional columns across visits' do
     create(:organisation, name: 'Atelier', assistant_enabled: true)
     visit_list
