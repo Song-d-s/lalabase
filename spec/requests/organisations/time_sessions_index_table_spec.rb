@@ -133,5 +133,20 @@ RSpec.describe 'Organisations::TimeSessions index table', type: :request do
       expect(no_ticket_pos).to be_present
       expect(ticket_pos).to be < no_ticket_pos
     end
+    it 'delivers the success notice with the list after a modal save' do
+      post organisation_time_sessions_path(organisation),
+           params: {
+             time_session: { duration_string: '0:30', occurred_on: Date.current.to_s,
+                             description: 'Mit Rueckmeldung gebucht', project_id: project.id },
+             context: 'index_page', answer_with_page: '1'
+           },
+           headers: turbo_stream_headers
+
+      expect(response).to have_http_status(:see_other)
+      follow_redirect!(headers: turbo_stream_headers)
+
+      expect(response.body).to include('target="flash"')
+      expect(response.body).to include(I18n.t('flash.time_sessions.created', locale: :de))
+    end
   end
 end
