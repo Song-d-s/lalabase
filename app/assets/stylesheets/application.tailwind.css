@@ -44,24 +44,93 @@
   .section-label { @apply font-mono text-[11px] font-semibold uppercase tracking-[0.14em]; }
 }
 
-/* Keep the actions beside each other under the description when the four
-   columns no longer fit, including with the assistant open. */
+/* Roles reuse the members lane. In comparison mode the same inputs move to
+   the chosen column. Role details and small screens keep the regular lane. */
 @layer components {
+  .role-page, #roles_workspace { @apply flex min-w-0 flex-1 flex-col; }
+  .role-main { @apply min-w-0; grid-row: 1 / -1; }
   .roles-list { container-type: inline-size; }
-  /* In the table a name breaks between its words, never between its letters:
-     only the description gives up its width to a narrow column. */
-  .roles-list td:nth-child(1) { overflow-wrap: break-word; }
-  .roles-list td:nth-child(2) { overflow-wrap: anywhere; }
+  .roles-list :is(th, td) { padding-inline: var(--row-inset); overflow-wrap: anywhere; }
+  .role-count { width: 11rem; }
+  .role-description { width: 48%; }
+  .role-compact-description { display: none; }
   @container (max-width: 40rem) {
-    .roles-list table, .roles-list tbody { display: block; }
-    .roles-list thead { @apply sr-only; }
-    .roles-list tbody tr {
-      @apply flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-cream-200 py-3;
-      padding-inline: var(--row-inset);
+    .role-description { display: none; }
+    .role-compact-description { display: block; }
+    .role-count { width: 41%; }
+    .roles-list td { @apply py-2; }
+  }
+
+  .role-panel .members-lane__tabs button {
+    @apply -mb-px min-h-11 border-b-2 border-transparent text-sm font-medium text-muted hover:text-heading;
+  }
+  .role-panel .members-lane__tabs [aria-pressed="true"] { @apply border-ink font-bold text-heading; }
+  .role-form { @apply flex min-h-0 flex-1 flex-col; }
+  .role-group { @apply border-b border-divider; }
+  .role-group summary { list-style: none; }
+  .role-group summary::-webkit-details-marker { display: none; }
+  .role-group[open] summary > i { transform: rotate(90deg); }
+  .role-check { @apply flex min-h-10 cursor-pointer items-start gap-3 py-2 text-sm; }
+  .role-check input[type=checkbox] { @apply mt-0.5 size-4 shrink-0 rounded-sm border-edge text-ink focus:ring-ink; }
+  .role-check:has(:disabled) { @apply cursor-default text-muted; }
+  .role-check-name { @apply font-medium; }
+  .role-check [data-included]:not([hidden]) { @apply block font-semibold; }
+  .role-actions { @apply flex shrink-0 flex-wrap items-center justify-end gap-4 border-t border-divider pt-3 pe-1 pb-1; }
+  #matrix-search { width: min(100%, 22rem); }
+  .role-choices { max-height: 18rem; overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere; }
+
+  .role-grid {
+    position: relative;
+    overflow: auto;
+    overscroll-behavior: contain;
+    max-height: max(18rem, calc(100dvh - 15rem));
+    scroll-padding-top: 8rem;
+  }
+  .role-grid :is(th, td) { @apply border-b border-divider px-3 py-2; overflow-wrap: anywhere; }
+  .role-grid thead th { @apply sticky top-0 z-[1] border-ink bg-surface align-top; min-width: 9rem; }
+  .role-grid :is(th[scope=row], thead th:first-child) {
+    @apply sticky start-0 bg-surface text-start font-medium;
+    min-width: 13rem;
+    width: 39%;
+  }
+  .role-grid thead th:first-child { @apply z-[2]; }
+  .role-grid th[scope=rowgroup] { @apply bg-surface-shell text-start font-semibold; }
+  .role-grid td { @apply text-center; }
+  .role-grid .editing { @apply bg-surface-shell; }
+  .role-grid thead .editing { @apply border-b-2 border-ink; }
+  .role-grid td.editing:has(.role-check) { padding: 0; }
+  .role-grid .role-check { @apply flex-col items-center justify-center gap-0 p-1; }
+  .role-grid .role-check > span { max-width: 10rem; }
+  .role-grid .role-check :is(.role-check-name, .role-explanation),
+  .role-grid .role-state:has(+ .role-check) { display: none; }
+  .role-grid .role-check input[type=checkbox] { margin: 0; }
+  .role-grid td:has(.role-check.is-changed) { @apply bg-selected; }
+  .role-grid summary { @apply min-h-6; }
+  .role-grid :is(td, th, tr, tbody)[hidden], .role-panel [hidden] { display: none; }
+
+  @media (max-width: 1023px) {
+    .mobile-app-screen:has(.role-panel) > :is(.mobile-page-head, .mobile-bottom-bar),
+    .role-layout:has(.role-panel) .role-main { visibility: hidden; }
+    .role-panel .people-input, #matrix-search { font-size: 16px; }
+    .role-grid { max-height: max(12rem, calc(100dvh - 19rem)); }
+    .role-grid :is(th, td) { @apply px-1 text-xs; }
+    .role-grid thead th { min-width: 5.75rem; }
+    .role-grid :is(th[scope=row], thead th:first-child) { min-width: 6rem; width: 40%; }
+  }
+  @media (max-height: 480px) {
+    .role-form { flex: none; }
+  }
+  @screen lg {
+    .role-layout.is-inline { display: block; }
+    .is-inline .role-panel {
+      @apply sticky bottom-0 top-auto z-[3] m-0 h-auto flex-row flex-wrap items-center gap-x-6 border-s-0 border-t border-edge px-0 py-2;
     }
-    .roles-list tbody tr td { height: auto; padding: 0; border: 0; }
-    .roles-list td:nth-child(-n+2) { flex-basis: 100%; overflow-wrap: anywhere; }
-    .roles-list td:nth-child(2) { @apply text-muted; }
+    .is-inline .role-panel .members-lane__head { @apply min-h-0 items-center; }
+    .is-inline .members-lane__body, .is-inline [aria-controls=role-rights] { display: none; }
+    .is-inline .role-panel .members-lane__tabs { border: 0; }
+    .is-inline .role-panel .members-lane__tabs button { @apply underline underline-offset-2; }
+    .is-inline .role-actions { @apply border-0 pt-1; }
+    .is-inline .role-form { flex: 1 0 auto; }
   }
 }
 

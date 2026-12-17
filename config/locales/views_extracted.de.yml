@@ -144,15 +144,15 @@ de:
           accounts:
             add_edit_delete_roles: Ermöglicht das Erstellen, Bearbeiten und Löschen
               von Rollen.
-            create_account_admins: Erlaubt das Erstellen von Account-Administratoren.
-            manage_users: Ermöglicht die Verwaltung aller Benutzer der Organisation.
-            remove_account_admins: Erlaubt das Entfernen von Account-Administrator-Berechtigungen.
-            close_account: Ermöglicht das Schließen des gesamten Kontos der Organisation.
+            create_account_admins: Nur Account-Admins können andere Mitglieder zu Account-Admins ernennen.
+            manage_users: Für Einladungen und Änderungen an Mitgliedschaften sind zusätzlich Account-Admin-Rechte nötig.
+            remove_account_admins: Nur Account-Admins können anderen Mitgliedern die Adminrechte entziehen.
+            close_account: Dieses Recht allein erlaubt es nicht, das Konto der Organisation zu schließen.
           projects:
             change_project_properties: Erlaubt das Ändern von Projekteigenschaften
               wie Name und Beschreibung und das Bearbeiten von Projektmitgliedern.
             create_new_projects: Ermöglicht das Erstellen neuer Projekte in der Organisation.
-            delete_projects: Erlaubt das Löschen von Projekten.
+            delete_projects: Nur Account-Admins können archivierte Projekte endgültig löschen.
             read_access_chats_all_projects: Gibt Lesezugriff auf die Chat-Bereiche
               aller Projekte der Organisation.
             read_access_notes_all_projects: Gibt Lesezugriff auf die Notiz-Bereiche
@@ -289,30 +289,7 @@ de:
           empty_none: Für dieses Projekt wurden noch keine Aktivitäten aufgezeichnet.
       roles:
         edit:
-          badge_default: Standard-Rolle
-          badge_admin: Administrator
-          badge_custom: Benutzerdefinierte Rolle
-          badge_guest: Gastrolle
           guest_title_hint: Der Name der Gastrolle ist fest. Wer per Adresse in eine Unterhaltung eingeladen wird, bekommt diese Rolle. Sie ist nicht abrechenbar.
-          error_noun: Fehler
-          error_prevented: 'verhindert das Speichern dieser Rolle:'
-          label_title: Titel
-          label_description: Beschreibung
-          permissions: Berechtigungen
-          permissions_intro: Wählen Sie die Berechtigungen aus, die dieser Rolle zugewiesen
-            werden sollen. Diese Berechtigungen gelten für alle Benutzer, die diese
-            Rolle haben.
-          category_hint: Wählen Sie unten eine Kategorie aus, um spezifische Berechtigungen
-            zu konfigurieren
-          tab_project_details: Projekt-Details
-          group_read: Lese-Berechtigungen
-          group_write: Schreib-Berechtigungen
-          group_other: Andere Berechtigungen
-          group_permissions: Berechtigungen
-          project_scope_info: Verwenden Sie die bereichsspezifischen Berechtigungen,
-            um detailliert zu steuern, welche Benutzer auf welche Projektdaten zugreifen
-            können. Die Berechtigungen sind nach Funktionsbereichen (Tickets, Notizen,
-            Chats, Dokumente, Zeiterfassung) organisiert.
       select:
         unread_title:
           one: 1 ungelesene Mitteilung

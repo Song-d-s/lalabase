@@ -140,7 +140,7 @@ en:
       default_attributes_created: "Default attributes were successfully created."
     roles:
       permission_beyond_reach: "You can only grant or remove rights you hold yourself."
-      created: "Role was successfully created. Please set the permissions now."
+      created: "Role created."
       updated: "Role and permissions were successfully updated."
       deleted: "Role was successfully deleted."
       default_set: "Default role was successfully set."
@@ -149,6 +149,7 @@ en:
       account_admin_no_delete: "The account admin role cannot be deleted."
       account_admin_no_default: "The account admin role cannot be set as default."
       guest_no_default: "The guest role cannot be set as default. It is not billable."
+      default_no_delete: "Choose another default role before deleting this one."
       has_members: "This role cannot be deleted because it is still assigned to users."
       has_invitations: "This role cannot be deleted because pending invitations give it. Withdraw the invitations or change their role."
     memberships:

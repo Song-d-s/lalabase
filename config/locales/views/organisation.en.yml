@@ -147,34 +147,9 @@ en:
           cancel: Cancel
           save: Save
       roles:
-        edit:
-          default_role_badge: Default Role
-          admin_badge: Administrator
-          custom_role_badge: Custom Role
-          errors_html: "%{count} error(s) prevented saving this role:"
-          basic_info: Basic Information
-          title_label: Title
-          description_label: Description
-          permissions_title: Permissions
-          permissions_description: Select the permissions to assign to this role. These permissions apply to all users who have this role.
-          search_placeholder: Search permissions...
-          search_hint: Select a category below to configure specific permissions
-          tab_all: All Permissions
-          tab_projects: Project Details
-          select_all: Select all
-          deselect_all: Deselect all
-          read_permissions: Read Permissions
-          write_permissions: Write Permissions
-          other_permissions: Other Permissions
-          permissions_group: Permissions
-          project_details_info: Use the area-specific permissions to control in detail which users can access which project data. Permissions are organised by functional areas (Tickets, Notes, Chats, Documents, Time Tracking).
-          read_access: Read Access
-          write_access: Write Access
-          project_management: Project Management
-          save: Save
         index:
           new_role_tooltip: Create new role
-          matrix_view_tooltip: Permission matrix
+          matrix_view_tooltip: Compare permissions
       project_permissions:
         index:
           title: Team

@@ -1,0 +1,43 @@
+en:
+  role_workspace:
+    role: Role
+    name: Role name
+    usage: Assigned to
+    members:
+      one: 1 member
+      other: "%{count} members"
+    invitations:
+      one: 1 pending invitation
+      other: "%{count} pending invitations"
+    own_role: Your role · read only
+    close: Close role
+    back_list: Back to list
+    back_matrix: Back to comparison
+    rights: Permissions
+    details: Role details
+    default: Set as the default for new members
+    current_default: This is the default role for new members.
+    blocked: Cannot delete this role
+    ask_admin: Ask an account admin to change the role on affected memberships or pending invitations.
+    reassign:
+      one: Assign a different role to this member first.
+      other: Assign a different role to these %{count} members first.
+    inactive:
+      one: One assigned member is blocked.
+      other: "%{count} assigned members are blocked."
+    withdraw:
+      one: Change the role in the pending invitation or withdraw the invitation.
+      other: Change the role in the %{count} pending invitations or withdraw them.
+    delete: Delete role
+    confirm_delete: "Permanently delete the role “%{name}” and its permissions?"
+    discard: Discard unsaved changes to this role?
+    guest_lock: This permission is unavailable to guest roles.
+    invitation_lock: Pending invitations prevent granting account permissions.
+    search: Search permissions
+    differences: Differences only
+    choose: Choose roles
+    editing: Editing
+    included: Included
+    project_access: Write access includes reading this area. Opening the project also requires read access to at least one project area.
+    included_by: "Included in “%{name}”"
+    no_results: No matching permissions. Change your search or filters.

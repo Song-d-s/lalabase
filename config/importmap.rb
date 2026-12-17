@@ -304,6 +304,7 @@ else
   pin 'controllers/return_referrer_controller', to: 'controllers/return_referrer_controller.js'
   pin 'controllers/reveal_after_frame_controller', to: 'controllers/reveal_after_frame_controller.js'
   pin 'controllers/reveal_more_controller', to: 'controllers/reveal_more_controller.js'
+  pin 'controllers/role_workspace_controller', to: 'controllers/role_workspace_controller.js'
   pin 'controllers/scroll_into_view_controller', to: 'controllers/scroll_into_view_controller.js'
   pin 'controllers/scroll_to_top_controller', to: 'controllers/scroll_to_top_controller.js'
   pin 'controllers/search_disclosure_controller', to: 'controllers/search_disclosure_controller.js'

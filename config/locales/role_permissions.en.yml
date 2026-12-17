@@ -1,0 +1,45 @@
+en:
+  views:
+    helpers:
+      roles:
+        names:
+          accounts:
+            add_edit_delete_roles: Manage roles
+            create_account_admins: Appoint account admins
+            manage_users: Manage members
+            remove_account_admins: Revoke account admin rights
+            close_account: Close the account
+          projects:
+            change_project_properties: Edit project settings and members
+            create_new_projects: Create projects
+            delete_projects: Delete projects
+            read_access_chats_all_projects: Read chats in all projects
+            read_access_notes_all_projects: Read notes in all projects
+            read_access_meetings_all_projects: View meetings in all projects
+            read_access_tickets_all_projects: Read tickets in all projects
+            read_access_documents_all_projects: Read documents in all projects
+            read_access_documentation_all_projects: Read documentation in all projects
+            read_access_time_tracking_all_projects: View time tracking in all projects
+            write_access_chats_all_projects: Chat in all projects
+            write_access_notes_all_projects: Edit notes in all projects
+            write_access_meetings_all_projects: Edit meetings in all projects
+            write_access_tickets_all_projects: Edit tickets in all projects
+            write_access_documents_all_projects: Edit documents in all projects
+            write_access_documentation_all_projects: Edit documentation in all projects
+            write_access_time_tracking_all_projects: Edit time tracking in all projects
+          tickets:
+            delete_tickets: Delete tickets
+            move_tickets: Move tickets to other projects
+          meetings:
+            move_meetings: Move meetings to other projects
+          users:
+            view_user_contact_details: View other members’ contact details
+            view_user_full_name: View other members’ full names
+          assistant:
+            use_assistant: Use the AI assistant
+          people:
+            view_people: View people
+            manage_people: Manage people
+          glossary:
+            view_glossary: View the glossary
+            manage_glossary: Manage the glossary

@@ -1,0 +1,45 @@
+de:
+  views:
+    helpers:
+      roles:
+        names:
+          accounts:
+            add_edit_delete_roles: Rollen verwalten
+            create_account_admins: Account-Admins ernennen
+            manage_users: Mitglieder verwalten
+            remove_account_admins: Adminrechte entziehen
+            close_account: Konto schließen
+          projects:
+            change_project_properties: Projekteinstellungen und Mitglieder ändern
+            create_new_projects: Projekte erstellen
+            delete_projects: Projekte löschen
+            read_access_chats_all_projects: Chats in allen Projekten lesen
+            read_access_notes_all_projects: Notizen in allen Projekten lesen
+            read_access_meetings_all_projects: Meetings in allen Projekten ansehen
+            read_access_tickets_all_projects: Tickets in allen Projekten lesen
+            read_access_documents_all_projects: Dokumente in allen Projekten lesen
+            read_access_documentation_all_projects: Dokumentation in allen Projekten lesen
+            read_access_time_tracking_all_projects: Zeiterfassung in allen Projekten ansehen
+            write_access_chats_all_projects: In allen Projekten chatten
+            write_access_notes_all_projects: Notizen in allen Projekten bearbeiten
+            write_access_meetings_all_projects: Meetings in allen Projekten bearbeiten
+            write_access_tickets_all_projects: Tickets in allen Projekten bearbeiten
+            write_access_documents_all_projects: Dokumente in allen Projekten bearbeiten
+            write_access_documentation_all_projects: Dokumentation in allen Projekten bearbeiten
+            write_access_time_tracking_all_projects: Zeiterfassung in allen Projekten bearbeiten
+          tickets:
+            delete_tickets: Tickets löschen
+            move_tickets: Tickets in andere Projekte verschieben
+          meetings:
+            move_meetings: Meetings in andere Projekte verschieben
+          users:
+            view_user_contact_details: Kontaktdaten anderer Mitglieder sehen
+            view_user_full_name: Vollständige Namen anderer Mitglieder sehen
+          assistant:
+            use_assistant: KI-Assistenten nutzen
+          people:
+            view_people: Personen ansehen
+            manage_people: Personen verwalten
+          glossary:
+            view_glossary: Glossar ansehen
+            manage_glossary: Glossar pflegen

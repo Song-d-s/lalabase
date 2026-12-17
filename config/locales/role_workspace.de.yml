@@ -1,0 +1,43 @@
+de:
+  role_workspace:
+    role: Rolle
+    name: Rollenname
+    usage: Verwendung
+    members:
+      one: 1 Mitglied
+      other: "%{count} Mitglieder"
+    invitations:
+      one: 1 offene Einladung
+      other: "%{count} offene Einladungen"
+    own_role: Eigene Rolle · nur lesbar
+    close: Rolle schließen
+    back_list: Zurück zur Liste
+    back_matrix: Zurück zum Vergleich
+    rights: Rechte
+    details: Rollendetails
+    default: Als Standard für neue Mitglieder setzen
+    current_default: Dies ist die Standardrolle für neue Mitglieder.
+    blocked: Löschen gesperrt
+    ask_admin: Bitte einen Account-Admin, die Rolle bei betroffenen Mitgliedern oder offenen Einladungen zu ändern.
+    reassign:
+      one: Weise dem Mitglied zuerst eine andere Rolle zu.
+      other: Weise den %{count} Mitgliedern zuerst eine andere Rolle zu.
+    inactive:
+      one: Ein zugeordnetes Mitglied ist gesperrt.
+      other: "%{count} zugeordnete Mitglieder sind gesperrt."
+    withdraw:
+      one: Ändere die Rolle in der offenen Einladung oder ziehe die Einladung zurück.
+      other: Ändere die Rolle in den %{count} offenen Einladungen oder ziehe sie zurück.
+    delete: Rolle löschen
+    confirm_delete: "Rolle „%{name}“ und ihre Berechtigungen dauerhaft löschen?"
+    discard: Ungespeicherte Änderungen an dieser Rolle verwerfen?
+    guest_lock: Dieses Recht ist für Gastrollen gesperrt.
+    invitation_lock: Offene Einladungen verhindern die Vergabe von Kontorechten.
+    search: Rechte suchen
+    differences: Nur Unterschiede
+    choose: Rollen wählen
+    editing: In Bearbeitung
+    included: Enthalten
+    project_access: Das Schreibrecht erlaubt das Lesen im jeweiligen Bereich. Um das Projekt zu öffnen, brauchst du zusätzlich Lesezugriff auf mindestens einen Projektbereich.
+    included_by: "Enthalten in „%{name}“"
+    no_results: Keine passenden Rechte. Ändere die Suche oder die Filter.

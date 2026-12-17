@@ -62,7 +62,7 @@ module ColumnHeads
   # The matrices, whose heads name a thing (data-matrix-head). Closed.
   MATRIX_FILES = %w[
     app/views/organisations/access_matrix/index.html.erb
-    app/views/organisations/roles/index.html.erb
+    app/views/organisations/roles/_matrix.html.erb
   ].freeze
 
   module_function

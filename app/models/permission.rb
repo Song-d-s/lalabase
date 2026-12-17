@@ -137,7 +137,7 @@ class Permission < ApplicationRecord
   validate :validate_action_for_category
   # Guest-Ceiling Verbotsliste (Plan doc/billing_agentur_konto_plan.md §4.3,
   # Fund F2). RolePermissionSync saves each Permission independently
-  # (role.permissions.find_or_initialize_by(...).save!), bypassing Role's own
+  # (permission.update!, on a stored or a built row), bypassing Role's own
   # save cycle -- Role's guest_role_forbidden_state validation alone would
   # miss this write path (Fund 3), so the same rule is enforced here too.
   validate :validate_not_forbidden_for_guest_role

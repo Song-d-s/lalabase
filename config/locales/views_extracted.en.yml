@@ -141,15 +141,15 @@ en:
         descriptions:
           accounts:
             add_edit_delete_roles: Allows creating, editing and deleting roles.
-            create_account_admins: Allows creating account administrators.
-            manage_users: Allows managing all users of the organisation.
-            remove_account_admins: Allows removing account administrator permissions.
-            close_account: Allows closing the entire account of the organisation.
+            create_account_admins: Only account admins can make another member an account admin.
+            manage_users: Inviting members and changing memberships also require account admin rights.
+            remove_account_admins: Only account admins can revoke another member’s admin rights.
+            close_account: This permission alone does not allow closing the organisation’s account.
           projects:
             change_project_properties: Allows changing project properties such as
               name and description and editing project members.
             create_new_projects: Allows creating new projects in the organisation.
-            delete_projects: Allows deleting projects.
+            delete_projects: Only account admins can permanently delete archived projects.
             read_access_chats_all_projects: Grants read access to the chat areas of
               all projects in the organisation.
             read_access_notes_all_projects: Grants read access to the note areas of
@@ -280,27 +280,7 @@ en:
           empty_none: No activities have been recorded for this project yet.
       roles:
         edit:
-          badge_default: Default role
-          badge_admin: Administrator
-          badge_custom: Custom role
-          badge_guest: Guest role
           guest_title_hint: The name of the guest role is fixed. Whoever is invited into a conversation by address gets this role. It is not billable.
-          error_noun: error
-          error_prevented: 'prevented this role from being saved:'
-          label_title: Title
-          label_description: Description
-          permissions: Permissions
-          permissions_intro: Select the permissions to assign to this role. These
-            permissions apply to all users who have this role.
-          category_hint: Select a category below to configure specific permissions
-          tab_project_details: Project details
-          group_read: Read permissions
-          group_write: Write permissions
-          group_other: Other permissions
-          group_permissions: Permissions
-          project_scope_info: Use the area-specific permissions to control in detail
-            which users can access which project data. The permissions are organized
-            by functional area (tickets, notes, chats, documents, time tracking).
       select:
         unread_title:
           one: 1 unread notification

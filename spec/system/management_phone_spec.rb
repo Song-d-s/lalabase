@@ -48,7 +48,7 @@ RSpec.describe 'Management area on a phone', type: :system do
 
   def mobile_title = find('.mobile-header h1').text
 
-  it 'keeps the role description and actions in view without horizontal scrolling' do
+  it 'keeps the role description in the list and the delete action in the full-width detail' do
     role = ActsAsTenant.with_tenant(organisation) do
       create(:role, organisation: organisation, title: 'Projektleitung', description: 'Verwaltet die Projekte des Teams.')
     end
@@ -58,9 +58,17 @@ RSpec.describe 'Management area on a phone', type: :system do
     row = list.find('tbody tr', text: role.title)
     expect(row).to have_text(role.description)
     expect(row).to have_css("a[href='#{edit_organisation_role_path(organisation, role)}']")
-    expect(row).to have_css("a[href='#{organisation_role_path(organisation, role)}']")
+    expect(row).to have_no_css('button, [data-turbo-method="delete"]')
     expect(list.evaluate_script('this.scrollWidth - this.clientWidth')).to eq(0)
     expect(page.evaluate_script('document.documentElement.scrollWidth')).to be <= 390
+
+    wait_for_stimulus('#roles_workspace', 'role-workspace')
+    row.click
+    wait_until_still('.role-panel')
+    click_button 'Rollendetails'
+    expect(page).to have_field('role_description', with: role.description)
+    expect(page).to have_button('Rolle löschen')
+    expect(find('.role-panel').evaluate_script('this.scrollWidth - this.clientWidth')).to eq(0)
   end
 
   describe 'the "Mehr" page' do
