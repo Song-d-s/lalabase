@@ -133,6 +133,14 @@ module ConversationsHelper
     !conversation_list_above? && conversation_read_source_query[HANDOVER_PARAM] == HANDOVER_VALUE
   end
 
+  # The word that keeps a page of a conversation on a phone, for the links and forms of
+  # a page drawn for one (the participants panel on its own page, the form that starts
+  # one): without a script their answers lead back by it (ConversationPageReturn), and a
+  # refusal drawn again at the address it was sent to still names it.
+  def conversation_page_query
+    params[:viewport] == ConversationPageReturn::MOBILE ? { viewport: ConversationPageReturn::MOBILE } : {}
+  end
+
   # The query of the page a read was asked from, on this host; empty for any other.
   def conversation_read_source_query
     @conversation_read_source_query ||= ConversationsHelper.referer_query(request)

@@ -548,6 +548,17 @@ RSpec.describe 'Inviting an address from the participants panel', :ci_guard, typ
       expect(page.at_css('[data-conversation-participants-page]')).to be_present
       expect(flash.to_hash).to be_empty
     end
+
+    # Review round 2 of PR 486: the refusal is drawn at the address the form was sent
+    # to, which names no phone. The form keeps the word, so the next try leads back to
+    # the phone page and not to the list of a desk.
+    it 'keeps the phone page in the form of a refusal drawn without a script' do
+      expect_refused('kein adresse', :invalid_invitation, headers: html_headers, viewport: 'mobile')
+      expect(invite_form.at_css('input[name="viewport"]')['value']).to eq('mobile')
+
+      invite(headers: html_headers, viewport: 'mobile')
+      expect(response).to redirect_to(organisation_conversation_path(organisation, conversation, viewport: 'mobile'))
+    end
   end
 
   describe 'who may not' do

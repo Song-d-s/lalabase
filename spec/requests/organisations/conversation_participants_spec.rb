@@ -188,6 +188,32 @@ RSpec.describe 'The participants of a conversation', :ci_guard, type: :request d
       add(dora.id)
       expect(stream_targets).to include("#{opening} #conversation_people_panel")
     end
+
+    # Review round 2 of PR 486: a phone without a script reaches the panel from the
+    # phone page, and every way back from it names that page again. Without the word
+    # the answer led to the desk's address, which leads on to the list, whose lane such
+    # a browser does not load.
+    it 'keeps the phone page on every way in and out of the page of its own' do
+      phone = organisation_conversation_path(organisation, conversation, viewport: 'mobile')
+      sign_in ben
+      get phone
+      add_person = page.at_css('a[data-conversation-add-person]')['href']
+      expect(Rack::Utils.parse_query(URI.parse(add_person).query)).to include('viewport' => 'mobile')
+
+      get add_person
+      expect(page.at_css('[data-conversation-participants-page]')).to be_present
+      close = page.css('[data-conversation-people-panel] a').find { |link| link.text.strip == 'Schließen' }
+      expect(close['href']).to eq(phone)
+      expect(page.css("a[href='#{phone}']").size).to eq(2) # "Schließen" and the crumb
+      forms = page.css('[data-conversation-people-panel] form')
+      expect(forms).not_to be_empty
+      expect(forms.map { |form| form.at_css('input[name="viewport"]')&.[]('value') }).to all(eq('mobile'))
+
+      post organisation_conversation_participants_path(organisation, conversation),
+           params: { participant: { user_id: dora.id }, conversation_view: token, viewport: 'mobile' }
+      expect(response).to redirect_to(phone)
+      expect(people).to include(dora.id)
+    end
   end
 
   describe 'adding' do

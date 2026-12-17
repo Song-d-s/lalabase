@@ -218,6 +218,9 @@ list rows as well as table rows.
   of the conversation with `viewport=mobile` when the request or the page it came from (the
   referer, this host only: `ConversationsHelper.referer_query`) names it. A desk's page leads
   on to the list, whose lane a browser without a script does not load.
+  The links and forms of a page drawn for a phone carry the word themselves
+  (`ConversationsHelper#conversation_page_query`: "+ Person", the participants page, the form that
+  starts one), so a refusal drawn again at the address it was sent to still names it.
 
 ## What counts as a page: `full_page_request?` (since 14 November 2026)
 

@@ -449,6 +449,26 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
       started = in_org { Conversation.order(:created_at).last }
       expect(response).to redirect_to(organisation_conversation_path(organisation, started, viewport: 'mobile'))
     end
+
+    # Review round 2: a refused start is drawn at the address it was sent to, which
+    # names no phone. The form carries the word itself, so the next try still leads to
+    # the phone page of the new conversation.
+    it 'keeps the phone page in the form of a refused start' do
+      hidden_viewport = -> { page.at_css('form#new_conversation_form input[name="viewport"]')&.[]('value') }
+      as(ben).get new_organisation_conversation_path(organisation, viewport: 'mobile')
+      expect(hidden_viewport.call).to eq('mobile')
+      get new_organisation_conversation_path(organisation)
+      expect(hidden_viewport.call).to be_nil
+
+      post organisation_conversations_path(organisation), params: { conversation: { body: '  ' }, viewport: 'mobile' }
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(hidden_viewport.call).to eq('mobile')
+
+      post organisation_conversations_path(organisation),
+           params: { conversation: { body: 'Zweiter Versuch', recipient_ids: [ada.id] }, viewport: 'mobile' }
+      started = in_org { Conversation.order(:created_at).last }
+      expect(response).to redirect_to(organisation_conversation_path(organisation, started, viewport: 'mobile'))
+    end
   end
 
   # A row says what the reader needs to pick a conversation: whether something is unread
@@ -2207,6 +2227,10 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
   # refused as before, its text kept. Every "alone" stands beside the same page drawn
   # open a moment before.
   describe 'a conversation nobody else reads' do
+    # The word of the page the notice is drawn on: on the phone page its link to the
+    # participants keeps it (ConversationsHelper#conversation_page_query).
+    let(:page_query) { {} }
+
     def name_of(user) = user.display_name(mode: User::PreferenceStore::NAME_DISPLAY_DEFAULT)
     def notice_frame(doc = page, id = conversation.id) = doc.at_css("turbo-frame#alone_conversation_#{id}")
     def field(doc = page) = doc.at_css('#conversation_composer fieldset[data-conversation-head-target="field"]')
@@ -2231,7 +2255,7 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
       link = frame.at_css('a[data-conversation-alone-add]')
       expect(link.text.strip).to eq(I18n.t('views.organisations.conversations.head.add_person_label'))
       token = doc.at_css('[data-conversation-view]')['data-conversation-view']
-      expect(link['href']).to eq(new_organisation_conversation_participant_path(organisation, id, conversation_view: token))
+      expect(link['href']).to eq(new_organisation_conversation_participant_path(organisation, id, conversation_view: token, **page_query))
       expect(link['data-turbo-frame']).to eq('_top')
       expect(link['data-turbo-stream']).to eq('true')
       expect(field(doc)['disabled']).not_to be_nil
@@ -2241,6 +2265,8 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
 
     { 'desk' => { frame: 'content' }, 'mobile' => { viewport: 'mobile' } }.each do |viewport, query|
       describe "drawn for the #{viewport}" do
+        let(:page_query) { query.slice(:viewport) }
+
         def show(user, query) = as(user).get(conversation_path(**query))
 
         it 'names whose membership ended' do
