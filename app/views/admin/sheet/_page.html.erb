@@ -1,0 +1,18 @@
+<%# locals: (title:, back: nil, intro: nil) %>
+<%# A page made of sections (admin/sheet/section) instead of a list: settings and forms of their own.
+    back: the address the page belongs under. %>
+<% content_for :head do %>
+  <%= stylesheet_link_tag 'components/admin_controls', 'components/admin_sheet' %>
+<% end %>
+<div class="admin-ui admin-sheet">
+  <% if back %>
+    <%= link_to back, class: 'plain', id: 'sheet-back' do %>
+      <i class="bi bi-chevron-left" aria-hidden="true"></i><%= t('buttons.back_to_list') %>
+    <% end %>
+  <% end %>
+  <h1><%= title %></h1>
+  <% if intro %>
+    <p class="sheet-intro"><%= intro %></p>
+  <% end %>
+  <%= yield %>
+</div>

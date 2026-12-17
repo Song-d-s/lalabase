@@ -13,7 +13,7 @@ module Admin
   # are cross-linked (form + show link every referenced credential to its
   # detail page).
   class AiPackagesController < Admin::ApplicationController
-    before_action :set_ai_package, only: %i[show edit update destroy vertex_check]
+    before_action :set_ai_package, only: %i[show panel edit update destroy vertex_check]
     before_action :load_credential_choices, only: %i[new create edit update]
 
     helper_method :ai_credential_option_label
@@ -27,6 +27,10 @@ module Admin
       # (same rule as the credential detail page); #vertex_check probes fresh.
       @vertex_checks = vertex_checks_for(@ai_package)
     end
+
+    # What the list shows beside a row. The availability of the models stays on the
+    # page of the package (#show).
+    def panel; end
 
     def new
       @ai_package = AiPackage.new

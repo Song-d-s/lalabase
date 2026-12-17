@@ -58,13 +58,13 @@ module Admin
   # - CSV export without sensitive metadata
   #
   # UI/UX DECISIONS:
-  # - Modal-based email preview (Ajax-loaded)
-  # - Color-coded status badges (Tailwind classes)
-  # - Real-time alerts for critical failures
+  # - The shared admin list (app/views/admin/directory), searched, filtered and
+  #   paged by the server
+  # - One mail is a panel beside the list
+  # - What did not arrive in the last days is named above the list
   # - One-click resend with confirmation dialog
   #
   # INTEGRATION POINTS:
-  # - Chart.js for visualizations (placeholder ready)
   # - Letter Opener for development preview
   # - Email provider webhooks (Postmark, SendGrid ready)
   # - Background jobs (Solid Queue) for resend
@@ -74,8 +74,8 @@ module Admin
   #   # Dashboard with filters
   #   GET /admin/email_logs?status=bounced&date_from=2025-01-01
   #
-  #   # Email preview (Modal)
-  #   GET /admin/email_logs/:id (Ajax)
+  #   # One mail, beside the list or on a page of its own
+  #   GET /admin/email_logs/:id
   #
   #   # Resend a failed email
   #   POST /admin/email_logs/:id/resend
@@ -94,18 +94,19 @@ module Admin
     MAX_LOGS_PER_PAGE = 100
 
     # Whitelists for filtering and validation
-    ALLOWED_STATUSES = %w[queued sent delivered opened clicked bounced failed complaint deferred unsubscribed].freeze
     ALLOWED_SORT_COLUMNS = %w[created_at sent_at delivered_at status].freeze
     ALLOWED_SORT_DIRECTIONS = %w[asc desc].freeze
     MAX_SEARCH_LENGTH = 100
     MAX_DATE_RANGE_DAYS = 365
+    # Today and the days before it that the numbers above the list count.
+    STATISTICS_DAYS = 7
 
     # Disable tenant scoping for all actions in this controller
     # Admin area needs to see all email logs across all organizations
     around_action :without_tenant
 
     before_action :set_email_log, only: %i[show resend]
-    before_action :validate_filter_params, only: %i[index export]
+    before_action :limit_date_range, only: %i[index export]
 
     def without_tenant(&block)
       ActsAsTenant.without_tenant(&block)
@@ -121,15 +122,8 @@ module Admin
       # #organisation_names_for -- includes(:organisation) N+1s under this stack).
       @organisation_names = organisation_names_for(@email_logs)
 
-      # Dashboard statistics
+      @narrowed_by = narrowed_by
       @stats = calculate_dashboard_stats
-
-      # Recent failures for alerts (only recipient/status/time are rendered, so no
-      # organisation eager-load -- it would lazy-load per row for the same reason).
-      @recent_failures = EmailLog.unscoped
-                                 .failed_delivery
-                                 .order(created_at: :desc)
-                                 .limit(10)
 
       respond_to do |format|
         format.html
@@ -166,12 +160,26 @@ module Admin
       Admin::Organisation.names_by_id(logs.map(&:organisation_id))
     end
 
+    # What the address narrows the list to, as it was understood: a value nobody
+    # can filter by is none.
+    def narrowed_by
+      {
+        status: params[:status].presence_in(EmailLog.statuses.keys),
+        date_from: date_param(:date_from),
+        date_to: date_param(:date_to),
+        search: (params[:search].strip[0...MAX_SEARCH_LENGTH].presence if params[:search].is_a?(String))
+      }
+    end
+
+    def date_param(key)
+      Date.parse(params[key]) if params[key].is_a?(String)
+    rescue Date::Error
+      nil
+    end
+
     def apply_status_filter(scope)
-      if params[:status].present? && ALLOWED_STATUSES.include?(params[:status])
-        scope.where(status: params[:status])
-      else
-        scope
-      end
+      status = narrowed_by[:status]
+      status ? scope.where(status: status) : scope
     end
 
     def apply_organisation_filter(scope)
@@ -182,44 +190,19 @@ module Admin
       end
     end
 
+    # No further back than MAX_DATE_RANGE_DAYS and not into the future.
     def apply_date_filters(scope)
-      if params[:date_from].present?
-        begin
-          from_date = Date.parse(params[:date_from]).beginning_of_day
-          # Prevent queries too far in the past
-          from_date = [from_date, MAX_DATE_RANGE_DAYS.days.ago].max
-          scope = scope.where('email_logs.created_at >= ?', from_date)
-        rescue ArgumentError
-          # Invalid date, ignore filter
-        end
-      end
-
-      if params[:date_to].present?
-        begin
-          to_date = Date.parse(params[:date_to]).end_of_day
-          # Prevent future dates
-          to_date = [to_date, Time.current].min
-          scope = scope.where('email_logs.created_at <= ?', to_date)
-        rescue ArgumentError
-          # Invalid date, ignore filter
-        end
-      end
-
+      from, to = narrowed_by.values_at(:date_from, :date_to)
+      scope = scope.where('email_logs.created_at >= ?', [from.beginning_of_day, MAX_DATE_RANGE_DAYS.days.ago].max) if from
+      scope = scope.where('email_logs.created_at <= ?', [to.end_of_day, Time.current].min) if to
       scope
     end
 
     def apply_search_filter(scope)
-      if params[:search].present?
-        # Sanitize and limit search term
-        search_term = params[:search].to_s.strip[0...MAX_SEARCH_LENGTH]
-        return scope if search_term.blank?
+      search = narrowed_by[:search]
+      return scope unless search
 
-        # Use parameterized query with sanitized input
-        sanitized = ActiveRecord::Base.sanitize_sql_like(search_term)
-        scope.where('recipient_email ILIKE ?', "%#{sanitized}%")
-      else
-        scope
-      end
+      scope.where('recipient_email ILIKE ?', "%#{ActiveRecord::Base.sanitize_sql_like(search)}%")
     end
 
     def apply_sorting(scope)
@@ -230,21 +213,12 @@ module Admin
       scope.order("email_logs.#{sort_column} #{sort_direction}")
     end
 
-    def validate_filter_params
-      # Additional validation can be added here
-      return unless params[:date_from].present? && params[:date_to].present?
+    def limit_date_range
+      from, to = narrowed_by.values_at(:date_from, :date_to)
+      return unless from && to && (to - from).to_i > MAX_DATE_RANGE_DAYS
 
-      begin
-        from = Date.parse(params[:date_from])
-        to = Date.parse(params[:date_to])
-
-        if (to - from).to_i > MAX_DATE_RANGE_DAYS
-          flash.now[:warning] = t('flash.admin.email_logs.date_range_limited', days: MAX_DATE_RANGE_DAYS)
-          params[:date_from] = MAX_DATE_RANGE_DAYS.days.ago.to_date.to_s
-        end
-      rescue ArgumentError
-        # Invalid dates will be ignored
-      end
+      flash.now[:warning] = t('flash.admin.email_logs.date_range_limited', days: MAX_DATE_RANGE_DAYS)
+      params[:date_from] = MAX_DATE_RANGE_DAYS.days.ago.to_date.to_s
     end
 
     def valid_uuid?(string)
@@ -255,13 +229,10 @@ module Admin
     public
 
     def show
-      @email_log = EmailLog.unscoped.find(params[:id])
-
-      # Set strict Content Security Policy headers for email preview
-      set_csp_headers_for_preview
+      @organisation_name = organisation_names_for([@email_log])[@email_log.organisation_id]
 
       respond_to do |format|
-        format.html { render layout: false }
+        format.html { render layout: !turbo_frame_request? }
         format.json do
           # Sanitize JSON output to prevent data leaks
           render json: @email_log.as_json(
@@ -273,8 +244,6 @@ module Admin
     end
 
     def resend
-      @email_log = EmailLog.unscoped.find(params[:id])
-
       if @email_log.can_resend?
         new_log = @email_log.resend!
 
@@ -291,7 +260,7 @@ module Admin
             flash[:error] = t('flash.admin.email_logs.resend_failed')
             redirect_to admin_email_logs_path
           end
-          format.json { render json: { success: false, error: 'Email cannot be resent' }, status: :unprocessable_entity }
+          format.json { render json: { success: false, error: 'Email cannot be resent' }, status: :unprocessable_content }
         end
       end
     end
@@ -403,40 +372,19 @@ module Admin
       @email_log = EmailLog.unscoped.find(params[:id])
     end
 
-    # Set strict CSP headers to prevent XSS in email previews
-    def set_csp_headers_for_preview
-      response.headers['Content-Security-Policy'] = [
-        "default-src 'self'",
-        "script-src 'none'", # No JavaScript allowed
-        "style-src 'unsafe-inline' 'self'", # Allow inline styles (needed for emails)
-        'img-src data: https: http:', # Allow images from data URIs and web
-        "font-src 'self' data:", # Allow fonts
-        "frame-src 'none'", # No frames
-        "object-src 'none'", # No plugins
-        "base-uri 'self'", # Prevent base tag injection
-        "form-action 'none'", # No form submissions
-        "frame-ancestors 'self'", # Only allow embedding in our own site
-        'upgrade-insecure-requests' # Force HTTPS
-      ].join('; ')
-
-      # Additional security headers
-      response.headers['X-Content-Type-Options'] = 'nosniff'
-      response.headers['X-Frame-Options'] = 'SAMEORIGIN'
-      response.headers['X-XSS-Protection'] = '1; mode=block'
-      response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
-    end
-
+    # The numbers above the list: how many mails per status, most first, and per
+    # day, oldest first. No delivery, open or bounce rate: plain SMTP reports
+    # nothing back, so a status never advances past `sent` and the rates were
+    # always 0.0 %. The rate helpers live on for the `stats` JSON endpoint.
     def calculate_dashboard_stats
-      # Only the two server-rendered charts consume @stats now (by_status, by_day).
-      # The delivery/open/bounce rate tiles were removed: with plain-SMTP delivery
-      # (no ESP webhooks) those statuses never advance past `sent`, so the rates were
-      # structurally 0.0 % and misleading. The rate helpers live on for the `stats`
-      # JSON endpoint.
-      week_scope = EmailLog.unscoped.where('email_logs.created_at >= ?', 1.week.ago)
+      since = (STATISTICS_DAYS - 1).days.ago.to_date
+      scope = EmailLog.unscoped.where(created_at: since.beginning_of_day..)
+      per_day = scope.group('DATE(email_logs.created_at)').count
 
       {
-        by_status: week_scope.group(:status).count,
-        by_day: week_scope.group('DATE(email_logs.created_at)').count
+        since: since,
+        by_status: scope.group(:status).count.sort_by { |_, count| -count }.to_h,
+        by_day: (since..Date.current).index_with { |day| per_day.fetch(day, 0) }
       }
     end
 

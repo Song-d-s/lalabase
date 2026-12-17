@@ -9,6 +9,8 @@ de:
       default: "Standardansicht"
       reset: "Zurücksetzen"
       done: "Fertig"
+      apply: "Anwenden"
+      clear_filter: "Filter entfernen: %{filter}"
       close: "Schließen"
       reset_all: "Suche und Filter zurücksetzen"
       pages: "Seiten"

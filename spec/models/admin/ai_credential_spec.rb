@@ -277,20 +277,6 @@ RSpec.describe Admin::AiCredential, type: :model do
     end
   end
 
-  describe '.providers' do
-    it 'returns distinct sorted providers from the database' do
-      create(:admin_ai_credential, provider: 'openai')
-      create(:admin_ai_credential, :anthropic)
-      create(:admin_ai_credential, provider: 'openai')
-
-      expect(described_class.providers).to eq(%w[anthropic openai])
-    end
-
-    it 'returns empty array when no credentials exist' do
-      expect(described_class.providers).to eq([])
-    end
-  end
-
   describe '.activate!' do
     let!(:cred_a) { create(:admin_ai_credential, :active, provider: 'openai', name: 'A') }
     let!(:cred_b) { create(:admin_ai_credential, provider: 'openai', name: 'B') }

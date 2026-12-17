@@ -9,6 +9,8 @@ en:
       default: "Default view"
       reset: "Reset"
       done: "Done"
+      apply: "Apply"
+      clear_filter: "Remove filter: %{filter}"
       close: "Close"
       reset_all: "Clear search and filters"
       pages: "Pages"

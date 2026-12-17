@@ -50,29 +50,8 @@ class Admin::SystemSettingsController < Admin::ApplicationController
 
     SystemSetting.set(:registration_disabled_message, params[:registration_disabled_message]) if params[:registration_disabled_message].present?
 
-    respond_to do |format|
-      format.turbo_stream do
-        @registration_allowed = SystemSetting.allow_registration?
-        @registration_message = SystemSetting.registration_disabled_message
-
-        render turbo_stream: [
-          turbo_stream.replace('registration-settings',
-                               partial: 'admin/system_settings/registration_settings',
-                               locals: {
-                                 registration_allowed: @registration_allowed,
-                                 registration_message: @registration_message
-                               }),
-          turbo_stream.prepend('flash',
-                               partial: 'layouts/flash',
-                               locals: { flash: { notice: t('flash.admin.system_settings.registration_updated') } })
-        ]
-      end
-
-      format.html do
-        flash[:notice] = t('flash.admin.system_settings.registration_updated')
-        redirect_to admin_system_settings_path
-      end
-    end
+    section_saved('registration_settings', t('flash.admin.system_settings.registration_updated'),
+                  allowed: SystemSetting.allow_registration?, message: SystemSetting.registration_disabled_message)
   end
 
   # Push notifications to clients (SystemSetting push_delivery_enabled). Off, the
@@ -81,23 +60,7 @@ class Admin::SystemSettingsController < Admin::ApplicationController
   def update_push_delivery
     SystemSetting.set(:push_delivery_enabled, params[:push_delivery_enabled] == 'true')
 
-    respond_to do |format|
-      format.turbo_stream do
-        render turbo_stream: [
-          turbo_stream.replace('push-delivery-settings',
-                               partial: 'admin/system_settings/push_delivery_settings',
-                               locals: push_delivery_locals),
-          turbo_stream.prepend('flash',
-                               partial: 'layouts/flash',
-                               locals: { flash: { notice: t('flash.admin.system_settings.push_delivery_updated') } })
-        ]
-      end
-
-      format.html do
-        flash[:notice] = t('flash.admin.system_settings.push_delivery_updated')
-        redirect_to admin_system_settings_path
-      end
-    end
+    section_saved('push_delivery_settings', t('flash.admin.system_settings.push_delivery_updated'), **push_delivery_locals)
   end
 
   def update_deletion_settings
@@ -106,28 +69,25 @@ class Admin::SystemSettingsController < Admin::ApplicationController
       SystemSetting.set_account_deletion_grace_period_days(days)
     end
 
-    respond_to do |format|
-      format.turbo_stream do
-        @grace_period_days = SystemSetting.account_deletion_grace_period_days
-
-        render turbo_stream: [
-          turbo_stream.replace('deletion-settings',
-                               partial: 'admin/system_settings/deletion_settings',
-                               locals: { grace_period_days: @grace_period_days }),
-          turbo_stream.prepend('flash',
-                               partial: 'layouts/flash',
-                               locals: { flash: { notice: t('flash.admin.system_settings.deletion_updated') } })
-        ]
-      end
-
-      format.html do
-        flash[:notice] = t('flash.admin.system_settings.deletion_updated')
-        redirect_to admin_system_settings_path
-      end
-    end
+    section_saved('deletion_settings', t('flash.admin.system_settings.deletion_updated'),
+                  days: SystemSetting.account_deletion_grace_period_days)
   end
 
   private
+
+  # The open page draws the saved section again and keeps what was typed in the
+  # others. section: the name of its partial; its id is the same with dashes.
+  def section_saved(section, notice, **locals)
+    respond_to do |format|
+      format.turbo_stream do
+        render turbo_stream: [
+          turbo_stream.replace(section.dasherize, partial: "admin/system_settings/#{section}", locals: locals),
+          turbo_stream.prepend('flash', partial: 'layouts/flash', locals: { flash: { notice: notice } })
+        ]
+      end
+      format.html { redirect_to admin_system_settings_path, notice: notice }
+    end
+  end
 
   def load_settings
     @registration_allowed = SystemSetting.allow_registration?

@@ -1,0 +1,26 @@
+de:
+  admin:
+    deleted_users:
+      title: "Gelöschte Benutzer"
+      intro: "Name und E-Mail-Adresse sind anonymisiert, alle Mitgliedschaften entfernt. Jede Löschung steht mit der ursprünglichen Adresse im Audit-Log."
+      active_users: "Aktive Benutzer"
+      search: "ID, E-Mail oder Grund suchen"
+      no_hits: "Keine gelöschten Benutzer gefunden"
+      empty: "Es wurden noch keine Benutzer gelöscht."
+      no_reason: "Kein Grund angegeben"
+      columns:
+        name: "Benutzer"
+        deleted: "Gelöscht am"
+        deleter: "Gelöscht von"
+        source: "Quelle"
+        reason: "Grund"
+      sources:
+        backend: "Backend"
+        selfservice: "Self-Service"
+      statistics:
+        title: "Statistik"
+        deleted_today: "Heute"
+        deleted_this_week: "Letzte 7 Tage"
+        deleted_this_month: "Letzter Monat"
+        backend_deletions: "Im Backend gelöscht"
+        selfservice_deletions: "Selbst gelöscht"

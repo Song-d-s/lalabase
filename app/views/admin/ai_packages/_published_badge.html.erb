@@ -1,9 +1,7 @@
 <%# locals: (active:, extra_class: nil) -%>
 <%# "Veröffentlicht", never "Aktiv" — the word "aktiv" is already taken twice on
-    the credential screens (§7b.1). Rendered from index and show; extra_class
-    carries the show header's spacing so the two callers share the wording
-    instead of drifting apart ("Ja/Nein" vs "Veröffentlicht/Nicht veröffentlicht"
-    is exactly the drift this partial ends). %>
+    the credential screens (§7b.1). The list and the panel say it with the same
+    two keys (Admin::AiPackagesHelper#ai_package_state_name). %>
 <% if active %>
   <span class="<%= extra_class %> inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
     <i class="bi bi-check-circle mr-1"></i><%= t('views.admin.ai_packages.shared.published_yes') %>

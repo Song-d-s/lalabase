@@ -10,21 +10,21 @@ module Admin
 
     def new
       @beuser = Beuser.new
-      prepare_form
     end
 
+    # The panel beside the list, and the same panel on a page of its own.
     def edit
       @beuser = Beuser.find(params[:id])
-      prepare_form
+      render_panel
     end
 
     def update
       @beuser = Beuser.find(params[:id])
-      if @beuser.update(beuser_update_params)
+      saved = @beuser.update(beuser_update_params)
+      if saved && !turbo_frame_request?
         redirect_to admin_beusers_path, notice: t('flash.admin.beusers.saved')
-        nil
       else
-        render :edit, status: :unprocessable_content
+        render_panel(written: saved, notice: (t('admin.directory.saved') if saved))
       end
     end
 
@@ -49,7 +49,6 @@ module Admin
         redirect_to admin_beusers_path, notice: t('flash.admin.beusers.password_changed')
         nil
       else
-        prepare_form
         render :edit_password, status: :unprocessable_content
       end
     end
@@ -74,8 +73,11 @@ module Admin
 
     private
 
-    def prepare_form
-      @role_hash = Beuser::ROLES.map { |x| [I18n.t("roles.#{x}"), x] }
+    # written: the request changed something, so the answer brings the row of the
+    # list along.
+    def render_panel(written: false, notice: nil)
+      @panel = { beuser: @beuser, written: written, notice: notice }
+      render :edit, formats: [:html], layout: !turbo_frame_request?, status: @beuser.errors.any? ? :unprocessable_content : :ok
     end
 
     def check_permission

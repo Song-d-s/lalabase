@@ -136,6 +136,52 @@ RSpec.describe 'Admin::PromptPersonas', type: :request do
     end
   end
 
+  describe 'the panel beside the list' do
+    let(:frame) { { 'Turbo-Frame' => Admin::DirectoryHelper::DIRECTORY_FRAME } }
+    let(:persona) do
+      create(:prompt_persona, organisation: nil, key: 'planning',
+                              labels: { 'de' => 'Planung', 'en' => 'Planning' },
+                              prompt_fragments: { 'de' => 'Plane.', 'en' => 'Plan.' })
+    end
+
+    before { log_in_admin }
+
+    def page
+      Nokogiri::HTML(response.body)
+    end
+
+    # The script takes every field out of the form that was not edited.
+    it 'keeps the texts of a language the form leaves out' do
+      patch admin_prompt_persona_path(persona), params: { prompt_persona: { labels: { en: 'Schedule' } } }, headers: frame
+
+      expect(response).to have_http_status(:ok)
+      expect(persona.reload.labels).to eq('de' => 'Planung', 'en' => 'Schedule')
+      expect(persona.prompt_fragments).to eq('de' => 'Plane.', 'en' => 'Plan.')
+      expect(page.at_css('template tr')['data-id']).to eq(persona.id)
+    end
+
+    it 'refuses an empty key without the row, and keeps the saved one in the head' do
+      patch admin_prompt_persona_path(persona), params: { prompt_persona: { key: '' } }, headers: frame
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(page.at_css('#dir-errors')).to be_present
+      expect(page.at_css('.dir-panel .meta').text).to include('planning')
+      expect(page.at_css('template')).to be_nil
+      expect(persona.reload.key).to eq('planning')
+    end
+
+    it 'offers to delete a persona of the operator, never a system one' do
+      get edit_admin_prompt_persona_path(persona), headers: frame
+      expect(page.css('#persona-delete, [form=persona-delete]').size).to eq(2)
+
+      system_persona = create(:prompt_persona, :overview, organisation: nil)
+      get edit_admin_prompt_persona_path(system_persona), headers: frame
+      expect(page.css('#persona-delete, [form=persona-delete]')).to be_empty
+      expect(page.at_css('#prompt_persona_key')['readonly']).to be_present
+      expect(response.body).not_to match(/translation[ _]missing/i)
+    end
+  end
+
   describe 'PATCH /admin/prompt_personas/:id' do
     it 'updates label + position of a custom persona' do
       persona = create(:prompt_persona, organisation: nil, key: 'planning', position: 1)

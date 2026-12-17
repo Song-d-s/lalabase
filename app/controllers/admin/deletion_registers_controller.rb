@@ -24,7 +24,6 @@ module Admin
       @organisation_id = selected_organisation_id
 
       scope = filtered_scope
-      @total = scope.count
       @pending_confirmation = scope.without_backup_confirmation.count
       # Only meaningful unfiltered: with a filter the scope already excludes them.
       @without_organisation = AttachmentDeletionRecord.without_organisation.count if @organisation_id.nil?

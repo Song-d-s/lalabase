@@ -1,0 +1,26 @@
+en:
+  admin:
+    deleted_users:
+      title: "Deleted users"
+      intro: "Name and email address are anonymized, all memberships removed. Each deletion is in the audit log with the original address."
+      active_users: "Active users"
+      search: "Search ID, email or reason"
+      no_hits: "No deleted users found"
+      empty: "No users have been deleted yet."
+      no_reason: "No reason given"
+      columns:
+        name: "User"
+        deleted: "Deleted on"
+        deleter: "Deleted by"
+        source: "Source"
+        reason: "Reason"
+      sources:
+        backend: "Backend"
+        selfservice: "Self-service"
+      statistics:
+        title: "Statistics"
+        deleted_today: "Today"
+        deleted_this_week: "Last 7 days"
+        deleted_this_month: "Last month"
+        backend_deletions: "Deleted in the backend"
+        selfservice_deletions: "Deleted by themselves"
