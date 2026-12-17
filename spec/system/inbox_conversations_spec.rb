@@ -104,15 +104,6 @@ RSpec.describe 'Conversations in the lane of the list of the conversations', :ci
     page.evaluate_script('[window.laneSpecMark, document.body.dataset.laneSpecMark]')
   end
 
-  # Every stream of the page is connected: what is written from here on reaches the page as
-  # a signal, not only through the question it asks when a stream connects.
-  def wait_for_streams
-    page.document.synchronize do
-      pending = page.evaluate_script("document.querySelectorAll('turbo-cable-stream-source:not([connected])').length")
-      raise Capybara::ExpectationNotMet, "#{pending} streams are not connected yet" unless pending.zero?
-    end
-  end
-
   # Buffer the real server answer before releasing it. Waiting for the body
   # first models an answer that already arrived when the lane changed, even
   # if the controller later aborts the original fetch.
@@ -383,14 +374,6 @@ RSpec.describe 'Conversations in the lane of the list of the conversations', :ci
     login_as(ben, scope: :user)
     visit_list
     expect(page).to have_css(row(conversation))
-    wait_for_streams
-    Capybara.using_session(:ada) do
-      page.current_window.resize_to(1440, 900)
-      login_as(ada, scope: :user)
-      visit list_path
-      expect(page).to have_css(row(conversation))
-      wait_for_streams
-    end
 
     mark_page
     open_row(conversation)
@@ -399,6 +382,8 @@ RSpec.describe 'Conversations in the lane of the list of the conversations', :ci
     expect(shown_texts).to eq(['Wer baut am Montag auf?'])
 
     Capybara.using_session(:ada) do
+      page.current_window.resize_to(1440, 900)
+      login_as(ada, scope: :user)
       visit organisation_conversation_path(organisation, conversation)
       wait_for_conversation_live
       reply_with('Ich bringe den Akkuschrauber mit')

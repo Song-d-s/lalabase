@@ -30,7 +30,7 @@ function setup() {
   const Controller = runInNewContext(`${source}\nSessionTimeoutController`, {
     Controller: class {}, document, window, URL, AbortController,
     Date: class extends Date { static now() { return now } },
-    setInterval: () => 1, clearInterval: () => {}, 
+    setInterval: () => 1, clearInterval: () => {},
     setTimeout: (fn, ms) => { timers.set(nextTimer, { fn, ms }); return nextTimer++ }, clearTimeout: id => timers.delete(id),
     fetch: async (...args) => { calls.push(args); return response }
   })
@@ -407,8 +407,7 @@ test('returning within 30 seconds blocks submission until fresh CSRF verificatio
   h.controller.connect()
   await h.flush()
   h.advance(1000)
-  let finish
-  h.response.json = () => new Promise(resolve => { finish = resolve })
+  const answer = heldAnswer(h)
   h.listeners.get('focus')()
   await h.flush()
   const form = formOf(h)
@@ -417,8 +416,7 @@ test('returning within 30 seconds blocks submission until fresh CSRF verificatio
   h.fire(1000)
   assert.equal(h.controller.modalTarget.open, true, 'a long one is')
   assert.equal(h.controller.checkingTarget.hidden, false)
-  finish({ user_id: 'user-1', csrf_token: 'rotated-token', expires_at: h.controller.expiresAtValue })
-  await h.flush()
+  await answer({ user_id: 'user-1', csrf_token: 'rotated-token', expires_at: h.controller.expiresAtValue })
   assert.equal(h.controller.modalTarget.open, false)
   assert.equal(h.token.content, 'rotated-token')
   assert.deepEqual(form.sent, [null], 'it goes out behind the rotated token')
