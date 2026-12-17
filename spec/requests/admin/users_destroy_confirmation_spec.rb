@@ -9,7 +9,7 @@ require 'rails_helper'
 # whose email_confirmation does not match is refused. The form (since 2026-12-17 a section
 # of the user page, before that a dialog) only asks for the address. The comparison is
 # forgiving about whitespace and casing.
-RSpec.describe 'Admin::Users#destroy email confirmation', type: :request do
+RSpec.describe 'Admin::Users#destroy email confirmation', :ci_guard, type: :request do
   let(:admin_beuser) { create(:beuser) }
   let!(:user) { create(:user, email: 'jdoe@example.com') }
 

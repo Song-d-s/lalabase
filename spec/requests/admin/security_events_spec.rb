@@ -4,7 +4,7 @@ require 'rails_helper'
 
 # What: the operator's list of the security events, what stands above it, the
 #   panel that shows one activity, and the export of the list.
-RSpec.describe 'Admin security events', type: :request do
+RSpec.describe 'Admin security events', :ci_guard, type: :request do
   let(:admin_beuser) { create(:beuser) }
   let(:user) { create(:user, email: 'nora@example.com') }
   let(:organisation) { create(:organisation, name: 'Aal GmbH') }
