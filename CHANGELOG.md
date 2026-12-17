@@ -195,8 +195,9 @@ starts (`db:prepare lalabase:data_backfills`). Without Docker, run
   admin area, under the AI credentials, create one with the purpose "Speech recognition (live)";
   the preset "Mistral (EU)" of that purpose fills in the endpoint and the model, the key and the
   price per hour of audio are yours. OpenAI works as well. The credential serves every
-  organisation without a key of its own; an organisation with its own OpenAI or Mistral key is
-  heard on that key. The button works over https only, and a reverse proxy must not forbid the
+  organisation without a key of its own whose chat credential (or package) it keeps in the EU
+  where that one is: an organisation that chats on an EU credential is not heard by a service
+  outside it. An organisation with its own OpenAI or Mistral key is heard on that key. The button works over https only, and a reverse proxy must not forbid the
   microphone (`Permissions-Policy: microphone=()`). A dictation runs over the WebSocket of
   `/cable` and runs in the web process, in a thread of its own; a process takes 25 at once.
 

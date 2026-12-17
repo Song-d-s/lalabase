@@ -2476,6 +2476,7 @@ en:
         speech_not_set_up: "No speech recognition is set up on this instance. Its operator can do that; with the organisation's own key at OpenAI or Mistral it works without them."
         own_key_without_speech: "This organisation uses its own key for AI (%{provider}). That provider has no speech recognition that writes along live; OpenAI and Mistral do."
         speech_outside_package: "This organisation's AI package promises where its data goes. The speech recognition of this instance does not keep that promise, so it stays off."
+        speech_outside_choice: "This organisation's AI runs with a provider that is based in the EU or processes there. The speech recognition of this instance does not, so it stays off."
       # Feature names per registry entry (pattern: actions below). A guard spec
       # enforces DE AND EN for every entry — Lalabase::Llm::FeatureRegistry.
       features:

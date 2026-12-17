@@ -284,7 +284,10 @@ module Lalabase
       #   through a credential of the operator, would be the one thing it ruled out.
       # * It is on a package: a speech credential of the operator, and only one that
       #   keeps what the package says about the data (AiPackage#admits?).
-      # * Everybody else: a speech credential of the operator.
+      # * Everybody else: a speech credential of the operator, and never one that
+      #   leaves the EU where the chat credential it chose (its `ai_provider`, which
+      #   outlives a removed key: Actors::RemoveAiConfiguration) stays in it, by the
+      #   company's seat or by where it processes (#keeps_chat_choice?).
       #
       # Never in the public demo: everybody there is the same person, and the audio
       # comes over a cable connection, which no request limit counts.
@@ -303,7 +306,7 @@ module Lalabase
         name = chat_provider_name(organisation)
         return own_speech_access(organisation, name) if package.nil? && organisation_has_own?(organisation, name)
 
-        operator_speech_access(package)
+        operator_speech_access(package, package ? nil : ::AiCredential.active_for_provider(name))
       end
 
       def no_speech(refusal, provider_name = nil)
@@ -311,19 +314,46 @@ module Lalabase
       end
       private_class_method :no_speech
 
-      def operator_speech_access(package)
+      def operator_speech_access(package, chat_credential)
         stored = ::AiCredential.for_speech
         stored = stored.includes(:contracts) if package
         candidates = stored.select { |credential| credential.usable_for?(:speech) }
         return no_speech(:speech_not_set_up) if candidates.empty?
 
-        credential = candidates.detect { |candidate| package.nil? || package.admits?(candidate) }
-        return no_speech(:speech_outside_package, candidates.first.provider) unless credential
+        credential = candidates.detect do |candidate|
+          package ? package.admits?(candidate) : keeps_chat_choice?(chat_credential, candidate)
+        end
+        return no_speech(package ? :speech_outside_package : :speech_outside_choice, candidates.first.provider) unless credential
 
         SpeechAccess.new(refusal: nil, credential: credential, provider_name: credential.provider,
                          protocol: speech_protocol(credential.provider, credential.effective_api_base))
       end
       private_class_method :operator_speech_access
+
+      # An organisation without a package chose the provider of its chat, and with it
+      # where its data goes. A speech credential may be no less European on either
+      # axis: an EU seat stays an EU seat, EU processing stays EU processing. Unknown
+      # on the speech side counts as outside; a chat credential that is not in the EU
+      # (or none at all) promised nothing to keep.
+      def keeps_chat_choice?(chat_credential, speech_credential)
+        return true unless chat_credential
+
+        eu_seat = ::AiCredential::COMPANY_DOMICILE_EU
+        return false if chat_credential.company_domicile == eu_seat && speech_credential.company_domicile != eu_seat
+        return false if processes_in_eu?(chat_credential) && !processes_in_eu?(speech_credential)
+
+        true
+      end
+      private_class_method :keeps_chat_choice?
+
+      # The processing axis as a package reads it: the region, and for Vertex the
+      # location of the credential (AiPackage#eu_processing_credential?).
+      def processes_in_eu?(credential)
+        return credential.region == AiPackage::EU_REGION unless credential.provider == AiPackage::FOREIGN_PROVIDER_IN_EU
+
+        credential.additional_config.to_h['location'].to_s.start_with?(AiPackage::VERTEX_EU_LOCATION_PREFIX)
+      end
+      private_class_method :processes_in_eu?
 
       def own_speech_access(organisation, name)
         protocol = speech_protocol(name, organisation.try(:ai_api_base))

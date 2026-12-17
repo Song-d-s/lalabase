@@ -47,13 +47,13 @@ module Lalabase
       LANES = %i[chat embedding speech].freeze
 
       # The reasons, derived from states that actually exist (plan E4): five of the
-      # chat and embedding lanes, three of the speech lane. Quota is
+      # chat and embedding lanes, four of the speech lane. Quota is
       # deliberately NOT among them: it is dynamic, it has its own UI (AiQuotaHelper +
       # shared/ai/*), and folding it in here would make the button disappear where the
       # right UX is "button plus quota banner".
       REASONS = %i[ai_disabled no_credential provider_incapable pinned_elsewhere
                    unsupported_provider
-                   speech_not_set_up own_key_without_speech speech_outside_package].freeze
+                   speech_not_set_up own_key_without_speech speech_outside_package speech_outside_choice].freeze
 
       Feature = Struct.new(:key, :lanes, :pin, :pin_reason, :action, :seam, :utility, keyword_init: true) do
         def pinned?

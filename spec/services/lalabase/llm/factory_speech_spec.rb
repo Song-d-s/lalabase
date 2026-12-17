@@ -65,6 +65,55 @@ RSpec.describe Lalabase::Llm::Factory, :ci_guard do
       expect(route.credential).to eq(standing)
     end
 
+    context 'on the system credential of the provider it chose' do
+      def openai_speech(**attributes)
+        create(:ai_credential, :speech, provider: 'openai', api_base: nil, default_model: 'gpt-live-transcribe',
+                                        display_name: 'OpenAI', region: 'us', company_domicile: 'non_eu', **attributes)
+      end
+
+      def chats_on(**place)
+        organisation.update_columns(ai_provider: 'openai_compatible')
+        create(:ai_credential, :openai_compatible, :chat_only, :active, :not_metered, **place)
+      end
+
+      it 'never sends the voice out of the EU where its chat stays in it, by seat or by processing' do
+        [{ company_domicile: 'eu', region: 'eu' }, { company_domicile: 'eu', region: 'us' },
+         { company_domicile: 'non_eu', region: 'eu' }].each do |place|
+          Prosopite.pause do
+            AiCredential.delete_all
+            chats_on(**place)
+            openai_speech
+
+            expect(reason).to eq(:speech_outside_choice), place.inspect
+          end
+        end
+      end
+
+      it 'takes the next operator credential that stays where the chat stays' do
+        chats_on(company_domicile: 'eu', region: 'eu')
+        openai_speech(created_at: 2.days.ago)
+        european = create(:ai_credential, :speech, created_at: 1.day.ago)
+
+        expect_available
+        expect(route.credential).to eq(european)
+      end
+
+      it 'counts a service nobody placed as outside' do
+        chats_on(company_domicile: 'eu', region: 'eu')
+        create(:ai_credential, :speech, region: nil)
+
+        expect(reason).to eq(:speech_outside_choice)
+      end
+
+      it 'keeps nothing a chat outside the EU never promised' do
+        chats_on(company_domicile: 'non_eu', region: 'us')
+        speech = openai_speech
+
+        expect_available
+        expect(route.credential).to eq(speech)
+      end
+    end
+
     it 'is closed in the public demo' do
       create(:ai_credential, :speech)
       allow(Lalabase::Demo).to receive(:enabled?).and_return(true)

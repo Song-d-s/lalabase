@@ -2554,6 +2554,7 @@ de:
         speech_not_set_up: "Auf dieser Instanz ist keine Spracherkennung eingerichtet. Das kann der Betreiber tun; mit einem eigenen Schlüssel der Organisation bei OpenAI oder Mistral geht es auch ohne ihn."
         own_key_without_speech: "Diese Organisation nutzt für die KI einen eigenen Schlüssel (%{provider}). Dort gibt es keine Spracherkennung, die live mitschreibt; OpenAI und Mistral bieten eine."
         speech_outside_package: "Das KI-Paket dieser Organisation sagt zu, wohin ihre Daten gehen. Die Spracherkennung dieser Instanz hält diese Zusage nicht ein und bleibt deshalb aus."
+        speech_outside_choice: "Die KI dieser Organisation läuft bei einem Anbieter, der in der EU sitzt oder dort verarbeitet. Die Spracherkennung dieser Instanz tut das nicht und bleibt deshalb aus."
       # Funktions-Namen je Registry-Eintrag (Muster: actions unten). Ein Guard-Spec
       # erzwingt DE UND EN für jeden Eintrag — Lalabase::Llm::FeatureRegistry.
       features:

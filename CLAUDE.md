@@ -1646,7 +1646,10 @@ back.
   (`recipient_changed`). Who listens is `Factory.speech_recipient` and nothing else.
 * **An organisation whose chat runs on its own key is heard on that key or not at all**, never by
   a credential of the operator as a quiet way around. On a package, only a speech credential that
-  keeps what the package says about the data (`AiPackage#admits?`). Never in the public demo.
+  keeps what the package says about the data (`AiPackage#admits?`). On the operator's credential
+  of the provider it chose (`ai_provider`), never one less European than that chat credential, by
+  seat or by processing (`Factory#keeps_chat_choice?`, reason `speech_outside_choice`). Never in
+  the public demo.
 * **Every limit stands on the server** (constants of `Dictations::Session`, `Slots`,
   `IncomingAudio`): ten minutes, a minute without a word, fifteen seconds without a sound, two at
   once per person, 25 per process, and audio that arrives faster than time passes. A request limit
