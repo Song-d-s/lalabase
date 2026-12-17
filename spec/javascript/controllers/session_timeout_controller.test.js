@@ -214,6 +214,79 @@ test('a page that is left sends nothing it held', async () => {
   assert.deepEqual(form.sent, [])
 })
 
+test('a form sent while the session is fresh goes out at once, without a check', async () => {
+  const h = setup()
+  h.controller.connect()
+  await h.flush()
+  const form = formOf(h)
+  assert.equal(form.submit(), true)
+  assert.deepEqual(form.sent, [null])
+  assert.equal(h.calls.length, 1, 'only the check of the page itself')
+})
+
+test('the submit is heard on window, before every other listener', () => {
+  const h = setup()
+  const heard = []
+  const add = h.window.addEventListener
+  h.window.addEventListener = (name, fn, options) => { heard.push([name, options]); add(name, fn, options) }
+  h.document.addEventListener = (name, fn, options) => { if (name === 'submit') heard.push(['document', options]); add(name, fn, options) }
+  h.controller.connect()
+  assert.deepEqual(heard.filter(([name]) => name === 'submit' || name === 'document'), [['submit', true]])
+})
+
+test('a held form names the wait after 600 ms, not before', async () => {
+  const h = setup()
+  heldAnswer(h)
+  h.controller.connect()
+  await h.flush()
+  formOf(h).submit()
+  h.fire(599)
+  assert.equal(h.controller.modalTarget.open, false)
+  h.fire(600)
+  assert.equal(h.controller.modalTarget.open, true)
+  assert.equal(h.controller.checkingTarget.hidden, false)
+})
+
+test('a form held close to the deadline shows the check at once', async () => {
+  const h = setup()
+  h.controller.connect()
+  await h.flush()
+  h.advance(1770000)
+  formOf(h).submit()
+  assert.equal(h.controller.modalTarget.open, true, 'no pause: the deadline is what the dialog is for')
+  assert.equal(h.controller.checkingTarget.hidden, false)
+})
+
+test('a routine check that fails with nothing held stays silent', async () => {
+  const h = setup()
+  h.controller.connect()
+  await h.flush()
+  h.advance(30001)
+  h.response.ok = false
+  h.response.status = 500
+  await h.controller.checkSession()
+  assert.equal(h.controller.modalTarget.open, false)
+})
+
+test('a held form whose check fails behind the warning leaves the countdown standing', async () => {
+  const h = setup()
+  h.controller.connect()
+  await h.flush()
+  h.advance(1770000)
+  h.response.json = async () => ({ user_id: 'user-1', csrf_token: 'fresh', expires_at: h.controller.expiresAtValue })
+  h.listeners.get('focus')()
+  await h.flush()
+  assert.equal(h.controller.warningTarget.hidden, false)
+  h.response.ok = false
+  h.response.status = 500
+  const form = formOf(h)
+  form.submit()
+  await h.flush()
+  assert.equal(h.controller.warningTarget.hidden, false, 'the countdown is not replaced by "checking"')
+  assert.equal(h.controller.errorTarget.hidden, false)
+  assert.deepEqual(form.sent, [])
+})
+
 test('checks on connect and rechecks a returning tab despite the activity throttle', async () => {
   const h = setup()
   h.controller.connect()

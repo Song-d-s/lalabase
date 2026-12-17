@@ -41,3 +41,29 @@ RSpec.describe 'The sign-in of a browser spec', type: :system do
     expect(status_asked_by_the_page).to eq(401)
   end
 end
+
+# The rule itself, for every mode a browser sends: only a page somebody opens, or a request
+# that names no mode at all (request specs, rack_test), takes a waiting sign-in. What Warden
+# already passes by (an asset) stays passed by.
+RSpec.describe PageSignIn, type: :model do
+  def passes_by?(path, mode = nil)
+    proxy = Warden::Proxy.allocate
+    proxy.instance_variable_set(:@env, Rack::MockRequest.env_for(path, { 'HTTP_SEC_FETCH_MODE' => mode }.compact))
+    proxy.asset_request?
+  end
+
+  it 'hands the sign-in to a page that is opened, and to a request that names no mode' do
+    expect(passes_by?('/users/preferences/edit', 'navigate')).to be(false)
+    expect(passes_by?('/users/preferences/edit')).to be(false)
+  end
+
+  %w[cors no-cors same-origin websocket].each do |mode|
+    it "passes a request in mode #{mode} by" do
+      expect(passes_by?('/session/touch', mode)).to be(true)
+    end
+  end
+
+  it 'still passes an asset by, whatever its mode' do
+    expect(passes_by?('/assets/application.js', 'navigate')).to be(true)
+  end
+end

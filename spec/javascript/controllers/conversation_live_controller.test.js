@@ -316,6 +316,20 @@ test("a 404 while something the person sent is on its way leaves the answer to t
   assert.equal(f.visits.length, 1)
 })
 
+test("a redirect while something the person sent is on its way leaves the answer to that as well", async () => {
+  const f = await fixture()
+  f.signal("s2")
+  f.controller.element.emit("turbo:submit-start")
+
+  await f.answer(0, respond("", REDIRECT))
+  assert.equal(f.visits.length, 0)
+
+  f.controller.element.emit("turbo:submit-end", { detail: { success: false } })
+  assert.equal(f.requests.length, 2)
+  await f.answer(1, respond("", REDIRECT))
+  assert.equal(f.visits.length, 1)
+})
+
 test("a 404 between the answer to a delete and the page it leads to does not leave either", async () => {
   const f = await fixture()
   f.signal("s2")
