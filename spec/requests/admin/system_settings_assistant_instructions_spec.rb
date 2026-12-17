@@ -32,11 +32,12 @@ RSpec.describe 'Admin::SystemSettings assistant instructions', :ci_guard, type: 
       expect(form['action']).to eq(admin_update_assistant_instructions_path)
       expect(form.at_css('textarea[name="assistant_instructions[de]"]').text).to eq(de)
       expect(form.at_css('textarea[name="assistant_instructions[en]"]').text).to eq(en)
+      expect(form.css('textarea').map { |field| field['lang'] }).to eq(SystemSetting::ASSISTANT_INSTRUCTION_KEYS.keys)
     end
 
-    it 'keeps the provider notice and labels available in both languages' do
+    it 'keeps the provider notice and a label for every chat language available in both languages' do
       %i[de en].each do |locale|
-        %w[title intro recipient de en btn_save].each do |key|
+        (%w[title intro recipient btn_save] + SystemSetting::ASSISTANT_INSTRUCTION_KEYS.keys).each do |key|
           expect(I18n.t!("views.admin.system_settings.assistant_instructions.#{key}", locale: locale, fallback: false)).to be_present
         end
         expect(I18n.t!('flash.admin.system_settings.assistant_instructions_updated', locale: locale, fallback: false)).to be_present

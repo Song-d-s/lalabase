@@ -401,6 +401,16 @@ RSpec.describe ChatResponseJob, type: :job do
       expect(prompt).not_to include(german)
     end
 
+    it 'follows the current locale for the instructions of a chat without a pinned language' do
+      chat.language = nil
+      SystemSetting.set(:assistant_additional_instructions_de, 'Nur für deutsche Chats.')
+      SystemSetting.set(:assistant_additional_instructions_en, 'Only for English chats.')
+
+      prompt = I18n.with_locale(:de) { job.send(:system_prompt_with_context, chat, nil) }
+      expect(prompt).to include(['Nur für deutsche Chats.', I18n.t('jobs.ai_chat.injection_guard', locale: :de)].join("\n\n"))
+      expect(prompt).not_to include('Only for English chats.')
+    end
+
     it 'uses the current value for each answer and restores the original prompt when cleared' do
       chat.language = 'en'
       SystemSetting.set(:assistant_additional_instructions_de, 'Nur für deutsche Chats.')
