@@ -8,7 +8,7 @@
     <% end %>
   <% end %>
   <div class="billing-accounts__identity flex items-start justify-between gap-3">
-    <h2 id="billing-account-name" tabindex="-1" class="text-lg font-bold leading-7 text-heading"><%= row.account.name %></h2>
+    <h2 id="billing-account-name" tabindex="-1" class="focus:outline-none text-lg font-bold leading-7 text-heading"><%= row.account.name %></h2>
     <% if split %>
       <div class="hidden shrink-0 lg:block">
         <%= render Neo::Buttons::IconButtonComponent.new(

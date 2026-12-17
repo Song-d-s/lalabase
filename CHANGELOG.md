@@ -125,6 +125,9 @@ starts (`db:prepare lalabase:data_backfills`). Without Docker, run
   moment. It leads to the list now.
 - On a phone, a list that opened in its desktop layout took taps for a moment before the
   phone's layout replaced it, and they were lost. It is replaced at once now.
+- The admin area can take a user out of an organisation again. The removal failed with an
+  error for every organisation that has an admin. The last active admin of an organisation
+  still cannot be removed.
 
 ### Upgrade notes
 

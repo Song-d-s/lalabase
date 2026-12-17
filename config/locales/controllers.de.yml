@@ -129,7 +129,6 @@ de:
         deleted: "Account %{email} wurde erfolgreich gelöscht."
         email_confirmation_mismatch: "Löschung abgebrochen: Die eingegebene E-Mail-Adresse stimmt nicht mit der des Accounts überein."
         membership_removed: "User %{email} wurde aus %{org_name} entfernt."
-        membership_removed_backend: "User %{email} wurde aus %{org_name} entfernt (Backend-Operation)."
         deletion_recommended: " Der Benutzer hat keine weiteren Organisationen und wurde zur Löschung markiert."
         membership_remove_error: "Fehler beim Entfernen der Mitgliedschaft: %{error}"
         membership_remove_service_error: "Fehler beim Entfernen: %{error}"

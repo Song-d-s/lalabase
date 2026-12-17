@@ -125,7 +125,6 @@ en:
         deleted: "Account %{email} was successfully deleted."
         email_confirmation_mismatch: "Deletion aborted: the email address you entered does not match the account."
         membership_removed: "User %{email} was removed from %{org_name}."
-        membership_removed_backend: "User %{email} was removed from %{org_name} (backend operation)."
         deletion_recommended: " The user has no other organisations and has been flagged for deletion."
         membership_remove_error: "Error removing membership: %{error}"
         membership_remove_service_error: "Error removing: %{error}"

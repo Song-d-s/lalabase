@@ -1,5 +1,13 @@
 # frozen_string_literal: true
 
+# Takes a person out of an organisation, the one write for both ways in:
+#
+# * the members page, where an account admin of the organisation acts (a User);
+# * the backend, where an operator acts (a Beuser). An operator is no member of
+#   any organisation, so the two questions about the acting member (is it an
+#   admin here, is it removing itself) are not asked.
+#
+# The last active account admin stays in both cases (Memberships::LastAdminGuard).
 class RemoveMembershipService
   attr_reader :membership, :target_user, :admin, :organisation, :errors
 
@@ -35,15 +43,7 @@ class RemoveMembershipService
   private
 
   def valid?
-    unless admin.account_admin_in?(organisation)
-      errors << 'You do not have permission to remove memberships from this organisation'
-      return false
-    end
-
-    if target_user == admin
-      errors << 'You cannot remove your own membership'
-      return false
-    end
+    return false unless operator? || acting_member_allowed?
 
     unless membership.persisted?
       errors << 'Membership does not exist'
@@ -58,16 +58,36 @@ class RemoveMembershipService
     true
   end
 
+  def operator?
+    admin.is_a?(Beuser)
+  end
+
+  def acting_member_allowed?
+    unless admin.account_admin_in?(organisation)
+      errors << 'You do not have permission to remove memberships from this organisation'
+      return false
+    end
+
+    if target_user == admin
+      errors << 'You cannot remove your own membership'
+      return false
+    end
+
+    true
+  end
+
+  # The id of an operator is no user id, so it travels under its own name.
   def broadcast_membership_removal_event
-    # Broadcasting through ActiveSupport::Notifications
+    acting_key, acting_role = operator? ? %i[beuser_id operator] : %i[admin_id admin]
     ActiveSupport::Notifications.instrument('membership.removed', {
                                               user_id: target_user.id,
                                               organisation_id: organisation.id,
-                                              admin_id: admin.id,
+                                              acting_key => admin.id,
                                               deletion_recommended: target_user.deletion_recommended?,
                                               removed_at: Time.current
                                             })
 
-    Rails.logger.info "Membership removal event: User #{target_user.id} removed from organisation #{organisation.id} by admin #{admin.id}"
+    Rails.logger.info "Membership removal event: User #{target_user.id} removed from organisation #{organisation.id} " \
+                      "by #{acting_role} #{admin.id}"
   end
 end

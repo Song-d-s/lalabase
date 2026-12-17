@@ -65,6 +65,9 @@ module Admin
     # Same as ::Membership: the end of the membership ends the person's
     # conversation participations (conversation_participation_release.rb).
     include ConversationParticipationRelease
+    # Same as ::Membership: leaving the organisation ends the time rights on
+    # its projects (time_session_permission_release.rb).
+    include TimeSessionPermissionRelease
 
     # Associations (without tenant restrictions)
     belongs_to :organisation, class_name: 'Admin::Organisation'
