@@ -157,13 +157,12 @@ module Admin
     # - Basic user information (name, email, status, creation date)
     # - Organization memberships and roles
     # - Project permissions across all organizations
-    # - Activity summary and statistics
+    # - The latest activities, the sign-ins and the notification settings
     #
     # View Variables:
     # - @user: User instance with preloaded associations
     # - @memberships: User's organization memberships with roles
     # - @project_permissions: User's specific project permissions
-    # - @user_stats: Calculated statistics for the user
     # ==========================================================================
     def show
       # Use Admin::User model which operates without tenant restrictions
@@ -175,16 +174,6 @@ module Admin
       # Load project permissions with details using Admin models
       @project_permissions = @user.project_permissions_with_details.to_a
 
-      # Calculate user statistics using Admin model methods
-      @user_stats = {
-        total_organisations: @user.total_organisations_count,
-        active_memberships: @user.active_memberships_count,
-        total_projects_with_access: @user.total_projects_with_access_count,
-        account_admin_orgs: @user.account_admin_organisations_count,
-        last_login: nil, # Could be implemented if we track login timestamps
-        member_since: @user.created_at
-      }
-
       # Load User Activities for the activity history section
       # We need to use the regular User model for activities since UserActivity belongs to User.
       # Use find_with_deleted: Admin::User (line above) has no SoftDeletable default scope and
@@ -193,13 +182,11 @@ module Admin
       regular_user = ::User.find_with_deleted(params[:id])
 
       # Recent activities for the timeline
-      @recent_activities = regular_user.user_activities
-                                       .includes(:organisation)
-                                       .recent
-                                       .limit(10)
+      @recent_activities = regular_user.user_activities.recent.limit(10).to_a
 
       # Activity statistics
       @last_seen = regular_user.last_seen_at
+      @online = regular_user.online?
       @last_login = regular_user.last_login_activity
       @login_count_30d = regular_user.login_count(since: 30.days.ago)
       @failed_logins_24h = regular_user.failed_login_count(since: 24.hours.ago)
@@ -286,9 +273,8 @@ module Admin
       @user = Admin::User.find(params[:id])
       original_email = @user.email
 
-      # Binding guard: the modal's disabled button is a UX affordance only. Without this
-      # check a hand-crafted DELETE (or a broken client) would wipe the account outright.
-      # Comparison rule must stay in sync with admin_user_delete_modal_controller.js.
+      # The one check of the typed address: the form only asks for it. Without this a
+      # hand-crafted DELETE (or a broken client) would wipe the account outright.
       unless confirmation_matches?(params[:email_confirmation], original_email)
         redirect_to admin_user_path(@user), alert: t('flash.admin.users.email_confirmation_mismatch')
         return

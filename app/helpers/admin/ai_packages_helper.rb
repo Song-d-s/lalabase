@@ -4,7 +4,6 @@ module Admin
   # The list of the AI packages and the panel that shows one.
   module AiPackagesHelper
     COLUMNS = %i[name jurisdiction tiers status position].freeze
-    # The page of a package says the same (admin/ai_packages/_published_badge).
     STATES = { published: :published_yes, unpublished: :published_no }.freeze
 
     def ai_package_columns
@@ -73,10 +72,10 @@ module Admin
       }
     end
 
-    def ai_package_credential_link(credential)
+    def ai_package_credential_link(credential, label = credential&.display_label)
       return if credential.nil?
 
-      link_to credential.display_label, admin_ai_credential_path(credential), class: 'underline', data: { turbo_frame: '_top' }
+      link_to label, admin_ai_credential_path(credential), class: 'underline', data: { turbo_frame: '_top' }
     end
   end
 end

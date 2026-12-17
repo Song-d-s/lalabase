@@ -140,6 +140,26 @@ RSpec.describe 'Admin user management', type: :system do
     expect(clara.reload).to be_active
   end
 
+  it 'deletes an account from its page only with its address and after the question' do
+    visit admin_user_path(clara)
+    click_link 'Konto löschen'
+
+    # The browser refuses the empty field, so nothing is asked and nothing is sent.
+    click_button 'Endgültig löschen'
+    expect(page).to have_css('#user-delete input:invalid')
+
+    fill_in 'E-Mail-Adresse des Kontos', with: 'clara@example.com'
+    dismiss_confirm(/clara@example.com/) { click_button 'Endgültig löschen' }
+    expect(page).to have_field('E-Mail-Adresse des Kontos', with: 'clara@example.com')
+    expect(User.exists?(clara.id)).to be(true)
+
+    accept_confirm { click_button 'Endgültig löschen' }
+    expect(page).to have_current_path(admin_users_path)
+    expect(page).to have_css('tr[data-id]', text: 'Jonas Reh')
+    expect(page).to have_no_css('tr[data-id]', text: 'Clara Voss')
+    expect(User.exists?(clara.id)).to be(false)
+  end
+
   it 'shows one line per user on a phone and leads back to it' do
     page.driver.browser.execute_cdp('Emulation.setDeviceMetricsOverride', width: 375, height: 812, deviceScaleFactor: 1, mobile: true)
     visit_list

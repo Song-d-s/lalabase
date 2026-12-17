@@ -80,18 +80,6 @@ class AiPackage < ApplicationRecord
     [false, false] => NON_EU
   }.freeze
 
-  # Badge colours live next to the rungs they colour, not as loose literals in a
-  # view: a fifth rung added above would otherwise fall through to a silent grey
-  # badge with nothing failing. A guard spec pins the two lists equal.
-  # ③ sits between ② and ④ on purpose: the data physically leaves the EU (worse
-  # than ②), but the processor is an EU company (better than ④).
-  JURISDICTION_BADGE_STYLES = {
-    EU_NATIVE => 'bg-green-100 text-green-800',
-    EU_REGION_FOREIGN_PROVIDER => 'bg-yellow-100 text-yellow-800',
-    EU_PROVIDER_FOREIGN_REGION => 'bg-orange-100 text-orange-800',
-    NON_EU => 'bg-red-100 text-red-800',
-    SELF_HOSTED => 'bg-blue-100 text-blue-800'
-  }.freeze
   # ── Training and retention: DERIVED, never stored ────────────────────────────
   #
   # The values and the evidence live on AiCredentialContract, because that is

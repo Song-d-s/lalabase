@@ -260,15 +260,44 @@ RSpec.describe 'Admin::Organisations project-chat toggle', type: :request do
     let(:organisation) { create(:organisation, ai_quota_credits_override: 10, ai_quota_buffer_override: 5) }
     let!(:credential) { create(:ai_credential, :active, provider: 'openai', included_in_quota: true) }
 
-    it 'shows the consumption bar with real used/budget values' do
+    it 'shows what is used of the limit, the fields of the override and the history' do
       AiUsage.create!(organisation: organisation, provider: 'openai', ai_credential: credential,
                       credits_used: 4, used_at: Time.current)
       log_in_admin
       get admin_organisation_path(organisation)
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include(I18n.t('shared.ai.quota.used_of', used: 4, budget: 10, percent: 40))
-      expect(response.body).to include(I18n.t('admin.organisations.show.history_section'))
+      page = Nokogiri::HTML(response.body)
+      expect(page.at_css('#org-usage').text).to eq(I18n.t('admin.organisations.panel_quota.used', used: 4, limit: 15))
+      expect(page.at_css('#org-meter i')['style']).to eq('width: 26.7%')
+      form = page.at_css(%(#organisation-quota form[action="#{admin_organisation_path(organisation)}"]))
+      expect(form.at_css('input[name="organisation[ai_quota_credits_override]"]')['value']).to eq('10')
+      expect(form.at_css('input[name="organisation[ai_quota_buffer_override]"]')['value']).to eq('5')
+      expect(page.at_css('#organisation-usage h2').text).to eq(I18n.t('admin.organisations.show.history_section'))
+      expect(page.at_css('#organisation-usage tbody tr:nth-last-child(2) td:nth-child(2)').text).to eq('4')
+    end
+
+    it 'says which features are on and leads to the panel that switches them' do
+      organisation.update!(assistant_enabled: true, code_indexing_enabled: false, ai_enabled: false)
+      log_in_admin
+      get admin_organisation_path(organisation)
+
+      section = Nokogiri::HTML(response.body).at_css('#organisation-features')
+      states = section.css('.details div').to_h { |entry| [entry.at_css('dt').text, entry.at_css('dd').text] }
+      expect(states).to include(I18n.t('admin.organisations.show.ai_status') => I18n.t('admin.organisations.show.ai_off'),
+                                'Assistent' => 'An', 'Code-Index' => 'Aus')
+      expect(section.at_css('a')['href']).to eq(panel_admin_organisation_path(organisation))
+    end
+
+    it 'keeps what was typed and names the error when an override is refused' do
+      log_in_admin
+      patch admin_organisation_path(organisation), params: { organisation: { ai_quota_credits_override: -1 } }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      page = Nokogiri::HTML(response.body)
+      expect(page.at_css('[role="alert"] li')).to be_present
+      expect(page.at_css('#org-budget')['value']).to eq('-1')
+      expect(page.at_css('#org-usage').text).to eq(I18n.t('admin.organisations.panel_quota.used', used: 0, limit: 15))
     end
 
     it 'requires a logged-in operator' do

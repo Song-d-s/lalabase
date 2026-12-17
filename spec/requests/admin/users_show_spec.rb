@@ -55,8 +55,7 @@ RSpec.describe 'Admin::Users#show', type: :request do
     get admin_user_path(user)
 
     expect(response).to have_http_status(:ok)
-    heading = Nokogiri::HTML(response.body).css('h4').find { |h4| h4.text.strip == I18n.t("#{scope}.ticket_notifications") }
-    rows = heading.parent.css('.grid > div').map { |row| row.css('span').map { |span| span.text.strip } }
+    rows = Nokogiri::HTML(response.body).css('#user-ticket-switches dl > div').map { |row| row.css('dt, dd').map { |cell| cell.text.strip } }
     expect(rows).to eq([[I18n.t("#{scope}.on_status_change"), on], [I18n.t("#{scope}.on_priority_change"), on],
                         [I18n.t("#{scope}.on_comment"), off], [I18n.t("#{scope}.auto_follow_created"), on]])
   end
@@ -78,8 +77,8 @@ RSpec.describe 'Admin::Users#show', type: :request do
       get admin_user_path(user)
 
       expect(response).to have_http_status(:ok)
-      heading = Nokogiri::HTML(response.body).css('h5').find { |h5| h5.text.strip == organisation.name }
-      heading.parent.parent.css('tbody tr').map { |row| row.css('td').drop(1).map { |cell| cell.text.strip } }
+      table = Nokogiri::HTML(response.body).at_css(%(table[aria-label="#{I18n.t("#{scope}.events_in", organisation: organisation.name)}"]))
+      table.css('tbody tr').map { |row| row.css('td').drop(1).map { |cell| cell.text.strip } }
     end
 
     let(:scope) { 'views.admin.users.notification_settings' }
@@ -109,12 +108,100 @@ RSpec.describe 'Admin::Users#show', type: :request do
 
     expect(response).to have_http_status(:ok)
     expect(response.body).to include(user.reload.email)
+    page = Nokogiri::HTML(response.body)
+    expect(page.at_css('#sheet-meta').text).to include(I18n.t('views.admin.users.show.deleted_on', date: I18n.l(user.deleted_at.to_date)))
+    expect(page.at_css('#sheet-back')['href']).to eq(deleted_admin_users_path)
+  end
+
+  # Until 2026-12-17 the page offered to switch a deleted account off and to delete it once more.
+  it 'offers neither the switch nor the deletion of an account that is deleted already' do
+    user = create(:user)
+
+    get admin_user_path(user)
+    expect(Nokogiri::HTML(response.body).css("form[action='#{toggle_active_admin_user_path(user)}'], #user-delete form").size).to eq(2)
+
+    user.update_columns(deleted_at: Time.current)
+    get admin_user_path(user)
+    expect(Nokogiri::HTML(response.body).css("form[action='#{toggle_active_admin_user_path(user)}'], #user-delete, .sheet-actions")).to be_empty
+  end
+
+  it 'asks for the address of the account before it deletes it' do
+    user = create(:user)
+
+    get admin_user_path(user)
+
+    form = Nokogiri::HTML(response.body).at_css('#user-delete form')
+    expect(form['action']).to eq(admin_user_path(user))
+    expect(form.at_css('input[name="_method"]')['value']).to eq('delete')
+    expect(form.at_css('input[name="email_confirmation"]').to_h).to include('required' => 'required')
+    expect(form.at_css('input[name="email_confirmation"]')['value']).to be_nil
+    expect(form.at_css('.hint').text).to include(user.email)
+    expect(form.at_css('textarea[name="reason"]')).to be_present
+    expect(form.at_css('button[type="submit"]')['data-turbo-confirm']).to include(user.email)
+  end
+
+  it 'names every state the account is in' do
+    user = create(:user, active: false, confirmed_at: nil, scheduled_deletion_at: 3.days.from_now)
+
+    get admin_user_path(user)
+
+    states = Nokogiri::HTML(response.body).at_css('#sheet-meta').text
+    expect(states).to include(I18n.t('admin.users.directory.deletion_on', date: I18n.l(user.scheduled_deletion_at.to_date)),
+                              I18n.t('admin.users.directory.states.inactive'), I18n.t('admin.users.directory.states.unconfirmed'))
+  end
+
+  it 'lists every organisation with the role, the state and the button that removes the person' do
+    user = create(:user)
+    organisations = [create(:organisation, name: 'Aal GmbH'), create(:organisation, name: 'Zebra GmbH')]
+    memberships = Prosopite.pause do # the two rows of the setup, not the page
+      organisations.map.with_index do |organisation, index|
+        ActsAsTenant.with_tenant(organisation) { create(:membership, user: user, organisation: organisation, active: index.zero?) }
+      end
+    end
+
+    get admin_user_path(user)
+
+    rows = Nokogiri::HTML(response.body).css('#user-organisations li')
+    expect(rows.map { |row| row.at_css('a')['href'] }).to eq(organisations.map { |organisation| admin_organisation_path(organisation) })
+    expect(rows.map { |row| row.at_css('small').text.split(' · ').last }).to eq(%w[Aktiv Inaktiv])
+    expect(rows.map { |row| row.at_css('form')['action'] }).to eq(memberships.map { |membership| membership_admin_user_path(user, membership) })
+    expect(rows.first.at_css('form')['data-turbo-confirm']).to include('Aal GmbH')
   end
 
   # The billing accounts section of this page belongs to the operator console
   # (slot :user_sections); its examples live in the engine's
   # spec/requests/admin/operator_extensions_spec.rb, and
   # without_operator_extensions_spec.rb pins the page without it.
+
+  # The numbers stood inside the list of the activities until 2026-12-17, so an
+  # account without one showed neither its last visit nor its sign-ins.
+  it 'shows the sign-in of an account that has no activity yet' do
+    user = create(:user, last_seen_at: 3.days.ago)
+
+    get admin_user_path(user)
+
+    page = Nokogiri::HTML(response.body)
+    numbers = page.css('#user-sign-in dl > div').to_h { |row| [row.at_css('dt').text, row.at_css('dd').text] }
+    expect(numbers).to eq(I18n.t('admin.users.panel.last_seen') => I18n.l(3.days.ago.to_date),
+                          I18n.t('admin.users.panel.last_login') => I18n.t('admin.users.directory.never'),
+                          I18n.t('views.admin.users.show.logins_30d') => '0', I18n.t('admin.users.panel.failed_logins') => '0')
+    expect(page.at_css('#user-activities').text).to include(I18n.t('views.admin.users.show.no_activities'))
+  end
+
+  it 'lists the latest activities in words, a failed one marked' do
+    user = create(:user)
+    create(:user_activity, :login_failed, :with_request_info, user: user, created_at: 2.hours.ago)
+    create(:user_activity, :login, :with_request_info, user: user, created_at: 1.hour.ago)
+
+    get admin_user_path(user)
+
+    section = Nokogiri::HTML(response.body).at_css('#user-activities')
+    expect(section.css('tbody tr td:nth-child(2)').map { |cell| [cell.text, cell['class'].to_s] })
+      .to eq([['Anmeldung', ''], ['Fehlgeschlagene Anmeldung', 'attention']])
+    expect(section.at_css('tbody td:nth-child(3)').text).to include(user.user_activities.recent.first.ip_address)
+    expect(section.at_css('.more')['href']).to eq(admin_user_user_activities_path(user))
+    expect(section.at_css('.more').text).to include('2')
+  end
 
   it 'renders the activity history for a soft-deleted user with prior login activity' do
     user = create(:user)
@@ -163,11 +250,14 @@ RSpec.describe 'Admin::Users#show', type: :request do
 
       get admin_user_path(user)
 
-      ProjectPermission.access_areas.each do |area|
-        expect(response.body).to include(I18n.t("views.organisations.project_permissions.areas.#{area}"))
-      end
-      expect(response.body).to include(I18n.t('views.organisations.project_permissions.levels.read_write'))
-      expect(response.body).to include(I18n.t('views.organisations.project_permissions.levels.read_only'))
+      table = Nokogiri::HTML(response.body).at_css('#user-permissions table')
+      cells = table.css('thead th').map(&:text).zip(table.css('tbody td').map { |cell| cell.text.split(', ') }).to_h
+      level = ->(key) { cells.fetch(I18n.t("views.organisations.project_permissions.levels.#{key}")) }
+      labels = ->(areas) { areas.map { |area| I18n.t("views.organisations.project_permissions.areas.#{area}") } }
+
+      expect(level.call(:read_write)).to eq(labels.call(%i[meetings]))
+      expect(level.call(:read_only)).to eq(labels.call(%i[documentation]))
+      expect(level.call(:no_access)).to eq(labels.call(ProjectPermission.access_areas - %i[meetings documentation]))
     end
   end
 end

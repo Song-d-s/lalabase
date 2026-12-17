@@ -1,6 +1,6 @@
-<%# locals: (title:, id: nil, about: nil) %>
-<%# What a section is about stands on the left, what can be done there on the right. %>
-<%= tag.section id: id, class: 'sheet-section' do %>
+<%# locals: (title:, id: nil, about: nil, wide: false) %>
+<%# What a section is about stands on the left, what can be done there on the right. wide: a table needs the rest of the page. %>
+<%= tag.section id: id, class: class_names('sheet-section', wide: wide) do %>
   <div class="sheet-about">
     <h2><%= title %></h2>
     <%= about %>

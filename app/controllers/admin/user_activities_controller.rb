@@ -1,189 +1,89 @@
 # frozen_string_literal: true
 
 require 'csv'
-require 'ostruct'
 
 module Admin
   class UserActivitiesController < Admin::ApplicationController
-    before_action :set_user, only: [:user_activities]
+    include ListParameters
+
+    ACTIVITIES_PER_PAGE = 25
+    # How many security events the list holds, and from how many failed sign-ins
+    # within a day on an account or an address is named above it.
+    NEWEST = 100
+    SUSPICIOUS_USER = 3
+    SUSPICIOUS_IP = 5
+    # The accounts the statistics name, by what they did since.
+    MOST_ACTIVE = 5
+    MOST_ACTIVE_SINCE = 7.days
+
+    before_action :read_narrowing, only: %i[index user_activities export]
 
     CSV_COLUMNS = %i[id user action category status ip_address organisation created_at failure_reason].freeze
 
     # GET /admin/user_activities
-    # Shows all user activities system-wide
+    # What every user did, searched, filtered and paged by the server.
     def index
-      @activities = UserActivity.includes(:user, :organisation)
-                                .recent
-                                .limit(100)
+      # One user has a list of their own.
+      return redirect_to(admin_user_user_activities_path(params[:user_id], request.query_parameters.except(:user_id))) if params[:user_id].present?
 
-      # Filter options
-      if params[:user_id].present?
-        @activities = @activities.for_user(params[:user_id])
-        # Admin::User (no SoftDeletable scope) resolves soft-deleted users too, so the
-        # filter still works when linked from the admin UI. Explicit namespace, not the
-        # accidental `User` resolution, and consistent with set_user below.
-        @filtered_user = Admin::User.find(params[:user_id])
+      page_of(UserActivity.all)
+      @users = Admin::User.where(id: @activities.map(&:user_id)).index_by(&:id)
+      @today = UserActivity.today.then do |today|
+        { users: today.distinct.count(:user_id), activities: today.count,
+          failed_logins: today.failed.for_action('login_failed').count, registrations: today.for_action('registered').count }
       end
-
-      @activities = @activities.for_category(params[:category]) if params[:category].present?
-
-      @activities = @activities.for_action(params[:action_type]) if params[:action_type].present?
-
-      @activities = @activities.where(status: params[:status]) if params[:status].present?
-
-      @activities = @activities.where('created_at >= ?', Date.parse(params[:date_from]).beginning_of_day) if params[:date_from].present?
-
-      @activities = @activities.where('created_at <= ?', Date.parse(params[:date_to]).end_of_day) if params[:date_to].present?
-
-      # Statistics for the dashboard
-      @stats = {
-        total_today: UserActivity.today.count,
-        failed_logins_today: UserActivity.today.failed.where(action: 'login_failed').count,
-        new_registrations_today: UserActivity.today.where(action: 'registered').count,
-        active_users_today: UserActivity.today.select(:user_id).distinct.count
-      }
-
-      # Top users by activity
-      # Use a direct SQL query instead of joins because of Admin namespace conflicts
-      @top_users = UserActivity.where('created_at >= ?', 7.days.ago)
-                               .group(:user_id)
-                               .order(Arel.sql('COUNT(*) DESC'))
-                               .limit(5)
-                               .pluck(:user_id, Arel.sql('COUNT(*) as count'))
-                               .map do |user_id, count|
-                                 user = ::User.find_by(id: user_id)
-                                 next unless user
-
-                                 OpenStruct.new(
-                                   id: user.id,
-                                   email: user.email,
-                                   activities_count: count
-                                 )
-                               end.compact
+      @most_active = most_active_users
     end
 
     # GET /admin/users/:user_id/activities
-    # Shows activities for a specific user
+    # What one user did. Admin::User finds a deleted account as well.
     def user_activities
-      # We need to use the regular User model for activities since UserActivity belongs to User.
-      # find_with_deleted mirrors set_user's Admin::User lookup so soft-deleted users
-      # (linked from the detail page's "show all activities") render instead of 404ing.
-      regular_user = ::User.find_with_deleted(params[:user_id])
-
-      @activities = regular_user.user_activities
-                                .includes(:organisation)
-                                .recent
-                                .limit(100)
-
-      # User-specific statistics
-      @user_stats = {
-        total_activities: regular_user.user_activities.count,
-        last_login: regular_user.last_login_at,
-        last_ip: regular_user.last_login_ip,
-        failed_logins_24h: regular_user.failed_login_count,
-        total_logins: regular_user.login_count,
-        security_events: regular_user.security_activities.count
-      }
-
-      # Activity breakdown by category
-      @category_breakdown = regular_user.user_activities
-                                        .group(:category)
-                                        .count
-                                        .sort_by { |_, count| -count }
-
-      # Recent sessions
-      @recent_sessions = regular_user.user_activities
-                                     .where(action: %w[login logout])
-                                     .recent
-                                     .limit(10)
+      @user = Admin::User.find(params[:user_id])
+      activities = UserActivity.where(user_id: @user.id)
+      page_of(activities)
+      @logins = activities.for_action('login').count
+      @failed_logins = activities.for_action('login_failed').count
+      @by_category = activities.group(:category).count.sort_by { |_, count| -count }
     end
 
     # GET /admin/user_activities/:id
-    # Shows details of a specific activity
+    # One activity: the panel beside each of the lists, a page in a tab of its own.
+    # Admin::User, because the association does not find a deleted account.
     def show
-      @activity = UserActivity.find(params[:id])
-      @user = @activity.user
+      @activity = UserActivity.includes(:organisation).find(params[:id])
+      @user = Admin::User.find(@activity.user_id)
+      @session_activities = @activity.session_id.present? ? UserActivity.where(session_id: @activity.session_id).excluding(@activity).recent.limit(5) : []
 
-      # Related activities (same session)
-      if @activity.session_id.present?
-        @session_activities = UserActivity.where(session_id: @activity.session_id)
-                                          .where.not(id: @activity.id)
-                                          .recent
-      end
-
-      # Previous and next activity of the user
-      @previous_activity = @user.user_activities
-                                .where('created_at < ?', @activity.created_at)
-                                .recent
-                                .first
-
-      @next_activity = @user.user_activities
-                            .where('created_at > ?', @activity.created_at)
-                            .order(created_at: :asc)
-                            .first
+      render layout: !turbo_frame_request?
     end
 
     # GET /admin/user_activities/security
-    # Security-focused view
     def security
-      @security_events = UserActivity.where(
-        action: %w[login_failed account_locked suspicious_activity
-                   api_token_created api_token_deleted]
-      ).includes(:user, :organisation)
-                                     .recent
-                                     .limit(100)
+      @security_events = UserActivity.security_events.includes(:organisation).recent.limit(NEWEST).to_a
+      @users = Admin::User.where(id: @security_events.map(&:user_id)).index_by(&:id)
 
-      # Users with many failed logins
-      # Use a direct SQL query instead of joins because of Admin namespace conflicts
-      @suspicious_users = UserActivity.where(action: 'login_failed')
-                                      .where('created_at >= ?', 24.hours.ago)
-                                      .group(:user_id)
-                                      .having('COUNT(*) >= ?', 3)
-                                      .pluck(:user_id, Arel.sql('COUNT(*) as count'))
-                                      .map do |user_id, count|
-                                        user = ::User.find_by(id: user_id)
-                                        next unless user
-
-                                        OpenStruct.new(
-                                          id: user.id,
-                                          email: user.email,
-                                          failed_attempts: count
-                                        )
-                                      end.compact
-
-      # IPs with many failed logins
-      @suspicious_ips = UserActivity.where(action: 'login_failed')
-                                    .where('created_at >= ?', 24.hours.ago)
-                                    .where.not(ip_address: nil)
-                                    .group(:ip_address)
-                                    .having('COUNT(*) >= ?', 5)
-                                    .count
-                                    .sort_by { |_, count| -count }
+      failed_logins = UserActivity.for_action('login_failed').where(created_at: 24.hours.ago..)
+      @suspicious_users = suspicious_users(failed_logins)
+      @suspicious_ips = failed_logins.where.not(ip_address: nil).group(:ip_address).having('COUNT(*) >= ?', SUSPICIOUS_IP)
+                                     .count.sort_by { |_, count| -count }
     end
 
     # POST /admin/user_activities/export
-    # Export activities as CSV
+    # What a list shows, all of its pages, as CSV.
     def export
-      activities = UserActivity.includes(:user, :organisation)
-
-      # Apply filters
+      activities = narrowed(UserActivity.all).includes(:user, :organisation)
+      activities = activities.security_events if params[:events] == 'security'
       activities = activities.for_user(params[:user_id]) if params[:user_id].present?
-      activities = activities.for_category(params[:category]) if params[:category].present?
-      activities = activities.where('created_at >= ?', Date.parse(params[:date_from])) if params[:date_from].present?
-      activities = activities.where('created_at <= ?', Date.parse(params[:date_to])) if params[:date_to].present?
 
       respond_to do |format|
         format.csv do
-          headers['Content-Disposition'] = "attachment; filename=\"user_activities_#{Date.current}.csv\""
-          headers['Content-Type'] = 'text/csv'
-
           csv_data = CSV.generate(headers: true) do |csv|
             csv << CSV_COLUMNS.map { |column| t("views.admin.user_activities.csv.#{column}") }
 
             activities.find_each do |activity|
               row = [
                 activity.id,
-                activity.user.email,
+                activity.user&.email, # nil for a deleted account
                 activity.action,
                 activity.category,
                 activity.status,
@@ -196,16 +96,59 @@ module Admin
             end
           end
 
-          send_data csv_data
+          send_data csv_data, filename: "user_activities_#{Date.current}.csv", type: 'text/csv'
         end
       end
     end
 
     private
 
-    def set_user
-      # Use Admin::User for the @user variable to maintain consistency with admin views
-      @user = Admin::User.find(params[:user_id])
+    # [[user, failed sign-ins], ...], the most first. Not a deleted account: nobody can sign in to it.
+    def suspicious_users(failed_logins)
+      users_by_count(failed_logins.group(:user_id).having('COUNT(*) >= ?', SUSPICIOUS_USER).count)
+    end
+
+    # What the address narrows the list to, as it was understood: a value nobody can filter by is none.
+    def read_narrowing
+      @narrowed_by = {
+        action_type: params[:action_type].presence_in(UserActivity::ACTIONS.values),
+        category: params[:category].presence_in(UserActivity::CATEGORIES.values),
+        status: params[:status].presence_in(UserActivity::STATUSES.values),
+        date_from: date_param(:date_from),
+        date_to: date_param(:date_to),
+        search: (search_param unless action_name == 'user_activities') # there is one user
+      }
+    end
+
+    def narrowed(activities)
+      from, to = @narrowed_by.values_at(:date_from, :date_to)
+      activities = activities.where({ action: @narrowed_by[:action_type], **@narrowed_by.slice(:category, :status) }.compact)
+      activities = activities.where(created_at: from&.beginning_of_day..to&.end_of_day) if from || to
+      @narrowed_by[:search] ? activities.and(found(@narrowed_by[:search])) : activities
+    end
+
+    # By who it was, also under the name of a deleted account, or from where.
+    def found(text)
+      pattern = "%#{ActiveRecord::Base.sanitize_sql_like(text)}%"
+      people = Admin::User.where("email ILIKE :pattern OR CONCAT_WS(' ', first_name, last_name) ILIKE :pattern", pattern: pattern)
+      UserActivity.where(user_id: people.select(:id)).or(UserActivity.where('user_activities.ip_address ILIKE ?', pattern))
+    end
+
+    # The id orders what was written at one moment, so no page repeats a row of the one before.
+    def page_of(activities)
+      @page, @activities = Pagination::Page.of(narrowed(activities).includes(:organisation).recent.order(:id),
+                                               page: params[:page], limit: ACTIVITIES_PER_PAGE)
+    end
+
+    # [[user, activities], ...], the most first, without the deleted accounts.
+    def most_active_users
+      users_by_count(UserActivity.where(created_at: MOST_ACTIVE_SINCE.ago.., user_id: ::User.select(:id))
+                                 .group(:user_id).order(Arel.sql('COUNT(*) DESC')).limit(MOST_ACTIVE).count)
+    end
+
+    # { user_id => count } as [[user, count], ...], the most first; ::User leaves the deleted accounts out.
+    def users_by_count(counts)
+      ::User.where(id: counts.keys).map { |user| [user, counts.fetch(user.id)] }.sort_by { |_, count| -count }
     end
   end
 end

@@ -107,6 +107,20 @@ RSpec.describe 'Admin organisation management', type: :system do
     expect(north.reload).to have_attributes(data_import_enabled: true, ai_quota_credits_override: 20)
   end
 
+  it 'adds the limit up while it is typed on the page of an organisation, and saves it there' do
+    visit admin_organisation_path(north)
+    wait_for_stimulus('#organisation-quota [data-controller~="admin-ai-quota-total"]', 'admin-ai-quota-total')
+
+    within('#organisation-quota') do
+      fill_in 'org-budget', with: '20'
+      expect(page).to have_css('#org-limit', text: '35 Credits')
+      click_button 'Speichern'
+    end
+
+    expect(page).to have_css('#organisation-quota #org-limit', text: 'Gesamtlimit · 35 Credits')
+    expect(north.reload.ai_quota_credits_override).to eq(20)
+  end
+
   it 'shows a load error only when opening the panel fails and clears it on retry' do
     visit_list
     expect(page).to have_no_css('#dir-load-error')

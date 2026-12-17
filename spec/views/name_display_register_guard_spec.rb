@@ -22,9 +22,6 @@ require 'rails_helper'
 NAME_DISPLAY_ALLOWED_RAW_FULL_NAME = {
   # Mailers render without a viewer — there is no preference to apply.
   'app/views/notification_mailer/' => 'Mailer: kein Betrachter, immer voller Name',
-  # The admin backend keeps its own styleguide and the email-fallback
-  # full_name (pinned by spec/models/admin/user_spec.rb).
-  'app/views/admin/' => 'Adminbereich: eigener Styleguide',
   # Only turbo_confirm texts and hover titles — full precision before a
   # destructive/adding click; the visible labels go through user_label.
   'app/components/neo/subscriber_list_component.html.erb' =>

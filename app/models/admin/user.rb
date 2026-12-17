@@ -150,8 +150,8 @@ module Admin
     # concern (bit-identical semantics, pinned in spec/models/admin/user_spec),
     # avatar_initials (single letter) became the concern's two-letter initials.
     # ONLY full_name still shadows — the admin backend's full_name falls back
-    # to the email local part (several admin views and confirm dialogs rely on
-    # it), while the concern's stays the raw unstripped pair.
+    # to the email local part (display_name reads it), while the concern's
+    # stays the raw unstripped pair.
     include ::User::NameDisplay
 
     # Which email the others see (twin-parity with ::User, same guard). The
@@ -169,23 +169,6 @@ module Admin
 
     def status_text
       I18n.t("models.admin.membership.status.#{active? ? 'active' : 'inactive'}")
-    end
-
-    # Statistics methods (cross-tenant)
-    def total_organisations_count
-      memberships.joins(:organisation).distinct.count('organisations.id')
-    end
-
-    def active_memberships_count
-      memberships.where(active: true).count
-    end
-
-    def total_projects_with_access_count
-      project_permissions.count
-    end
-
-    def account_admin_organisations_count
-      memberships.joins(:role).where('roles.title' => ::Role::ACCOUNT_ADMIN_TITLE).count
     end
 
     def should_be_recommended_for_deletion?
@@ -211,12 +194,6 @@ module Admin
 
     def deletion_scheduled?
       scheduled_deletion_at.present? && scheduled_deletion_at > Time.current
-    end
-
-    def days_until_deletion
-      return nil unless deletion_scheduled?
-
-      ((scheduled_deletion_at - Time.current) / 1.day).ceil
     end
 
     def can_be_deleted_by?(requester, source = nil)
@@ -267,7 +244,7 @@ module Admin
     end
 
     def project_permissions_with_details
-      project_permissions.includes(:project).joins(:project).order('projects.name')
+      project_permissions.includes(project: :organisation).joins(:project).order('projects.name')
     end
 
     private

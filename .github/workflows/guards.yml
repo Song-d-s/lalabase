@@ -359,6 +359,13 @@ jobs:
           spec/requests/admin/ai_packages_spec.rb
           spec/requests/admin/deleted_users_spec.rb
           spec/requests/admin/email_logs_directory_spec.rb
+          spec/requests/admin/security_events_spec.rb
+          spec/requests/admin/user_activities_directory_spec.rb
+          spec/requests/admin/user_activities_soft_deleted_spec.rb
+          spec/requests/admin/users_destroy_confirmation_spec.rb
+          spec/requests/admin/organisation_subdomains_spec.rb
+          spec/requests/admin/ai_credential_contract_terms_spec.rb
+          spec/requests/admin/ai_credentials_vertex_availability_spec.rb
           spec/requests/admin/system_settings_sections_spec.rb
           spec/requests/admin/system_settings_assistant_instructions_spec.rb
           spec/requests/admin/system_settings_push_delivery_spec.rb

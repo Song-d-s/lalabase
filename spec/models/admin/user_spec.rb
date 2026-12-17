@@ -356,71 +356,6 @@ RSpec.describe Admin::User, type: :model do
     end
   end
 
-  describe 'statistics methods' do
-    let(:user) { create(:admin_user) }
-    let(:org1) { create(:organisation) }
-    let(:org2) { create(:organisation) }
-
-    describe '#total_organisations_count' do
-      it 'returns 0 when user has no memberships' do
-        expect(user.total_organisations_count).to eq(0)
-      end
-
-      it 'counts distinct organisations' do
-        create_admin_membership(user: user, organisation: org1)
-        create_admin_membership(user: user, organisation: org2)
-        expect(user.total_organisations_count).to eq(2)
-      end
-    end
-
-    describe '#active_memberships_count' do
-      it 'returns 0 when user has no memberships' do
-        expect(user.active_memberships_count).to eq(0)
-      end
-
-      it 'counts only active memberships' do
-        create_admin_membership(user: user, organisation: org1, active: true)
-        create_admin_membership(user: user, organisation: org2, active: false)
-        expect(user.active_memberships_count).to eq(1)
-      end
-    end
-
-    describe '#total_projects_with_access_count' do
-      it 'returns 0 when user has no project permissions' do
-        expect(user.total_projects_with_access_count).to eq(0)
-      end
-
-      it 'counts project permissions' do
-        ActsAsTenant.with_tenant(org1) do
-          project = create(:project, organisation: org1)
-          create(:project_permission, user_id: user.id, project: project)
-        end
-        expect(user.total_projects_with_access_count).to eq(1)
-      end
-    end
-
-    describe '#account_admin_organisations_count' do
-      it 'returns 0 when user has no admin roles' do
-        create_admin_membership(user: user, organisation: org1)
-        expect(user.account_admin_organisations_count).to eq(0)
-      end
-
-      it 'counts memberships with account_admin role' do
-        admin_role = ActsAsTenant.with_tenant(org1) { create(:admin_role, organisation: org1) }
-        create_admin_membership(user: user, organisation: org1, role: admin_role)
-        expect(user.account_admin_organisations_count).to eq(1)
-      end
-
-      it 'does not count non-admin roles' do
-        regular_role = ActsAsTenant.with_tenant(org1) { create(:role, organisation: org1, title: 'member') }
-        admin_role = ActsAsTenant.with_tenant(org2) { create(:admin_role, organisation: org2) }
-        create_admin_membership(user: user, organisation: org1, role: regular_role)
-        create_admin_membership(user: user, organisation: org2, role: admin_role)
-        expect(user.account_admin_organisations_count).to eq(1)
-      end
-    end
-  end
-
   describe 'deletion methods' do
     describe '#deleted?' do
       it 'returns true when deleted_at is set' do
@@ -454,39 +389,6 @@ RSpec.describe Admin::User, type: :model do
         travel_to Time.zone.local(2026, 3, 1, 12, 0, 0) do
           user = build(:admin_user, scheduled_deletion_at: Time.current)
           expect(user).not_to be_deletion_scheduled
-        end
-      end
-    end
-
-    describe '#days_until_deletion' do
-      it 'returns nil when deletion is not scheduled' do
-        user = build(:admin_user, scheduled_deletion_at: nil)
-        expect(user.days_until_deletion).to be_nil
-      end
-
-      it 'returns nil when scheduled_deletion_at is in the past' do
-        user = build(:admin_user, scheduled_deletion_at: 1.day.ago)
-        expect(user.days_until_deletion).to be_nil
-      end
-
-      it 'returns correct number of days when scheduled in the future' do
-        travel_to Time.zone.local(2026, 3, 1, 12, 0, 0) do
-          user = build(:admin_user, scheduled_deletion_at: 30.days.from_now)
-          expect(user.days_until_deletion).to eq(30)
-        end
-      end
-
-      it 'rounds up partial days' do
-        travel_to Time.zone.local(2026, 3, 1, 12, 0, 0) do
-          user = build(:admin_user, scheduled_deletion_at: 1.5.days.from_now)
-          expect(user.days_until_deletion).to eq(2)
-        end
-      end
-
-      it 'returns 1 for less than a day remaining' do
-        travel_to Time.zone.local(2026, 3, 1, 12, 0, 0) do
-          user = build(:admin_user, scheduled_deletion_at: 2.hours.from_now)
-          expect(user.days_until_deletion).to eq(1)
         end
       end
     end

@@ -239,6 +239,7 @@ de:
       delete_ai_package: Sind Sie sicher, dass Sie dieses KI-Paket löschen möchten? Die Stufen werden mitgelöscht.
       delete_admin_user: Sind Sie sicher, dass Sie diesen Admin-Benutzer löschen möchten?
       split_merged_person: "Zusammenführung von %{name} aufheben? Die Einträge stehen danach wieder einzeln in deiner Liste. In den Organisationen ändert sich nichts."
+      delete_user_account: "Konto %{email} endgültig löschen?"
     admin:
       shared:
         placeholders:
@@ -262,8 +263,8 @@ de:
           current_commit: Aktueller Commit
       navigation:
         backend_admins: Backend-Admins
-        all_activities: Alle Activities
-        security_events: Security Events
+        all_activities: "Alle Aktivitäten"
+        security_events: Sicherheitsereignisse
         job_queue: Job Queue
         email_dashboard: E-Mail-Dashboard
         system_monitoring: System-Monitoring
@@ -290,20 +291,16 @@ de:
       ai_credentials:
         contract:
           section_title: Vertragsdaten des Anbieters
-          section_help: Dokumente sind die Belege, die Bewertung ist die Aussage. Was hier steht, erscheint als Badge auf der Kundenkarte des Pakets.
-          current_title: Aktuelle Bewertung
-          none_yet: Noch keine Bewertung erfasst — Pakete mit diesen Zugangsdaten zeigen dem Kunden „Training nicht zugesichert".
+          section_help: "Was der Anbieter zusichert, steht auf der Karte jedes Pakets mit diesen Zugangsdaten."
+          none_yet: "Noch keine Bewertung erfasst. Pakete mit diesen Zugangsdaten zeigen „Training nicht zugesichert“."
           label_training: Training
           label_retention: Aufbewahrung
           label_subprocessors: Sub-Prozessoren
           label_subprocessors_list: Welche Sub-Prozessoren
-          valid_since: "gilt seit %{date}"
-          recorded_by: "erfasst von %{email}"
-          based_on: "Belegt durch:"
           retention_days_value: "%{days} Tage"
           label_end_on: Beenden zum
           end_contract: Bewertung beenden
-          end_contract_help: Eine laufende Bewertung lässt sich nur verkürzen, nicht ändern — für eine andere Aussage eine neue Fassung erfassen.
+          end_contract_help: "Eine laufende Bewertung lässt sich nur verkürzen. Für eine andere Aussage erfasst du eine neue."
           history_title: Bisherige Bewertungen
           history_period: Zeitraum
           history_recorded_by: Erfasst von
@@ -354,19 +351,19 @@ de:
           file_help: Nur PDF, höchstens 25 MB.
           save_document: Dokument speichern
           add_contract: Neue Bewertung erfassen
-          add_contract_help: Die Bewertung ist eine Zusicherung gegenüber Ihren Kunden. Tragen Sie „vertraglich ausgeschlossen" nur ein, wenn es im Dokument steht — im Zweifel „nicht zugesichert".
+          add_contract_help: "Eine Bewertung ist eine Zusicherung an deine Kunden. Wähle „vertraglich ausgeschlossen“ nur, wenn es im Dokument steht."
           label_starts_on: Gilt ab
           label_retention_days: Tage
           retention_days_help: Nur bei „Befristet" ausfüllen.
           label_note: Interne Begründung
           note_help: Warum diese Bewertung — nur im Adminbereich sichtbar.
           label_documents: Belegt durch
-          documents_help: Welche Dokumente stützen diese Bewertung?
           save_contract: Bewertung speichern
+          documents_about: "Die Belege für die Bewertungen, jedes Dokument mit seinen Fassungen."
+          delete_version: "%{title} vom %{date} löschen"
         # Rendered identically by the index column and the show section —
         # partial-spanning strings get one owner (house convention, cf. `seam`).
         shared:
-          package_badge: "%{package} · %{role}"
           package_role_embedding: Embedding
         seam:
           section_routing: Routing & Attribution
@@ -395,62 +392,35 @@ de:
           label_output_cost: Output (Cent/1M)
           label_embedding_cost: Embedding (Cent/1M)
         show:
-          badge_active: Standard
-          badge_disabled: Deaktiviert
-          created_at: Erstellt am %{date}
-          btn_test_connection: Verbindung testen
-          btn_edit: Bearbeiten
-          btn_activate: Als Standard setzen
-          stat_status: Status
-          stat_active: Standard
-          stat_inactive: Kein Standard
-          stat_usage_30d: Usage (30d)
-          stat_cost_30d: Kosten (30d)
           stat_last_usage: Letzte Nutzung
           stat_never: Nie
           config_title: Konfiguration
-          config_provider: Provider
-          config_model: Model
-          config_api_key: API-Key
-          config_org_id: Organisation-ID
-          config_enabled: Aktiviert
-          config_active: Standard
-          config_yes: Ja
-          config_no: Nein
-          config_description: Beschreibung
-          section_packages: Referenziert von
-          section_packages_help: Pakete, die dieses Credential verwenden. Solange hier eines steht, lässt es sich nicht löschen.
-          packages_none: Kein Paket verwendet dieses Credential.
-          quick_actions_title: Schnellaktionen
-          btn_enable: Aktivieren
-          btn_deactivate: Deaktivieren
-          btn_set_active: Als Standard setzen
-          btn_delete: Löschen
-          btn_delete_blocked_title: "Wird von Paketen referenziert: %{packages}"
-          usage_title: Kürzliche Nutzung (7 Tage)
+          section_packages_help: "Solange ein Paket diese Zugangsdaten nutzt, lassen sie sich nicht löschen."
+          packages_none: "Kein Paket nutzt diese Zugangsdaten."
+          usage_title: "Letzte Anfragen (7 Tage)"
           usage_th_date: Datum
           usage_th_organisation: Organisation
-          usage_th_model: Model
+          usage_th_model: "Modell"
           usage_th_tokens: Tokens
           usage_th_cost: Kosten
-          usage_empty_title: Noch keine Nutzung
-          usage_empty_description: Dieses Credential wurde noch nicht verwendet.
           availability_title: Modell-Verfügbarkeit (Vertex AI)
           availability_intro: Prüft kostenlos per countTokens, welche Modelle in welcher EU-Region für Projekt %{project} erreichbar sind.
           availability_btn_check: Jetzt prüfen
           availability_btn_refresh: Aktualisieren
-          availability_last_checked: Zuletzt geprüft %{time}
+          availability_last_checked: "Zuletzt geprüft: %{time}"
           availability_empty: Noch nicht geprüft.
           availability_th_region: Region
           availability_cell_available: verfügbar
           availability_cell_unavailable: nicht verfügbar
           availability_cell_error: Fehler
           availability_cell_status: HTTP %{code}
-          availability_legend_available: 200 — Modell in der Region verfügbar (Embedding-Modelle antworten mit 400)
-          availability_legend_unavailable: 404 — nicht verfügbar / kein Zugriff
-          availability_legend_error: anderer Status — Zelle einzeln fehlgeschlagen (403 überall = IAM-Rolle fehlt)
-          availability_global_badge: nur Info — nicht residenz-konform
-          availability_missing_project: Für die Prüfung fehlt die GCP-Projekt-ID (additional_config['project_id']) am Credential.
+          availability_legend_available: "In der Region verfügbar"
+          availability_legend_unavailable: "Nicht verfügbar oder kein Zugriff"
+          availability_legend_error: "Einzelne Abfrage fehlgeschlagen. Überall HTTP 403 heißt: Die IAM-Rolle fehlt."
+          availability_global_badge: "nur zur Information, nicht wählbar"
+          availability_missing_project: "Für die Prüfung fehlt die GCP-Projekt-ID. Trage sie unter „Bearbeiten“ ein."
+          created: "Angelegt am"
+          usage_empty: "In den letzten 7 Tagen gab es keine Anfragen."
         edit:
           title: AI-Credential bearbeiten
           subtitle_html: Bearbeiten Sie die Einstellungen für <strong>%{name}</strong> (%{provider})
@@ -565,8 +535,7 @@ de:
           google_region_hint: 'GCP-Projekt-ID und Region sind Pflichtfelder, EU-Region z. B.'
           google_models_hint: 'Modelle (Verfügbarkeit in der gewählten Region prüfen):'
       ai_packages:
-        # Rendered by _published_badge from BOTH index and show — one wording,
-        # so the two callers cannot drift apart again.
+        # The list, the panel and the page of a package (Admin::AiPackagesHelper#ai_package_state_name).
         shared:
           published_yes: Veröffentlicht
           published_no: Nicht veröffentlicht
@@ -631,36 +600,30 @@ de:
           cancel: Abbrechen
         show:
           subtitle: "Position im Katalog: %{position}"
-          btn_edit: Bearbeiten
           section_customer: Was der Kunde liest
-          section_customer_help: Alle kundenwirksamen Texte gesammelt. Die echte Katalogkarte entsteht später — dies ist die ehrliche Näherung, keine zweite Fassung derselben Darstellung.
-          label_jurisdiction: Rechtliche Einordnung
+          section_customer_help: "Diese Angaben stehen auf der Karte des Pakets, aus der eine Organisation wählt."
           label_processing_region: Verarbeitungsregion
           label_description: Beschreibung
           label_provider_note: Anbieter-Hinweis
           value_blank: "—"
-          section_config: Technische Konfiguration
           label_embedding: Vektorraum
-          label_embedding_credential: Credential
-          label_embedding_model: Modell
-          label_embedding_dims: Dimensionen
           label_tiers: Leistungsstufen
           th_tier: Stufe
-          th_credential: Credential
+          th_credential: "Zugangsdaten"
           th_model: Wirksames Modell
-          model_from_credential: (Standard des Credentials)
+          model_from_credential: "Standard der Zugangsdaten"
           tiers_empty: Für dieses Paket ist noch keine Stufe hinterlegt.
           section_vertex: Vertex-Verfügbarkeit
-          section_vertex_help: Nur für referenzierte Google-Credentials. Angezeigt wird der zwischengespeicherte Stand; „Neu prüfen“ fragt live nach.
+          section_vertex_help: "Nur für Modelle über Google-Zugangsdaten. Die Seite zeigt den zuletzt geprüften Stand."
           th_slot: Verwendung
           th_region: Region
           th_state: Status
-          slot_embedding: Embedding
           vertex_available: verfügbar
           vertex_unavailable: nicht verfügbar
           vertex_unknown: ungeprüft
-          vertex_last_checked: "Stand: %{time}"
+          vertex_last_checked: "Geprüft: %{time}"
           btn_vertex_check: Neu prüfen
+          embedding_help: "Zugangsdaten, Modell und Dimensionen legen den Vektorraum fest. Er gilt für alle Leistungsstufen."
       system_settings:
         registration:
           title: Registrierung
@@ -693,62 +656,6 @@ de:
           de: Chats auf Deutsch
           en: Chats auf Englisch
       user_activities:
-        index:
-          title: User Activities
-          subtitle: Übersicht aller Benutzer-Aktivitäten im System
-          stat_active_today: Heute aktiv
-          stat_activities_today: Aktivitäten heute
-          stat_failed_logins: Failed Logins
-          stat_new_registrations: Neue Registrierungen
-          filter_category: Kategorie
-          filter_all: Alle
-          filter_status: Status
-          filter_action: Aktion
-          filter_date_from: Von
-          filter_date_to: Bis
-          btn_filter: Filtern
-          btn_reset_filters: Filter zurücksetzen
-          btn_csv_export: CSV Export
-          top_users_title: Aktivste Benutzer (letzte 7 Tage)
-          table_title: Activities
-          table_title_for_user: für %{email}
-          th_time: Zeit
-          th_user: Benutzer
-          th_action: Aktion
-          th_category: Kategorie
-          th_status: Status
-          th_ip: IP
-          th_organisation: Organisation
-          th_details: Details
-          empty: Keine Activities gefunden
-          showing_count: Zeige %{count} von maximal 100 Activities
-          btn_security_events: Security Events anzeigen
-        security:
-          title: Security Events
-          subtitle: Überwachung sicherheitsrelevanter Aktivitäten
-          suspicious_users_title: Verdächtige Benutzer (>3 fehlgeschlagene Logins in 24h)
-          failed_attempts: "%{count} fehlgeschlagene Versuche"
-          suspicious_ips_title: Verdächtige IP-Adressen (>5 fehlgeschlagene Logins in 24h)
-          ip_attempts: "%{count} Versuche"
-          table_title: Security Events Log
-          th_time: Zeit
-          th_severity: Schweregrad
-          th_user: Benutzer
-          th_event: Event
-          th_ip: IP-Adresse
-          th_details: Details
-          th_actions: Aktionen
-          tooltip_details: Details anzeigen
-          tooltip_manage_user: Benutzer verwalten
-          empty_title: Keine Security Events in diesem Zeitraum
-          showing_count: Zeige %{count} von maximal 100 Security Events
-          btn_back: Zurück zu allen Activities
-          btn_export: Security Report exportieren
-          severity:
-            info: Info
-            low: Niedrig
-            medium: Mittel
-            high: Hoch
         csv:
           id: ID
           user: Benutzer
@@ -761,45 +668,31 @@ de:
           failure_reason: Fehlergrund
       users:
         show:
-          breadcrumb_users: Benutzer
           deactivate: Deaktivieren
           activate: Aktivieren
-          delete_account: Account löschen
-          active_memberships: Aktive Mitgliedschaften
-          member_since: Mitglied seit
-          organisations_and_roles: Organisationen & Rollen
-          role_label: 'Rolle:'
-          domain_label: 'Domain:'
-          no_organisation: Keiner Organisation zugeordnet
-          project_permissions: Projekt-Berechtigungen
-          no_permissions: Keine spezifischen Berechtigungen
-          access_via_roles: Zugriff über Rollen
-          activity_history: Aktivitätsverlauf
-          show_all_activities: Alle Activities anzeigen →
-          failed: Fehlgeschlagen
-          last_seen: Zuletzt aktiv
+          delete_account: "Konto löschen"
+          organisations_and_roles: "Organisationen und Rollen"
+          project_permissions: "Berechtigungen für Projekte"
+          no_permissions: "Keine eigenen Berechtigungen für Projekte."
+          activity_history: "Letzte Aktivitäten"
+          show_all_activities: "Alle Aktivitäten (%{count})"
           online: Online
-          last_login: Letzte Anmeldung
-          never: Nie
           logins_30d: Anmeldungen (30 Tage)
-          failed_24h: Fehlgeschlagene (24h)
-          total_activities: Gesamt-Aktivitäten
-          no_activities: Noch keine Aktivitäten aufgezeichnet
-          account_info: Account-Informationen
-          account_status: Account-Status
+          no_activities: "Noch keine Aktivitäten aufgezeichnet."
           account_created: Konto erstellt
-          deletion_scheduled: Löschung geplant
-          days_remaining: "%{count} Tage verbleibend"
           ai_user: KI-Benutzer
-          deletion_in_days: Löschung in %{count} Tagen
-          confirm_delete_title: Account löschen bestätigen
-          warning_irreversible: 'ACHTUNG: Unwiderrufliche Aktion!'
-          account_will_be_deleted_html: Der Account <strong>%{email}</strong> wird vollständig gelöscht.
-          enter_email_to_confirm: 'Zur Bestätigung geben Sie bitte die E-Mail-Adresse ein:'
-          confirm_email: 'E-Mail bestätigen:'
-          reason_optional: 'Grund (optional):'
+          confirm_email: "E-Mail-Adresse des Kontos"
+          reason_optional: "Grund (optional)"
           reason_placeholder: z.B. DSGVO-Anfrage
           delete_permanently: Endgültig löschen
+          deleted_on: "Gelöscht am %{date}"
+          delete_about: "Das Konto wird vollständig gelöscht. Das lässt sich nicht rückgängig machen."
+          confirm_email_hint: "Gib zur Bestätigung %{email} ein."
+          permissions_about: "In allen anderen Projekten gilt die Rolle."
+          th_project: "Projekt"
+          th_time: "Zeitpunkt"
+          th_activity: "Aktivität"
+          th_from: "IP-Adresse und Browser"
     layouts:
       deletion_warning:
         title: Account-Löschung geplant!

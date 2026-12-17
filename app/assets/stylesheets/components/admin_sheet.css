@@ -1,31 +1,98 @@
-/* A page of the admin area made of sections (app/views/admin/sheet): settings and
-   forms of their own. Buttons, fields and switches come from admin_controls.css. */
+/* A page of the admin area made of sections (app/views/admin/sheet): settings, forms
+   of their own and the page of one record. Buttons, fields and switches come from
+   admin_controls.css. */
 .admin-sheet h1 { display: flex; align-items: center; min-height: 48px; margin-bottom: 8px; }
 #sheet-back { margin-left: -10px; }
 .sheet-intro { max-width: 70ch; color: var(--dir-muted); margin-bottom: 18px; }
 .sheet-intro strong { color: rgb(var(--cream-900)); font-weight: 580; overflow-wrap: anywhere; }
+#sheet-meta { color: var(--dir-muted); margin-bottom: 14px; overflow-wrap: anywhere; }
+.sheet-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 22px; }
+.sheet-actions + .hint { margin: -10px 0 22px; }
 .sheet-section {
   display: grid; grid-template-columns: minmax(0, 280px) minmax(0, 560px); column-gap: 56px;
   padding-block: 26px; border-top: 1px solid var(--dir-line);
 }
+.sheet-section.wide { grid-template-columns: minmax(0, 280px) minmax(0, 1fr); }
 .sheet-section h2 { font-size: 16px; font-weight: 640; letter-spacing: -.014em; line-height: 1.4; }
 .sheet-about :is(p, li) { color: var(--dir-muted); font-size: 13px; }
 .sheet-about p { margin-top: 6px; }
 .sheet-about ul { margin-top: 8px; padding-left: 16px; list-style: disc; }
 .sheet-about li { margin-top: 3px; }
+.sheet-about .legend { padding: 0; list-style: none; }
+.sheet-about .legend .mark { white-space: normal; }
 .sheet-body { display: grid; gap: 18px; align-content: start; }
 .sheet-body form { display: grid; gap: 18px; }
 .sheet-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 14px; }
+.sheet-body h3 { font-size: 15px; font-weight: 640; letter-spacing: -.014em; line-height: 1.4; }
 .sheet-body .switch { padding: 0; }
+.sheet-body :is(.details, .actions) { margin: 0; }
+/* Beside a long value a right edge is hard to read. */
+.sheet-body .details div { grid-template-columns: minmax(0, 190px) minmax(0, 1fr); gap: 2px 16px; }
+.sheet-body .details dd { text-align: left; overflow-wrap: anywhere; }
+:is(.sheet-body .details, .sheet-body .entries, .sheet-table, #sheet-meta) a { text-decoration: underline; text-underline-offset: 3px; }
+.admin-sheet .attention { color: var(--dir-attention); font-weight: 540; }
+.admin-sheet .muted { color: var(--dir-muted); }
+/* Alone in its section it is what the section says, not a remark beside it. */
+.sheet-body > .hint:only-child { font-size: inherit; }
+.admin-sheet .mark { white-space: nowrap; }
+.admin-sheet .mark .bi { margin-right: 5px; }
+.admin-sheet .mark.available .bi { color: var(--dir-green); }
 .sheet-body .notice { margin: 0; }
 .admin-sheet .warn.notice { font-size: 13px; }
 .sheet-errors ul { padding-left: 18px; list-style: disc; font-weight: 450; }
+
+/* Fields side by side, one line per entry; .head names them. On a narrow screen each field shows its own name instead. */
+.sheet-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) 36px; align-items: end; gap: 8px; margin-bottom: 8px; }
+.sheet-row.head { color: var(--dir-muted); font-size: 12px; font-weight: 550; line-height: 1.3; }
+.sheet-row .icon { min-height: 36px; }
+
+.sheet-suffix { display: flex; align-items: center; gap: 8px; }
+.sheet-suffix b { flex: none; max-width: 60%; color: var(--dir-muted); font-size: 13px; font-weight: 450; overflow-wrap: anywhere; }
+
+/* A table of a section (admin/sheet/table). */
+.sheet-table { overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-width: thin; font-size: 13px; }
+.sheet-table :is(th, td) { text-align: left; padding-inline: 0 20px; }
+/* .list-table takes the room above and below a cell away; here a cell has several lines.
+   Words stay whole: a table that does not fit scrolls. */
+.sheet-table .list-table td { padding-block: 7px; }
+.sheet-table td:first-child { min-width: 112px; }
+/* A second line under a short value keeps room for its words. */
+.sheet-table td > small { min-width: 150px; }
+.sheet-table small { display: block; color: var(--dir-muted); font-size: 12px; margin-top: 1px; }
+
+/* A form that is seldom needed, behind its own line. */
+.sheet-fold > summary { width: fit-content; cursor: pointer; font-size: 13px; font-weight: 560; padding-block: 6px; }
+.sheet-fold > form { margin-top: 14px; }
+.sheet-body .entries li { flex-wrap: wrap; row-gap: 4px; }
+.sheet-body .entries .sheet-fold { flex-basis: 100%; }
+.sheet-body .entries .sheet-fold button { margin: 0; }
+.sheet-links { display: flex; align-items: center; gap: 14px; font-size: 13px; }
+
+/* A box to tick, with a small line below its label. */
+.sheet-check { display: flex; align-items: flex-start; gap: 10px; min-height: 30px; padding-block: 4px; font-size: 13px; cursor: pointer; }
+.sheet-check input { margin-top: 2px; border-radius: 3px; color: var(--dir-green); }
+.sheet-check small { display: block; color: var(--dir-muted); font-size: 12px; }
+.sheet-body legend { margin-bottom: 4px; font-size: 13px; font-weight: 550; }
+
 .sheet-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+/* The shared bar of the admin area (admin/common/pagination) below the last section. */
+.sheet-pages { padding-top: 18px; border-top: 1px solid var(--dir-line); }
+.sheet-pages nav a { padding: 6px 10px; border: 1px solid rgb(var(--cream-300)); border-radius: 7px; font-size: 13px; }
 .sheet-hosts { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; overflow-wrap: anywhere; }
 @media (max-width: 899px) {
   .sheet-section { grid-template-columns: minmax(0, 560px); row-gap: 16px; }
+  .sheet-section.wide { grid-template-columns: minmax(0, 1fr); }
+}
+@media (min-width: 480px) {
+  .admin-sheet .sheet-row .field span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 @media (max-width: 479px) {
-  .sheet-pair { grid-template-columns: minmax(0, 1fr); }
+  .sheet-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid var(--dir-line); }
+  .sheet-row.head { display: none; }
+  .sheet-row .icon { grid-column: 2; justify-self: end; }
+  .sheet-pair, .sheet-body .details div { grid-template-columns: minmax(0, 1fr); }
   .admin-sheet :is(.primary, .dir-tool) { min-height: 40px; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .sheet-fold > summary:hover { text-decoration: underline; text-underline-offset: 3px; }
 }

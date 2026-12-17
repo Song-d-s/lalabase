@@ -729,29 +729,6 @@ RSpec.describe UserActivity, type: :model do
     end
   end
 
-  describe '#status_class' do
-    it 'returns green for success' do
-      activity = build(:user_activity, user: user, organisation: organisation, status: 'success')
-      expect(activity.status_class).to eq('text-green-600')
-    end
-
-    it 'returns red for failed' do
-      activity = build(:user_activity, user: user, organisation: organisation, status: 'failed')
-      expect(activity.status_class).to eq('text-red-600')
-    end
-
-    it 'returns yellow for pending' do
-      activity = build(:user_activity, user: user, organisation: organisation, status: 'pending')
-      expect(activity.status_class).to eq('text-yellow-600')
-    end
-
-    it 'returns gray for unknown status' do
-      activity = build(:user_activity, user: user, organisation: organisation)
-      activity.status = 'unknown'
-      expect(activity.status_class).to eq('text-gray-600')
-    end
-  end
-
   describe '#security_relevant?' do
     it 'is true for security category' do
       activity = build(:user_activity, :suspicious_activity, user: user, organisation: organisation)
@@ -776,6 +753,32 @@ RSpec.describe UserActivity, type: :model do
     it 'is false for profile_updated' do
       activity = build(:user_activity, :profile_updated, user: user, organisation: organisation)
       expect(activity).not_to be_security_relevant
+    end
+  end
+
+  # The operator's list of the security events and its export read this one list.
+  describe 'the security events' do
+    it 'are the failed and locked sign-ins, what looked suspicious and the tokens made and deleted' do
+      expect(described_class::SECURITY_EVENT_ACTIONS)
+        .to match_array(%w[login_failed account_locked suspicious_activity api_token_created api_token_deleted])
+    end
+
+    described_class::SECURITY_EVENT_ACTIONS.each do |action|
+      it "counts #{action}" do
+        activity = create(:user_activity, user: user, organisation: organisation, action: action)
+
+        expect(activity).to be_security_event
+        expect(described_class.security_events).to contain_exactly(activity)
+      end
+    end
+
+    (described_class::ACTIONS.values - described_class::SECURITY_EVENT_ACTIONS).each do |action|
+      it "leaves #{action} out" do
+        activity = create(:user_activity, user: user, organisation: organisation, action: action)
+
+        expect(activity).not_to be_security_event
+        expect(described_class.security_events).to be_empty
+      end
     end
   end
 

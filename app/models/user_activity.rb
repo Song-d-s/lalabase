@@ -78,6 +78,9 @@ class UserActivity < ApplicationRecord
     data_export_downloaded: 'data_export_downloaded'
   }.freeze
 
+  # What the operator's list of the security events shows.
+  SECURITY_EVENT_ACTIONS = ACTIONS.values_at(:login_failed, :account_locked, :suspicious_activity, :api_token_created, :api_token_deleted).freeze
+
   CATEGORIES = {
     auth: 'auth',
     profile: 'profile',
@@ -127,6 +130,7 @@ class UserActivity < ApplicationRecord
   scope :profile_activities, -> { for_category(CATEGORIES[:profile]) }
   scope :permission_activities, -> { for_category(CATEGORIES[:permissions]) }
   scope :security_activities, -> { for_category(CATEGORIES[:security]) }
+  scope :security_events, -> { for_action(SECURITY_EVENT_ACTIONS) }
 
   # Callbacks
   before_validation :set_defaults
@@ -272,25 +276,15 @@ class UserActivity < ApplicationRecord
     end
   end
 
-  # CSS class based on status
-  def status_class
-    case status
-    when STATUSES[:success]
-      'text-green-600'
-    when STATUSES[:failed]
-      'text-red-600'
-    when STATUSES[:pending]
-      'text-yellow-600'
-    else
-      'text-gray-600'
-    end
-  end
-
   # Checks whether this is a security-relevant activity
   def security_relevant?
     category == CATEGORIES[:security] ||
       action.in?([ACTIONS[:login_failed], ACTIONS[:account_locked],
                   ACTIONS[:suspicious_activity]])
+  end
+
+  def security_event?
+    SECURITY_EVENT_ACTIONS.include?(action)
   end
 
   # Checks whether this is a critical activity

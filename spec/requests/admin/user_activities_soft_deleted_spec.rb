@@ -31,12 +31,14 @@ RSpec.describe 'Admin::UserActivities (soft-deleted users)', type: :request do
     expect(response).to have_http_status(:ok)
   end
 
-  it 'renders the activities index filtered by a soft-deleted user' do
+  it 'leads from the list of all to the one of a soft-deleted user' do
     user = create(:user)
     user.update_columns(deleted_at: Time.current)
 
-    get admin_user_activities_path(user_id: user.id)
+    get admin_user_activities_path(user_id: user.id, status: 'failed')
 
+    expect(response).to redirect_to(admin_user_user_activities_path(user, status: 'failed'))
+    follow_redirect!
     expect(response).to have_http_status(:ok)
   end
 

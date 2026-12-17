@@ -244,13 +244,11 @@ module Admin
       end
     end
 
-    # DELIBERATE DUPLICATION of the traffic-light rule in
-    # app/views/admin/ai_credentials/_vertex_availability.html.erb (green =
-    # available, red = 404, yellow = everything else). Not shared, because the
-    # two surfaces answer different questions: the credential partial renders
-    # the full region × model MATRIX from @vertex_availability and takes no
-    # locals, while this one picks the SINGLE cell a package actually uses. A
-    # third caller of this rule is the moment to extract it — until then, keep
+    # DELIBERATE DUPLICATION of the rule in Admin::VertexAvailabilityHelper#vertex_cell
+    # (available, 404 is a no, everything else unknown). Not shared, because the two
+    # answer different questions: the page of a credential draws every cell of the
+    # region × model MATRIX with its status, this one picks the SINGLE cell a package
+    # uses. A third caller of this rule is the moment to extract it; until then, keep
     # both sides in step by hand.
     def vertex_state(cell)
       return :unknown if cell.nil?

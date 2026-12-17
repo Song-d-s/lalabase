@@ -490,23 +490,6 @@ RSpec.describe Admin::AiCredential, type: :model do
         expect(credential.recent_usage_tokens(1)).to eq(0)
       end
     end
-
-    describe '#recent_usage_cost_cents' do
-      it 'sums cost_cents only within the given period' do
-        expect(credential.recent_usage_cost_cents).to eq(10)
-      end
-
-      it 'respects custom days parameter' do
-        expect(credential.recent_usage_cost_cents(90)).to eq(30)
-      end
-    end
-
-    describe '#recent_usage_count' do
-      it 'returns count within the given period' do
-        expect(credential.recent_usage_count).to eq(1)
-        expect(credential.recent_usage_count(90)).to eq(2)
-      end
-    end
   end
 
   # S1: delegates to AiCredential.provider_display_names — the ONE display-name
@@ -527,47 +510,6 @@ RSpec.describe Admin::AiCredential, type: :model do
       credential = build(:admin_ai_credential)
       credential.provider = nil
       expect(credential.provider_display_name).to be_nil
-    end
-  end
-
-  describe '#usage_stats' do
-    let(:organisation) { create(:organisation) }
-    let(:credential) { create(:admin_ai_credential) }
-
-    context 'with usage data' do
-      before do
-        create(:admin_ai_usage, ai_credential: credential, organisation: organisation,
-                                tokens_used: 600, cost_cents: 12, used_at: 3.days.ago)
-        create(:admin_ai_usage, ai_credential: credential, organisation: organisation,
-                                tokens_used: 400, cost_cents: 8, used_at: 10.days.ago)
-      end
-
-      it 'returns correct stats hash' do
-        stats = credential.usage_stats
-        expect(stats[:total_requests]).to eq(2)
-        expect(stats[:total_tokens]).to eq(1000)
-        expect(stats[:total_cost_cents]).to eq(20)
-        expect(stats[:average_tokens_per_request]).to eq(500)
-      end
-
-      it 'respects custom days parameter' do
-        create(:admin_ai_usage, ai_credential: credential, organisation: organisation,
-                                tokens_used: 200, cost_cents: 4, used_at: 60.days.ago)
-
-        stats = credential.usage_stats(90)
-        expect(stats[:total_requests]).to eq(3)
-        expect(stats[:total_tokens]).to eq(1200)
-      end
-    end
-
-    context 'without usage data' do
-      it 'returns zeros' do
-        stats = credential.usage_stats
-        expect(stats[:total_requests]).to eq(0)
-        expect(stats[:total_tokens]).to eq(0)
-        expect(stats[:total_cost_cents]).to eq(0)
-        expect(stats[:average_tokens_per_request]).to eq(0)
-      end
     end
   end
 

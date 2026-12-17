@@ -10,59 +10,6 @@ de:
         terms_link_text: AGB
         privacy_link_text: Datenschutzerklärung
     admin:
-      user_activities:
-        show:
-          back_to_overview: Zurück zur Übersicht
-          action: Aktion
-          category: Kategorie
-          user: Benutzer
-          timestamp: Zeitpunkt
-          time_ago: "vor %{time}"
-          organisation: Organisation
-          ip_address: IP-Adresse
-          description: Beschreibung
-          failure_reason: Fehlergrund
-          technical_details: Technische Details
-          changes: Änderungen
-          more_activities_in_session: Weitere Activities in dieser Session
-          previous_activity: Vorherige Activity
-          next_activity: Nächste Activity
-          title: Aktivitätsdetails
-          activity_id: Aktivitäts-ID
-          session_id: Sitzungs-ID
-          user_agent: Browser (User-Agent)
-          metadata: Metadaten
-        user_activities:
-          breadcrumb_admin: Admin
-          breadcrumb_users: Benutzer
-          breadcrumb_activities: Activities
-          title: Aktivitätsverlauf
-          user_label: 'Benutzer: %{email}'
-          back_to_profile: Zurück zum Profil
-          export_csv: Export CSV
-          stat_total_activities: Gesamt-Aktivitäten
-          stat_last_login: Letzte Anmeldung
-          never: Nie
-          stat_last_ip: Letzte IP
-          stat_total_logins: Logins (gesamt)
-          stat_security_events: Security Events
-          activities_by_category: Aktivitäten nach Kategorie
-          recent_sessions: Letzte Sessions
-          session_login: Anmeldung
-          session_logout: Abmeldung
-          full_activity_log: Vollständiger Aktivitätsverlauf
-          th_time: Zeit
-          th_action: Aktion
-          th_category: Kategorie
-          th_status: Status
-          th_details: Details
-          th_ip_address: IP-Adresse
-          th_action_col: Aktion
-          status_success: Erfolgreich
-          status_failed: Fehlgeschlagen
-          status_pending: Ausstehend
-          no_activities: Keine Activities für diesen Benutzer gefunden
-          showing_count: Zeige %{count} von maximal 100 Activities
       users:
         notification_settings:
           title: Einstellungen für Mitteilungen
@@ -73,13 +20,12 @@ de:
           auto_follow_created: Erstellte Tickets automatisch folgen
           'on': An
           'off': Aus
-          event_settings: Ereignis-Einstellungen
-          org_level: "(Organisations-Ebene)"
+          event_settings: "Mitteilungen zu Ereignissen"
           th_event: Ereignis
           th_in_app: In-App
           th_email: E-Mail
-          no_custom_settings: Keine benutzerdefinierten Einstellungen
-          all_defaults_active: Alle System-Defaults aktiv
+          no_custom_settings: "Keine eigenen Einstellungen, es gelten die Standards."
+          events_in: "Ereignisse in %{organisation}"
         role_select:
           role: Rolle
           select_role: Rolle auswählen...

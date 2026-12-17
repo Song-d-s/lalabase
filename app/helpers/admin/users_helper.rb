@@ -49,6 +49,20 @@ module Admin
       }
     end
 
+    # Under the name on the page of one account: every state it is in.
+    def admin_user_state_line(user)
+      return t('views.admin.users.show.deleted_on', date: l(user.deleted_at.to_date)) if user.deleted?
+
+      admin_user_states(user).map { |state| admin_user_state_name(user, state) }.join(', ')
+    end
+
+    # { level => the areas a person has at this level in one project }
+    def admin_user_areas_by_level(permission)
+      permission.access_summary.group_by { |_area, access| access[:level] }.transform_values do |areas|
+        areas.map { |area, _access| t("views.organisations.project_permissions.areas.#{area}") }.join(', ')
+      end
+    end
+
     # In the order of the alphabet, as the panel lists them.
     def admin_user_memberships(user)
       user.memberships.sort_by { |membership| membership.organisation.name.downcase }
@@ -87,12 +101,13 @@ module Admin
 
     def admin_user_status_cell(user)
       state = admin_user_states(user).first
-      text = if state == :deletion
-               t('admin.users.directory.deletion_on', date: l(user.scheduled_deletion_at.to_date))
-             else
-               t("admin.users.directory.states.#{state}")
-             end
-      directory_cell(text, tone: { active: nil, inactive: :muted }.fetch(state, :attention))
+      directory_cell(admin_user_state_name(user, state), tone: { active: nil, inactive: :muted }.fetch(state, :attention))
+    end
+
+    def admin_user_state_name(user, state)
+      return t("admin.users.directory.states.#{state}") unless state == :deletion
+
+      t('admin.users.directory.deletion_on', date: l(user.scheduled_deletion_at.to_date))
     end
   end
 end

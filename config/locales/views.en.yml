@@ -238,6 +238,7 @@ en:
       delete_ai_package: Are you sure you want to delete this AI package? Its tiers will be deleted with it.
       delete_admin_user: Are you sure you want to delete this admin user?
       split_merged_person: "Undo the merge of %{name}? The entries will stand on their own in your list again. Nothing changes in the organisations."
+      delete_user_account: "Delete the account %{email} for good?"
     admin:
       shared:
         placeholders:
@@ -261,8 +262,8 @@ en:
           current_commit: Current commit
       navigation:
         backend_admins: Backend Admins
-        all_activities: All Activities
-        security_events: Security Events
+        all_activities: "All activities"
+        security_events: Security events
         job_queue: Job Queue
         email_dashboard: Email Dashboard
         system_monitoring: System Monitoring
@@ -289,20 +290,16 @@ en:
       ai_credentials:
         contract:
           section_title: Provider contract terms
-          section_help: Documents are the evidence, the assessment is the statement. What is recorded here appears as a badge on the package's customer card.
-          current_title: Current assessment
-          none_yet: No assessment recorded yet — packages using these credentials show customers "training not assured".
+          section_help: "What the provider assures stands on the card of every package with these credentials."
+          none_yet: "No assessment recorded yet. Packages with these credentials show \"Training not assured\"."
           label_training: Training
           label_retention: Retention
           label_subprocessors: Sub-processors
           label_subprocessors_list: Which sub-processors
-          valid_since: "in force since %{date}"
-          recorded_by: "recorded by %{email}"
-          based_on: "Supported by:"
           retention_days_value: "%{days} days"
           label_end_on: End on
           end_contract: End assessment
-          end_contract_help: A running assessment can only be shortened, never changed — record a new version for a different statement.
+          end_contract_help: "A running assessment can only be shortened. For another statement you record a new one."
           history_title: Previous assessments
           history_period: Period
           history_recorded_by: Recorded by
@@ -353,19 +350,19 @@ en:
           file_help: PDF only, 25 MB maximum.
           save_document: Save document
           add_contract: Record new assessment
-          add_contract_help: The assessment is an assurance to your customers. Only set "contractually excluded" when the document says so — when in doubt, "not assured".
+          add_contract_help: "An assessment is an assurance to your customers. Choose \"contractually excluded\" only if the document says so."
           label_starts_on: Applies from
           label_retention_days: Days
           retention_days_help: Only fill in for "Limited".
           label_note: Internal reasoning
           note_help: Why this assessment — visible in the admin area only.
           label_documents: Supported by
-          documents_help: Which documents support this assessment?
           save_contract: Save assessment
+          documents_about: "The evidence for the assessments, each document with its versions."
+          delete_version: "Delete %{title} of %{date}"
         # Rendered identically by the index column and the show section —
         # partial-spanning strings get one owner (house convention, cf. `seam`).
         shared:
-          package_badge: "%{package} · %{role}"
           package_role_embedding: Embedding
         seam:
           section_routing: Routing & attribution
@@ -394,62 +391,35 @@ en:
           label_output_cost: Output (cents/1M)
           label_embedding_cost: Embedding (cents/1M)
         show:
-          badge_active: Default
-          badge_disabled: Disabled
-          created_at: Created on %{date}
-          btn_test_connection: Test connection
-          btn_edit: Edit
-          btn_activate: Set as default
-          stat_status: Status
-          stat_active: Default
-          stat_inactive: Not default
-          stat_usage_30d: Usage (30d)
-          stat_cost_30d: Cost (30d)
           stat_last_usage: Last usage
           stat_never: Never
           config_title: Configuration
-          config_provider: Provider
-          config_model: Model
-          config_api_key: API Key
-          config_org_id: Organisation ID
-          config_enabled: Enabled
-          config_active: Default
-          config_yes: 'Yes'
-          config_no: 'No'
-          config_description: Description
-          section_packages: Referenced by
-          section_packages_help: Packages using this credential. As long as one is listed here, it cannot be deleted.
-          packages_none: No package uses this credential.
-          quick_actions_title: Quick Actions
-          btn_enable: Enable
-          btn_deactivate: Deactivate
-          btn_set_active: Set as default
-          btn_delete: Delete
-          btn_delete_blocked_title: "Referenced by packages: %{packages}"
-          usage_title: Recent usage (7 days)
+          section_packages_help: "As long as a package uses these credentials, they cannot be deleted."
+          packages_none: "No package uses these credentials."
+          usage_title: "Last requests (7 days)"
           usage_th_date: Date
           usage_th_organisation: Organisation
-          usage_th_model: Model
+          usage_th_model: "Model"
           usage_th_tokens: Tokens
           usage_th_cost: Cost
-          usage_empty_title: No usage yet
-          usage_empty_description: This credential has not been used yet.
           availability_title: Model availability (Vertex AI)
           availability_intro: Checks free of charge via countTokens which models are reachable in which EU region for project %{project}.
           availability_btn_check: Check now
           availability_btn_refresh: Refresh
-          availability_last_checked: Last checked %{time}
+          availability_last_checked: "Last checked: %{time}"
           availability_empty: Not checked yet.
           availability_th_region: Region
           availability_cell_available: available
           availability_cell_unavailable: not available
           availability_cell_error: Error
           availability_cell_status: HTTP %{code}
-          availability_legend_available: 200 — model available in the region (embedding models answer 400)
-          availability_legend_unavailable: 404 — not available / no access
-          availability_legend_error: other status — cell failed individually (403 everywhere = missing IAM role)
-          availability_global_badge: info only — not residency-compliant
-          availability_missing_project: The GCP project ID (additional_config['project_id']) is missing on this credential.
+          availability_legend_available: "Available in the region"
+          availability_legend_unavailable: "Not available or no access"
+          availability_legend_error: "A single request failed. HTTP 403 everywhere means the IAM role is missing."
+          availability_global_badge: "for information only, cannot be chosen"
+          availability_missing_project: "The check needs the GCP project ID. Enter it under \"Edit\"."
+          created: "Created on"
+          usage_empty: "There were no requests in the last 7 days."
         edit:
           title: Edit AI credential
           subtitle_html: Edit settings for <strong>%{name}</strong> (%{provider})
@@ -564,8 +534,7 @@ en:
           google_region_hint: 'GCP project ID and region are required, EU region e.g.'
           google_models_hint: 'Models (verify availability in the selected region):'
       ai_packages:
-        # Rendered by _published_badge from BOTH index and show — one wording,
-        # so the two callers cannot drift apart again.
+        # The list, the panel and the page of a package (Admin::AiPackagesHelper#ai_package_state_name).
         shared:
           published_yes: Published
           published_no: Not published
@@ -630,36 +599,30 @@ en:
           cancel: Cancel
         show:
           subtitle: "Catalogue position: %{position}"
-          btn_edit: Edit
           section_customer: What the customer reads
-          section_customer_help: All customer-facing copy in one place. The real catalogue card comes later — this is the honest approximation, not a second rendering of the same thing.
-          label_jurisdiction: Legal classification
+          section_customer_help: "This stands on the card of the package an organisation chooses from."
           label_processing_region: Processing region
           label_description: Description
           label_provider_note: Provider note
           value_blank: "—"
-          section_config: Technical configuration
           label_embedding: Vector space
-          label_embedding_credential: Credential
-          label_embedding_model: Model
-          label_embedding_dims: Dimensions
           label_tiers: Performance tiers
           th_tier: Tier
-          th_credential: Credential
+          th_credential: "Credentials"
           th_model: Effective model
-          model_from_credential: (credential default)
+          model_from_credential: "Default of the credentials"
           tiers_empty: No tier configured for this package yet.
           section_vertex: Vertex availability
-          section_vertex_help: Only for referenced Google credentials. Shows the cached state; "Check again" queries live.
+          section_vertex_help: "Only for models behind Google credentials. The page shows the last checked state."
           th_slot: Used for
           th_region: Region
           th_state: State
-          slot_embedding: Embedding
           vertex_available: available
           vertex_unavailable: unavailable
           vertex_unknown: unverified
-          vertex_last_checked: "As of: %{time}"
+          vertex_last_checked: "Checked: %{time}"
           btn_vertex_check: Check again
+          embedding_help: "Credentials, model and dimensions define the vector space. It applies to every performance tier."
       system_settings:
         registration:
           title: Registration
@@ -692,62 +655,6 @@ en:
           de: Chats in German
           en: Chats in English
       user_activities:
-        index:
-          title: User Activities
-          subtitle: Overview of all user activities in the system
-          stat_active_today: Active today
-          stat_activities_today: Activities today
-          stat_failed_logins: Failed Logins
-          stat_new_registrations: New Registrations
-          filter_category: Category
-          filter_all: All
-          filter_status: Status
-          filter_action: Action
-          filter_date_from: From
-          filter_date_to: To
-          btn_filter: Filter
-          btn_reset_filters: Reset filters
-          btn_csv_export: CSV Export
-          top_users_title: Most active users (last 7 days)
-          table_title: Activities
-          table_title_for_user: for %{email}
-          th_time: Time
-          th_user: User
-          th_action: Action
-          th_category: Category
-          th_status: Status
-          th_ip: IP
-          th_organisation: Organisation
-          th_details: Details
-          empty: No activities found
-          showing_count: Showing %{count} of max 100 activities
-          btn_security_events: Show security events
-        security:
-          title: Security Events
-          subtitle: Monitoring of security-relevant activities
-          suspicious_users_title: Suspicious users (>3 failed logins in 24h)
-          failed_attempts: "%{count} failed attempts"
-          suspicious_ips_title: Suspicious IP addresses (>5 failed logins in 24h)
-          ip_attempts: "%{count} attempts"
-          table_title: Security Events Log
-          th_time: Time
-          th_severity: Severity
-          th_user: User
-          th_event: Event
-          th_ip: IP Address
-          th_details: Details
-          th_actions: Actions
-          tooltip_details: Show details
-          tooltip_manage_user: Manage user
-          empty_title: No security events in this time period
-          showing_count: Showing %{count} of max 100 security events
-          btn_back: Back to all activities
-          btn_export: Export security report
-          severity:
-            info: Info
-            low: Low
-            medium: Medium
-            high: High
         csv:
           id: ID
           user: User
@@ -760,45 +667,31 @@ en:
           failure_reason: Failure reason
       users:
         show:
-          breadcrumb_users: Users
           deactivate: Deactivate
           activate: Activate
           delete_account: Delete account
-          active_memberships: Active Memberships
-          member_since: Member Since
-          organisations_and_roles: Organisations & Roles
-          role_label: 'Role:'
-          domain_label: 'Domain:'
-          no_organisation: Not assigned to any organisation
-          project_permissions: Project Permissions
-          no_permissions: No specific permissions
-          access_via_roles: Access via roles
-          activity_history: Activity History
-          show_all_activities: Show all activities →
-          failed: Failed
-          last_seen: Last active
+          organisations_and_roles: "Organisations and roles"
+          project_permissions: "Project permissions"
+          no_permissions: "No permissions of their own for projects."
+          activity_history: "Recent activities"
+          show_all_activities: "All activities (%{count})"
           online: Online
-          last_login: Last Login
-          never: Never
-          logins_30d: Logins (30 days)
-          failed_24h: Failed (24h)
-          total_activities: Total Activities
-          no_activities: No activities recorded yet
-          account_info: Account Information
-          account_status: Account Status
+          logins_30d: "Sign-ins (30 days)"
+          no_activities: "No activities recorded yet."
           account_created: Account created
-          deletion_scheduled: Deletion scheduled
-          days_remaining: "%{count} days remaining"
           ai_user: AI User
-          deletion_in_days: Deletion in %{count} days
-          confirm_delete_title: Confirm account deletion
-          warning_irreversible: 'WARNING: Irreversible action!'
-          account_will_be_deleted_html: The account <strong>%{email}</strong> will be permanently deleted.
-          enter_email_to_confirm: 'Please enter the email address to confirm:'
-          confirm_email: 'Confirm email:'
-          reason_optional: 'Reason (optional):'
+          confirm_email: "Email address of the account"
+          reason_optional: "Reason (optional)"
           reason_placeholder: e.g. GDPR request
           delete_permanently: Delete permanently
+          deleted_on: "Deleted on %{date}"
+          delete_about: "The account is deleted completely. This cannot be undone."
+          confirm_email_hint: "Type %{email} to confirm."
+          permissions_about: "In every other project the role applies."
+          th_project: "Project"
+          th_time: "Time"
+          th_activity: "Activity"
+          th_from: "IP address and browser"
     layouts:
       deletion_warning:
         title: Account deletion scheduled!

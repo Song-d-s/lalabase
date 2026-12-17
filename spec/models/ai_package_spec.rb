@@ -673,14 +673,6 @@ RSpec.describe AiPackage, 'review regressions' do
     end
   end
 
-  describe 'badge styles cover every declared rung' do
-    # The colour map used to be four string literals inside the view, so a fifth
-    # rung would have fallen through to a silent grey badge with nothing red.
-    it 'has exactly one style per JURISDICTIONS entry' do
-      expect(described_class::JURISDICTION_BADGE_STYLES.keys).to match_array(described_class::JURISDICTIONS)
-    end
-  end
-
   # E12 (§3.3/§3.4): the rung is DERIVED from two independent credential facts —
   # company seat × processing location — instead of being believed from the form.
   # Before this, `eu_native` was only checked against region == 'us' and warned

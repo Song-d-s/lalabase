@@ -86,6 +86,23 @@ starts (`db:prepare lalabase:data_backfills`). Without Docker, run
   a panel, and the system settings are one page of plain sections. The list of the AI
   credentials offers "delete" and "disable" only where they are possible, and the panel says
   why where they are not.
+- The pages of one organisation, one user, one set of AI credentials and one AI package in the
+  admin area have the layout of its settings: one column of sections, each with what can be
+  changed in it. The page of an organisation adds its AI limit up while it is typed. The page
+  of a user lists the rights in single projects by what the person may write, read and not
+  see, and an account is deleted in the last section of that page instead of a dialog; the
+  address still has to be typed. The page of AI credentials names the packages that use them
+  and says why they cannot be deleted.
+- The security events in the admin area are a list with a search, a filter by the kind of
+  event and a panel with everything the log holds about one event, the reason of a failed
+  sign-in included. Accounts with 3 and IP addresses with 5 failed sign-ins within 24 hours
+  stand above the list. The column for the severity is gone: it showed the same for nearly
+  every event.
+- The activities of all users and those of one user are lists of the same kind. They go back
+  as far as the log does, 25 rows a page; before, they ended after the newest 100. The list
+  of all users is searched by name, e-mail address or IP address, and both are filtered by
+  activity, category, status and date. The CSV export holds what the list is narrowed to,
+  every page of it.
 - The users in the admin area have the list of the organisations: search by name or address,
   filters for the state and the organisation, columns to choose, and a panel beside the list
   that switches an account on or off and takes somebody out of an organisation. The list
@@ -165,6 +182,10 @@ starts (`db:prepare lalabase:data_backfills`). Without Docker, run
   system settings show what was saved after every save, not only after the first one. The text
   beside the deletion says what the job does: it deletes overdue accounts once a night, not
   once an hour.
+- The CSV export of the security events in the admin area works again; its link led to an
+  address without an answer. The page also opens again when one of its events belongs to a
+  deleted account; before, it ended in an error. The same holds for the export of the
+  activities and for a single activity.
 - The admin area can take a user out of an organisation again. The removal failed with an
   error for every organisation that has an admin. The last active admin of an organisation
   still cannot be removed.
