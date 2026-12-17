@@ -349,6 +349,7 @@ jobs:
           spec/requests/admin/organisations_spec.rb
           spec/requests/admin/prompt_personas_spec.rb
           spec/requests/admin/users_show_spec.rb
+          spec/requests/admin/users_membership_removal_spec.rb
           spec/requests/admin/system_settings_push_delivery_spec.rb
           spec/requests/admin/without_operator_extensions_spec.rb
           spec/requests/api/mcp_spec.rb

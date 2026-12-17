@@ -1,0 +1,89 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+# Admin::UsersController#destroy_membership: the operator takes a person out of
+# an organisation. Until 2026-12-17 the action named the organisation's first
+# account admin as the one who acts, an Admin::User, which does not answer
+# account_admin_in?. Every removal from an organisation with an account admin
+# failed with "undefined method" in the flash and the membership stayed.
+RSpec.describe 'Admin::Users#destroy_membership', :ci_guard, type: :request do
+  let(:operator) { create(:beuser) }
+  let(:organisation) { create(:organisation, name: 'Falkenatelier') }
+  let(:account_admin) { create(:user) }
+  let(:member) { create(:user) }
+
+  before do
+    post admin_log_in_path, params: { email: operator.email, password: operator.password }
+    expect(response).to redirect_to(admin_dashboard_path)
+  end
+
+  def join(user, role: nil, active: true)
+    ActsAsTenant.with_tenant(organisation) do
+      role ||= create(:role, organisation: organisation)
+      create(:membership, user: user, organisation: organisation, role: role, active: active)
+    end
+  end
+
+  def join_as_admin(user, **)
+    role = ActsAsTenant.with_tenant(organisation) { organisation.find_or_create_account_admin_role }
+    join(user, role: role, **)
+  end
+
+  def remove(membership)
+    delete membership_admin_user_path(membership.user_id, membership.id)
+    expect(response).to redirect_to(admin_user_path(membership.user_id))
+  end
+
+  it 'removes a member of an organisation that has an account admin' do
+    join_as_admin(account_admin)
+    membership = join(member)
+
+    remove(membership)
+
+    expect(flash[:alert]).to be_nil
+    expect(flash[:notice]).to include(member.email, organisation.name)
+    expect(Membership.exists?(membership.id)).to be(false)
+    expect(member.reload.deletion_recommended).to be(true)
+  end
+
+  it 'removes an account admin while another active one remains' do
+    membership = join_as_admin(account_admin)
+    join_as_admin(member)
+
+    remove(membership)
+
+    expect(flash[:alert]).to be_nil
+    expect(Membership.exists?(membership.id)).to be(false)
+  end
+
+  it 'removes a member of an organisation without an account admin' do
+    membership = join(member)
+
+    remove(membership)
+
+    expect(flash[:alert]).to be_nil
+    expect(Membership.exists?(membership.id)).to be(false)
+  end
+
+  it 'keeps the last active account admin and says why' do
+    membership = join_as_admin(account_admin)
+    join_as_admin(member, active: false)
+
+    remove(membership)
+
+    expect(flash[:alert]).to include(I18n.t('flash.memberships.last_active_admin', organisation: organisation.name))
+    expect(Membership.exists?(membership.id)).to be(true)
+  end
+
+  it 'leaves the membership alone for somebody who is not signed in to the backend' do
+    join_as_admin(account_admin)
+    membership = join(member)
+    get admin_log_out_path
+
+    delete membership_admin_user_path(member, membership)
+
+    expect(response).to redirect_to(admin_log_in_path)
+    expect(Membership.exists?(membership.id)).to be(true)
+  end
+end
