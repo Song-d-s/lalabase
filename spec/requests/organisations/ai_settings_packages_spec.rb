@@ -59,7 +59,7 @@ RSpec.describe 'Organisations::AiSettings package catalogue (§7/§7.1)', type: 
                                  embedding_credential: credential, embedding_dims: dims, active: active)
     AiPackageTier::KEYS.each_with_index do |key, index|
       package.tiers << build(:ai_package_tier, ai_package: package, key: key,
-                                               label: AiPackageTier::DEFAULT_LABELS.fetch(key),
+                                               label: AiPackageTier.default_label(key),
                                                chat_credential: credential, position: index)
     end
     package.save!
@@ -113,8 +113,8 @@ RSpec.describe 'Organisations::AiSettings package catalogue (§7/§7.1)', type: 
       expect(response.body).to include('Frankreich')
       expect(response.body).to include('Keine Trainingsnutzung')
       # Tiers are named informatively in P2 (the switcher is P3).
-      expect(response.body).to include(rendered(AiPackageTier::DEFAULT_LABELS.fetch('fast')))
-      expect(response.body).to include(rendered(AiPackageTier::DEFAULT_LABELS.fetch('thorough')))
+      expect(response.body).to include(rendered(AiPackageTier.default_label('fast')))
+      expect(response.body).to include(rendered(AiPackageTier.default_label('thorough')))
     end
 
     it 'offers a select button that posts to the package seam' do
@@ -649,7 +649,7 @@ RSpec.describe 'Organisations::AiSettings package catalogue (§7/§7.1)', type: 
 
       expect(response.body).to include(
         rendered(I18n.t('views.organisations.ai_settings.packages.card.tier_utility_hint',
-                        tier: AiPackageTier::DEFAULT_LABELS.fetch('fast')))
+                        tier: AiPackageTier.default_label('fast')))
       )
     end
 
@@ -666,9 +666,9 @@ RSpec.describe 'Organisations::AiSettings package catalogue (§7/§7.1)', type: 
 
       expect(response.body).to include(
         rendered(I18n.t('views.organisations.ai_settings.packages.card.tier_utility_hint',
-                        tier: AiPackageTier::DEFAULT_LABELS.fetch('thorough')))
+                        tier: AiPackageTier.default_label('thorough')))
       )
-      expect(response.body).not_to include(rendered(AiPackageTier::DEFAULT_LABELS.fetch('fast')))
+      expect(response.body).not_to include(rendered(AiPackageTier.default_label('fast')))
     end
 
     # Both contexts below need to break ONE rung, so they cannot use
@@ -686,10 +686,10 @@ RSpec.describe 'Organisations::AiSettings package catalogue (§7/§7.1)', type: 
                                      embedding_credential: embedding,
                                      embedding_model: 'text-embedding-3-small', embedding_dims: 1536)
         package.tiers << build(:ai_package_tier, ai_package: package, key: 'fast',
-                                                 label: AiPackageTier::DEFAULT_LABELS.fetch('fast'),
+                                                 label: AiPackageTier.default_label('fast'),
                                                  chat_credential: fast_credential, position: 0)
         package.tiers << build(:ai_package_tier, ai_package: package, key: 'thorough',
-                                                 label: AiPackageTier::DEFAULT_LABELS.fetch('thorough'),
+                                                 label: AiPackageTier.default_label('thorough'),
                                                  chat_credential: thorough_credential, position: 1)
         package.save!
         package
@@ -778,11 +778,11 @@ RSpec.describe 'Organisations::AiSettings package catalogue (§7/§7.1)', type: 
 
           expect(response.body).to include(
             rendered(I18n.t('views.organisations.ai_settings.packages.card.tier_utility_unavailable',
-                            tier: AiPackageTier::DEFAULT_LABELS.fetch('fast')))
+                            tier: AiPackageTier.default_label('fast')))
           )
           expect(response.body).not_to include(
             rendered(I18n.t('views.organisations.ai_settings.packages.card.tier_utility_hint',
-                            tier: AiPackageTier::DEFAULT_LABELS.fetch('fast')))
+                            tier: AiPackageTier.default_label('fast')))
           )
         end
 
@@ -803,11 +803,11 @@ RSpec.describe 'Organisations::AiSettings package catalogue (§7/§7.1)', type: 
 
           expect(response.body).to include(
             rendered(I18n.t('views.organisations.ai_settings.packages.card.tier_utility_hint',
-                            tier: AiPackageTier::DEFAULT_LABELS.fetch('fast')))
+                            tier: AiPackageTier.default_label('fast')))
           )
           expect(response.body).not_to include(
             rendered(I18n.t('views.organisations.ai_settings.packages.card.tier_utility_unavailable',
-                            tier: AiPackageTier::DEFAULT_LABELS.fetch('fast')))
+                            tier: AiPackageTier.default_label('fast')))
           )
         end
       end
@@ -833,7 +833,7 @@ RSpec.describe 'Organisations::AiSettings package catalogue (§7/§7.1)', type: 
                                    embedding_model: 'text-embedding-3-small', embedding_dims: 1536)
       AiPackageTier::KEYS.each_with_index do |key, index|
         package.tiers << build(:ai_package_tier, ai_package: package, key: key,
-                                                 label: AiPackageTier::DEFAULT_LABELS.fetch(key),
+                                                 label: AiPackageTier.default_label(key),
                                                  chat_credential: chat_credential, position: index)
       end
       package.save!

@@ -6,6 +6,6 @@
   <h3><%= t("#{scope}.period") %></h3>
   <dl>
     <div><dt><%= t("#{scope}.tokens") %></dt><dd><%= number_with_delimiter(stats[:total_usage_30d]) %></dd></div>
-    <div><dt><%= t("#{scope}.costs") %></dt><dd><%= number_to_currency(stats[:total_cost_30d] / 100.0, unit: '€') %></dd></div>
+    <div><dt><%= t("#{scope}.costs") %></dt><dd><%= number_to_currency(stats[:total_cost_30d] / 100.0) %></dd></div>
   </dl>
 <% end %>

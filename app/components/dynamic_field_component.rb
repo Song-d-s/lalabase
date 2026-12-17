@@ -118,7 +118,7 @@ class DynamicFieldComponent < ViewComponent::Base
 
   def render_currency_field
     content_tag(:div, class: 'relative') do
-      content_tag(:span, '€', class: 'absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500') +
+      content_tag(:span, t('number.currency.format.unit'), class: 'absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500') +
         number_field_tag(
           field_name,
           value,

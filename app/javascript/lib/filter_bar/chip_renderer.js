@@ -95,7 +95,7 @@ export function buildChipHtml({ effective, order, categories, valueLabels = {}, 
   // between two chips it is a flex item of its own, and on a row that wraps it
   // can end up alone at the start of the next line - a lonely "und" above a
   // condition it does not belong to.
-  const and = word(connectors.connector_and || 'und', 'data-joiner')
+  const and = word(connectors.connector_and, 'data-joiner')
   let html = parts
     .map((part, index) => `<span class="inline-flex items-center gap-2">${part}${index < parts.length - 1 ? and : ''}</span>`)
     .join('')
@@ -129,11 +129,11 @@ function buildConditionPill({ category, values, operator, categories, valueLabel
     inner = buildTile({ label: flag, value: values[0], category, removable: false, labels })
   } else if (operator === 'not') {
     // "nicht offen und nicht wartet": the exclusion of every value, said as such.
-    const notWord = connectors.connector_not || 'nicht'
-    const between = word(connectors.connector_and || 'und', 'data-connector') + word(notWord)
+    const notWord = connectors.connector_not
+    const between = word(connectors.connector_and, 'data-connector') + word(notWord)
     inner = word(notWord) + tiles.join(between)
   } else {
-    const between = word(operator === 'and' ? (connectors.connector_and || 'und') : (connectors.connector_or || 'oder'), 'data-connector')
+    const between = word(operator === 'and' ? connectors.connector_and : connectors.connector_or, 'data-connector')
     inner = tiles.join(between)
   }
 
@@ -197,6 +197,11 @@ function buildTile({ label, value, category, removable, labels }) {
     </button></span>`
 }
 
+// A value in the quotation marks of the page's language.
+function quoted(value, labels) {
+  return (labels.quoted_value || '%{value}').replace('%{value}', () => value)
+}
+
 // Rules the dissolver could not turn into conditions: shown as they are, in
 // the same pill so the reader sees them as conditions, without chevron or
 // crosses so nobody tries to open them. Between two groups the word is "oder".
@@ -205,8 +210,8 @@ function buildComplexRules({ complexRules, labels, connectors, valueLabels, lead
 
   const fieldLabels = labels.rule_field_labels || {}
   const operatorLabels = labels.rule_operator_labels || {}
-  const and = word(connectors.connector_and || 'und', 'data-joiner')
-  const or = word(connectors.connector_or || 'oder', 'data-joiner')
+  const and = word(connectors.connector_and, 'data-joiner')
+  const or = word(connectors.connector_or, 'data-joiner')
   const hasGroups = new Set(complexRules.map(r => r.group_id)).size > 1
 
   let html = ''
@@ -225,7 +230,7 @@ function buildComplexRules({ complexRules, labels, connectors, valueLabels, lead
 
     html += `<span class="${PILL}" data-complex-rule title="${escapeAttr(labels.not_editable_here || '')}">
         <span class="text-muted font-normal">${escapeHtml(fieldLabel)}:</span>
-        <span>${escapeHtml(opLabel)} „${escapeHtml(valueDisplay)}“</span>
+        <span>${escapeHtml(opLabel)} ${escapeHtml(quoted(valueDisplay, labels))}</span>
       </span>`
   })
   return html

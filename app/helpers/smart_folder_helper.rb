@@ -5,10 +5,10 @@ module SmartFolderHelper
   # Type-scoped form title ("Wissens-Filter bearbeiten", "Neuer Ticket-Filter").
   # Falls back to the generic title for 'All', unknown or missing types.
   # @param mode [Symbol] :edit or :new
-  # @param target_type [String, nil] a SmartFolder::SUPPORTED_OBJECT_TYPES key
+  # @param target_type [String, nil] one of SmartFolder::SUPPORTED_OBJECT_TYPES
   def smart_folder_form_title(mode, target_type)
     base = t(mode == :edit ? 'smart_folders.edit_title' : 'smart_folders.new')
-    return base unless SmartFolder::SUPPORTED_OBJECT_TYPES.key?(target_type)
+    return base unless SmartFolder::SUPPORTED_OBJECT_TYPES.include?(target_type)
 
     t("smart_folders.#{mode}_title_by_type.#{target_type}", default: base)
   end
@@ -40,7 +40,7 @@ module SmartFolderHelper
 
       option = {
         value: field,
-        label: I18n.t("smart_folders.fields.#{field}", default: config[:description] || field.humanize),
+        label: SmartFolderRule.field_label(field, config),
         icon: config[:icon], # For display in the frontend
         applicable_types: config[:applicable_types], # For client-side filtering
         value_type: config[:value_type], # What kind of value is expected

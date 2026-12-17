@@ -549,7 +549,7 @@ RSpec.describe Conversations::MailJob, :ci_guard, type: :job do
       log = EmailLog.find_by!(notification: email_rows.sole)
       expect(log.status).to eq('sent')
       expect([log.body_html, log.body_text, log.body_preview]).to all(be_nil)
-      neutral = Notifications::Constants::EVENT_TYPE_CONVERSATION_POSTED.humanize
+      neutral = I18n.t('notifications.titles.conversation_posted')
       expect([log.subject, log.metadata['subject']]).to eq([neutral, neutral])
       stored = [log.subject, log.metadata.to_json].join(' ')
       expect(stored).not_to include('Budget Nord GmbH')

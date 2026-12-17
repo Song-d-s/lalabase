@@ -74,7 +74,7 @@ module Admin
 
     # Formatting helper methods
     def cost_formatted
-      "€ #{format('%.2f', cost_in_euros)}"
+      ActiveSupport::NumberHelper.number_to_currency(cost_in_euros)
     end
   end
 end

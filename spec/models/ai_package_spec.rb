@@ -200,7 +200,7 @@ RSpec.describe AiPackage do
       package = build(:ai_package, embedding_credential: create(:ai_credential, :embedding_only, region: 'eu'))
       AiPackageTier::KEYS.each_with_index do |key, index|
         package.tiers << build(:ai_package_tier, ai_package: package, key: key, position: index,
-                                                 label: AiPackageTier::DEFAULT_LABELS.fetch(key),
+                                                 label: AiPackageTier.default_label(key),
                                                  chat_credential: create(:ai_credential, :anthropic, region: 'eu'))
       end
 
@@ -530,7 +530,7 @@ RSpec.describe AiPackage, 'review regressions' do
       package = build(:ai_package)
       %w[fast fast].each_with_index do |key, index|
         package.tiers << build(:ai_package_tier, ai_package: package, key: key, position: index,
-                                                 label: AiPackageTier::DEFAULT_LABELS.fetch('fast'),
+                                                 label: AiPackageTier.default_label('fast'),
                                                  chat_credential: credential)
       end
 
@@ -560,7 +560,7 @@ RSpec.describe AiPackage, 'review regressions' do
     it 'refuses to publish a package carrying only the fast rung' do
       package = build(:ai_package, active: true)
       package.tiers << build(:ai_package_tier, ai_package: package, key: 'fast', position: 0,
-                                               label: AiPackageTier::DEFAULT_LABELS.fetch('fast'))
+                                               label: AiPackageTier.default_label('fast'))
 
       expect(package).not_to be_valid
       expect(package.errors.details[:tiers].map { |d| d[:error] }).to include(:incomplete_ladder)
@@ -569,7 +569,7 @@ RSpec.describe AiPackage, 'review regressions' do
     it 'names the missing rung so the operator knows what to fill in' do
       package = build(:ai_package, active: true)
       package.tiers << build(:ai_package_tier, ai_package: package, key: 'fast', position: 0,
-                                               label: AiPackageTier::DEFAULT_LABELS.fetch('fast'))
+                                               label: AiPackageTier.default_label('fast'))
 
       package.validate
 
@@ -1033,7 +1033,7 @@ RSpec.describe AiPackage, 'review regressions' do
       package = create(:ai_package, embedding_credential: credential,
                                     embedding_model: 'text-embedding-3-small', embedding_dims: 1536)
       keys.each_with_index do |key, index|
-        package.tiers.create!(key: key, label: AiPackageTier::DEFAULT_LABELS.fetch(key),
+        package.tiers.create!(key: key, label: AiPackageTier.default_label(key),
                               position: index, chat_credential: credential)
       end
       package

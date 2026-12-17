@@ -52,16 +52,7 @@ module Lalabase
       private
 
       def system_prompt
-        intro = case @language
-                when 'de'
-                  'Liste die Capabilities (fachliche Funktionsbausteine) dieses Projekts auf — ' \
-                  'keine Klassen-Namen, sondern Geschäftsfunktionen wie "Benachrichtigungs-System", ' \
-                  '"Multi-Tenancy", "Such-Engine". Pro Capability ein 1–2-Satz-description.'
-                else
-                  'List the capabilities (functional building blocks) of this project — not class ' \
-                  'names, but business functions like "Notification System", "Multi-Tenancy", ' \
-                  '"Search Engine". One short description per capability.'
-                end
+        intro = I18n.t('prompts.repository.capabilities', locale: @language)
         intro + ' Respond with strict JSON, no commentary, exactly this shape: ' \
           '{"capabilities": [{"name": "...", "description": "..."}]}. ' \
           "Between #{MIN_CAPABILITIES} and #{MAX_CAPABILITIES} entries."

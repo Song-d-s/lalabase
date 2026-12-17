@@ -16,7 +16,7 @@ module Neo
           variant: :secondary,
           size: @size,
           icon: 'eye',
-          title: @options[:title] || 'Details anzeigen',
+          title: @options[:title] || I18n.t('components.neo_buttons.show_details'),
           tag: :a,
           href: @href,
           **@options.except(:title)

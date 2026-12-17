@@ -22,24 +22,24 @@ require 'rails_helper'
 # A day next to a month ("%d.%m.", "%d. %B", "%m/%Y"), a name through strftime, and a
 # word in the format ("um", "at") are what this guard rejects.
 #
-# What it reads: the templates, components and helpers a reader of the application
-# sees. Not the admin area (its own styleguide, run by the operator) and not the style
-# guide. Not models, services or jobs: strftime there mostly names a file, a log line
-# or an API value, and the few that reach a page (Overview::TimePeriod) are for the
-# person who reads the diff.
+# What it reads: every Ruby file and template under app/ that can put a date in front of a
+# person, the admin area, the models, the services and the mailers included. Not the style
+# guide, which shows samples. A format that names a file or a bucket ("%Y%m%d_%H%M") is
+# neutral as well: it has no language.
 #
 # ⚠️ A format held in a variable is not seen. The one place that does it on purpose
 # is display_time, display_time_split and display_date in ApplicationHelper: they print
 # the format the reader chose in their own settings ("german", "international",
 # custom), which is the reader's language by definition.
 #
-# The legacy list is what the files carried on 18.10.2026, per file and count, and it
-# may only shrink, like the page width guard: a file below its count fails as well.
+# There is no list of exceptions. There was one, 51 formats in 29 files on 18.10.2026; it
+# was empty on 17.12.2026 and went. A new case needs a named format, not an entry.
 module LocaleDateFormatGuard
-  SCOPE = %w[app/views/**/*.erb app/components/**/*.{rb,erb} app/helpers/**/*.rb].freeze
-  OUT_OF_SCOPE = %r{\Aapp/(?:views/admin/|views/layouts/admin/|views/style_guide/|views/layouts/style_guide|components/admin/|helpers/admin/)}
+  SCOPE = %w[app/**/*.{rb,erb}].freeze
+  OUT_OF_SCOPE = %r{\Aapp/views/(?:style_guide/|layouts/style_guide)}
 
-  ISO = /\A(?:%Y(?:-%m(?:-%d)?)?)?(?:[ T]?%H:%M(?::%S)?)?(?: UTC)?\z/
+  ISO = /\A(?:%Y(?:-%m(?:-%d)?)?)?(?:[ T]?%H:%M(?::%S)?)?(?: UTC|%:?z|Z)?\z/
+  FILE_NAME = /\A%Y%m%d(?:[-_]%H%M(?:%S)?)?\z/
   NAMES_ONLY = /\A%[BbAa](?: %Y)?\z/
 
   STRFTIME = /\bstrftime\(\s*(['"])(.*?)\1\s*\)/
@@ -63,51 +63,30 @@ module LocaleDateFormatGuard
     strftime.map { |format| "strftime(#{format.inspect})" } + localize.map { |format| "l(format: #{format.inspect})" }
   end
 
-  def neutral?(format) = format.empty? || format.match?(ISO)
+  def neutral?(format) = format.empty? || format.match?(ISO) || format.match?(FILE_NAME)
 
   # <%# ... %> and Ruby comment lines: a comment that names a format is not a call.
   def strip_comments(source) = source.gsub(/<%#.*?%>/m, '').lines.grep_v(/\A\s*#/).join
 end
 
 RSpec.describe 'locale date format guard' do
-  # Shrink-only: path => number of language-bound formats on 18.10.2026. Lower the
-  # count when a file moves to l() with a named format, delete the line at zero.
-  let(:legacy) do
-    {
-      'app/components/dashboard/recent_tickets_component.html.erb' => 3,
-      'app/components/dashboard/smart_folder_tickets_component.html.erb' => 1,
-      'app/components/dashboard/time_tracking_component.html.erb' => 2,
-      'app/components/neo_activity_filter_component.rb' => 5,
-      'app/components/neo_activity_timeline_component.rb' => 1,
-      'app/components/neo_time_session_component.rb' => 1,
-      'app/components/objekt_navigation_component.html.erb' => 1,
-      'app/helpers/application_helper.rb' => 3,
-      'app/helpers/tickets_helper.rb' => 4,
-      'app/views/organisations/codebase_import_files/_import_files_table.html.erb' => 1,
-      'app/views/organisations/codebase_import_files/assign_uploads.html.erb' => 1,
-      'app/views/organisations/codebase_import_files/preview_time_sessions.html.erb' => 3,
-      'app/views/organisations/codebase_import_files/rollback.html.erb' => 1,
-      'app/views/organisations/codebase_import_files/select_project.html.erb' => 1,
-      'app/views/organisations/codebase_import_files/show.html.erb' => 4,
-      'app/views/organisations/time_session_groups/_activities.html.erb' => 1,
-      'app/views/organisations/time_session_groups/billing_status.html.erb' => 1
-    }
-  end
-
   let(:findings) { LocaleDateFormatGuard.files.index_with { |path| LocaleDateFormatGuard.offenders(path) } }
 
-  it 'reads the templates, components and helpers it claims to read' do
+  it 'reads the files it claims to read' do
     files = LocaleDateFormatGuard.files
 
     expect(files).to include('app/helpers/application_helper.rb',
                              'app/views/organisations/notes/_note_show.html.erb',
-                             'app/components/neo_activity_filter_component.rb')
-    expect(files.grep(%r{/admin/})).to be_empty
+                             'app/components/neo_activity_filter_component.rb',
+                             'app/views/admin/users/show.html.erb',
+                             'app/models/time_session.rb',
+                             'app/mailers/application_mailer.rb')
+    expect(files.grep(%r{/style_guide/})).to be_empty
   end
 
   it 'tells a language-bound format from a neutral one' do
     neutral = ["strftime('%Y-%m-%d %H:%M:%S UTC')", "strftime('%H:%M')", "l(at, format: '%B %Y')",
-               "l(at, format: '%Y-%m-%dT%H:%M')", 'l(at, format: :long)', 'strftime(format)',
+               "l(at, format: '%Y-%m-%dT%H:%M')", "strftime('%Y%m%d_%H%M')", 'l(at, format: :long)', 'strftime(format)',
                "# strftime('%d.%m.%Y')", "<%# l(at, format: '%d.%m.') %>"]
     bound = ["strftime('%d.%m.%Y')", "strftime('%B %d, %Y')", "l(at, format: '%d. %B %Y')",
              "strftime('%d.%m.%Y um %H:%M')", 'strftime("%m/%Y")', "I18n.l(at, format: '%d.%m.')"]
@@ -116,34 +95,17 @@ RSpec.describe 'locale date format guard' do
     expect(bound.map { |line| LocaleDateFormatGuard.offenders_in(line) }).to all(be_present)
   end
 
-  it 'finds no language-bound date format beyond the legacy list' do
-    over = findings.filter_map do |path, found|
-      allowed = legacy.fetch(path, 0)
-      "  #{path}: #{found.size} found, #{allowed} allowed: #{found.join(', ')}" if found.size > allowed
-    end
+  it 'finds no language-bound date format' do
+    found = findings.reject { |_, formats| formats.empty? }.map { |path, formats| "  #{path}: #{formats.join(', ')}" }
 
-    expect(over).to be_empty, <<~MSG
-      A template, component or helper writes a date in a fixed language. Use l() with a
-      named format (date.formats / time.formats in config/locales/de.yml and en.yml), or
-      add a named format there when none fits. A literal format is allowed only when it
-      reads the same in every language: ISO dates and the clock, or month and day names
-      alone through l().
+    expect(found).to be_empty, <<~MSG
+      A file writes a date in a fixed language. Use l() with a named format
+      (date.formats / time.formats in config/locales), or add a named format there, in
+      both languages, when none fits. A literal format is allowed only when it reads the
+      same in every language: ISO dates and the clock, the stamp of a file name, or month
+      and day names alone through l().
 
-      #{over.join("\n")}
-    MSG
-  end
-
-  it 'keeps the legacy list honest: a fixed file takes its line off the list' do
-    stale = legacy.filter_map do |path, allowed|
-      count = findings.fetch(path, []).size
-      "  #{path}: listed #{allowed}, the file has #{count}" if count < allowed
-    end
-
-    expect(stale).to be_empty, <<~MSG
-      The legacy list allows more language-bound formats than a file still has. Lower
-      the count, or delete the line at zero.
-
-      #{stale.join("\n")}
+      #{found.join("\n")}
     MSG
   end
 end

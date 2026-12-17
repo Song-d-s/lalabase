@@ -299,7 +299,7 @@ RSpec.describe 'Admin::AiCredentials', type: :request do
       chat_credential = create(:admin_ai_credential, active: false, region: 'eu', name: 'Vertex Frankfurt')
       package = create(:ai_package, embedding_credential_id: embedding_credential.id)
       create(:ai_package_tier, ai_package: package, chat_credential_id: chat_credential.id,
-                               key: 'thorough', label: AiPackageTier::DEFAULT_LABELS.fetch('thorough'))
+                               key: 'thorough', label: AiPackageTier.default_label('thorough'))
       log_in_admin
 
       get admin_ai_credentials_path
@@ -313,7 +313,7 @@ RSpec.describe 'Admin::AiCredentials', type: :request do
       )
       expect(response.body).to include(
         I18n.t('views.admin.ai_credentials.shared.package_badge', package: package.name,
-                                                                  role: AiPackageTier::DEFAULT_LABELS.fetch('thorough'))
+                                                                  role: AiPackageTier.default_label('thorough'))
       )
       expect(response.body).to include(admin_ai_package_path(package))
       expect(response.body).not_to include('translation missing')

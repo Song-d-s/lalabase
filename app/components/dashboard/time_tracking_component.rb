@@ -32,7 +32,11 @@ class Dashboard::TimeTrackingComponent < ViewComponent::Base
   end
 
   def formatted_duration
-    (unbilled_stats[:total_duration] / 60.0).round(1)
+    hours_text(unbilled_stats[:total_duration])
+  end
+
+  def hours_text(minutes)
+    "#{ActiveSupport::NumberHelper.number_to_rounded(minutes / 60.0, precision: 1)}h"
   end
 
   def recent_sessions

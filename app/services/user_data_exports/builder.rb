@@ -85,25 +85,21 @@ module UserDataExports
       "#{base}-#{organisation.id.to_s.first(8)}"
     end
 
-    # Explicit per-locale templates (readme_de/_en) instead of the resolver's
-    # locale-variant magic: the variant lookup proved unreliable under
-    # ApplicationController.render (picked the .de template with :en active).
+    # The words live in config/locales/user_data_exports.*.yml, in the account's language.
     def readme_text
-      locale = readme_locale
-      I18n.with_locale(locale) do
-        ApplicationController.render(
-          template: "user_data_exports/readme_#{locale}",
-          formats: [:text],
-          layout: false,
-          locals: { user: user, generated_at: Time.current, privacy_link: LegalIdentity.current.privacy_page_url }
-        )
+      I18n.with_locale(user.language_preference.presence || I18n.default_locale) do
+        [I18n.t('user_data_export.readme.contents',
+                generated_at: I18n.l(Time.current, format: :long), email: user.email,
+                notification_preferences: I18n.t('user_data_export.readme.notification_preferences')),
+         readme_privacy,
+         I18n.t('user_data_export.readme.about_this_file')].compact.join("\n")
       end
     end
 
-    # The README exists in exactly two languages (readme_de / readme_en), so
-    # the choice is binary here regardless of what the preference holds.
-    def readme_locale
-      user.language_preference.to_s == 'de' ? :de : :en
+    # Names the operator's privacy page, where the operator has entered one.
+    def readme_privacy
+      link = LegalIdentity.current.privacy_page_url
+      I18n.t('user_data_export.readme.privacy', link: link) if link.present?
     end
 
     def as_pretty_json(payload)

@@ -172,7 +172,7 @@ RSpec.describe 'Organisations::AiProtocols', type: :request do
 
       get organisation_ai_protocol_path(organisation)
 
-      expect(response.body).to include(AiPackageTier::DEFAULT_LABELS['thorough'])
+      expect(response.body).to include(AiPackageTier.default_label('thorough'))
       expect(response.body).not_to match(/"fast"|"thorough"/)
     end
 

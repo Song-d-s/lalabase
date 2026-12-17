@@ -419,7 +419,7 @@ RSpec.describe 'Account erasure path parity', type: :model do
         author = User.with_deleted.find(kept.user_id)
         expect(kept.user_id).to eq(user.id)
         expect(kept.content.to_plain_text).to be_present
-        expect([author.first_name, author.last_name]).to all(eq(User::DeletionLifecycle::ANONYMIZED_NAME))
+        expect([author.first_name, author.last_name]).to all(eq(User::DeletionLifecycle.anonymized_name))
       end
 
       it 'shows the conversation to the erased account no longer, and to a colleague as before' do
@@ -596,7 +596,7 @@ RSpec.describe 'Account erasure path parity', type: :model do
         expect(row.email_visibility).to eq('none')
         expect(row.failed_attempts).to eq(0)
         expect(row.encrypted_password).to eq('')
-        expect([row.first_name, row.last_name]).to all(eq(User::DeletionLifecycle::ANONYMIZED_NAME))
+        expect([row.first_name, row.last_name]).to all(eq(User::DeletionLifecycle.anonymized_name))
       end
     end
   end

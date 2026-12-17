@@ -54,7 +54,7 @@ class CodebaseImport::UserMatcher
         user: exact_email_match,
         match_type: :exact_email,
         confidence: :high,
-        reason: 'Identische E-Mail-Adresse'
+        reason: I18n.t('services.codebase_import.user_matcher.same_email')
       }
     end
 
@@ -73,7 +73,7 @@ class CodebaseImport::UserMatcher
           user: user,
           match_type: :similar_email,
           confidence: :medium,
-          reason: "Gleiche Domain (#{domain})"
+          reason: I18n.t('services.codebase_import.user_matcher.same_domain', domain: domain)
         }
       end
     end
@@ -95,7 +95,7 @@ class CodebaseImport::UserMatcher
           user: user,
           match_type: :similar_name,
           confidence: :low,
-          reason: "Ähnlicher Name (#{user.full_name})"
+          reason: I18n.t('services.codebase_import.user_matcher.similar_name', name: user.full_name)
         }
       end
     end

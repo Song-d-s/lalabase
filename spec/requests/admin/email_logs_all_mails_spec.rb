@@ -48,7 +48,7 @@ RSpec.describe 'Admin::EmailLogs for mails other than notifications', type: :req
   it 'names the kind in the CSV export' do
     get export_admin_email_logs_path
 
-    row = CSV.parse(response.body, headers: true).find { |r| r['Recipient'] == 'invited.person@example.com' }
-    expect(row['Kind']).to eq('invitation_mailer_invite_email')
+    row = CSV.parse(response.body, headers: true).find { |r| r['Empfänger'] == 'invited.person@example.com' }
+    expect(row['Art']).to eq('invitation_mailer_invite_email')
   end
 end

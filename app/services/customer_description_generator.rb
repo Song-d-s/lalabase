@@ -12,7 +12,7 @@
 # - Generates descriptions up to 160 characters
 # - Includes ticket title, content, and relevant posts
 # - Excludes private posts and personal names
-# - Professional, factual tone (German language)
+# - Professional, factual tone, in the language of the person who asked
 # - Fallback to user description on errors
 # - Retry mechanism for API timeouts
 #
@@ -164,37 +164,11 @@ class CustomerDescriptionGenerator
   # @param context [Hash] Context data
   # @return [String] Formatted prompt
   def build_prompt_with_ticket(context)
-    is_long_session = @time_session.duration && @time_session.duration > LONG_SESSION_THRESHOLD
-    length_requirement = is_long_session ? MIN_LENGTH_FOR_LONG_SESSIONS : MAX_LENGTH
+    ticket_details = prompt_text('ticket_details', content: truncate_text(context[:ticket_content], 500)) if context[:ticket_content].present?
+    communication = prompt_text('communication', posts: format_posts(context[:relevant_posts])) if context[:relevant_posts].any?
 
-    <<~PROMPT
-      Erstelle eine kundenfreundliche Beschreibung für durchgeführte Arbeiten.
-
-      REGELN:
-      - #{is_long_session ? "Mindestens #{length_requirement} Zeichen (da Session > 2 Stunden)" : "Maximal #{length_requirement} Zeichen"}
-      - Schreibe in der Vergangenheitsform (was wurde getan)
-      - Schreibe aus der Perspektive des Dienstleisters (z.B. "Wir haben...", "Es wurde...")
-      - Keine Personennamen erwähnen
-      - Sachlicher, nüchterner Stil
-      - Fokus auf: Was wurde konkret gemacht?
-      - Vermeide technische Details und interne Prozesse
-      - Vermeide Meta-Formulierungen wie "Die Arbeitszeit beschreibt..."
-      - Sprache: Deutsch
-      - WICHTIG: Schreibe nur vollständige, grammatikalisch korrekte Sätze
-      - WICHTIG: Beende jeden Satz mit einem Punkt
-      - Schneide Sätze niemals mittendrin ab
-      - Nur die Beschreibung zurückgeben, keine zusätzlichen Erklärungen
-
-      KONTEXT:
-
-      Ticket-Titel: #{context[:ticket_title]}
-
-      #{context[:ticket_content].present? ? "Ticket-Details:\n#{truncate_text(context[:ticket_content], 500)}\n\n" : ''}
-      #{context[:relevant_posts].any? ? "Relevante Kommunikation:\n#{format_posts(context[:relevant_posts])}\n\n" : ''}
-      Beschreibung des Mitarbeiters: #{context[:user_description]}
-
-      Erstelle jetzt die Kundenbeschreibung (#{is_long_session ? "mind. #{length_requirement}" : "max. #{length_requirement}"} Zeichen, vollständige Sätze, Vergangenheitsform):
-    PROMPT
+    prompt_text('with_ticket', ticket_title: context[:ticket_title], ticket_details: ticket_details,
+                               communication: communication, user_description: context[:user_description], **length_texts)
   end
 
   # Build prompt when no ticket is linked
@@ -202,31 +176,24 @@ class CustomerDescriptionGenerator
   # @param context [Hash] Context data
   # @return [String] Formatted prompt
   def build_prompt_without_ticket(context)
-    is_long_session = @time_session.duration && @time_session.duration > LONG_SESSION_THRESHOLD
-    length_requirement = is_long_session ? MIN_LENGTH_FOR_LONG_SESSIONS : MAX_LENGTH
+    prompt_text('without_ticket', **length_texts, user_description: context[:user_description])
+  end
 
-    <<~PROMPT
-      Erstelle eine kundenfreundliche Beschreibung für durchgeführte Arbeiten.
+  # The length the description has to keep to: a floor for a long session, a cap for any other.
+  def length_texts
+    kind, characters = long_session? ? [:long, MIN_LENGTH_FOR_LONG_SESSIONS] : [:short, MAX_LENGTH]
+    { length_rule: prompt_text("length_rule_#{kind}", characters: characters),
+      length: prompt_text("length_#{kind}", characters: characters) }
+  end
 
-      REGELN:
-      - #{is_long_session ? "Mindestens #{length_requirement} Zeichen (da Session > 2 Stunden)" : "Maximal #{length_requirement} Zeichen"}
-      - Schreibe in der Vergangenheitsform (was wurde getan)
-      - Schreibe aus der Perspektive des Dienstleisters (z.B. "Wir haben...", "Es wurde...")
-      - Keine Personennamen erwähnen
-      - Sachlicher, nüchterner Stil
-      - Fokus auf: Was wurde konkret gemacht?
-      - Vermeide technische Details
-      - Vermeide Meta-Formulierungen wie "Die Arbeitszeit beschreibt..."
-      - Sprache: Deutsch
-      - WICHTIG: Schreibe nur vollständige, grammatikalisch korrekte Sätze
-      - WICHTIG: Beende jeden Satz mit einem Punkt
-      - Schneide Sätze niemals mittendrin ab
-      - Nur die Beschreibung zurückgeben, keine zusätzlichen Erklärungen
+  def long_session?
+    @time_session.duration && @time_session.duration > LONG_SESSION_THRESHOLD
+  end
 
-      Beschreibung des Mitarbeiters: #{context[:user_description]}
-
-      Erstelle eine professionelle Kundenbeschreibung (#{is_long_session ? "mind. #{length_requirement}" : "max. #{length_requirement}"} Zeichen, vollständige Sätze, Vergangenheitsform):
-    PROMPT
+  # The wording lives in config/locales/prompts.*.yml, in the language the description is
+  # wanted in: the one of the person who asked for it.
+  def prompt_text(key, **)
+    I18n.t("prompts.customer_description.#{key}", **)
   end
 
   # Format posts for inclusion in prompt
@@ -237,7 +204,7 @@ class CustomerDescriptionGenerator
     # Include ALL posts, but truncate each to 300 characters for better context
     posts.map.with_index do |post, index|
       truncated = truncate_text(post, 300)
-      "Post #{index + 1}: #{truncated}"
+      prompt_text('post', number: index + 1, text: truncated)
     end.join("\n---\n")
   end
 
@@ -305,13 +272,7 @@ class CustomerDescriptionGenerator
   #
   # @return [String] System prompt
   def system_prompt
-    <<~PROMPT
-      Du bist ein professioneller Dienstleister, der durchgeführte Arbeiten für Kunden dokumentiert.
-      Deine Aufgabe ist es, aus technischen Informationen sachliche, kundenfreundliche
-      Beschreibungen zu erstellen. Schreibe aus der Sicht des Dienstleisters in der Vergangenheit.
-      Erwähne niemals Personennamen. Bleibe sachlich und nüchtern.
-      Vermeide Formulierungen wie "Die Arbeitszeit beschreibt..." - beschreibe direkt die durchgeführten Tätigkeiten.
-    PROMPT
+    prompt_text('system')
   end
 
   # Clean and truncate response to appropriate length
@@ -325,13 +286,8 @@ class CustomerDescriptionGenerator
     # Remove quotes if present
     cleaned = text.gsub(/^["']|["']$/, '').strip
 
-    # Remove person names (simple heuristic: capitalized words)
-    # This is a basic filter - may need refinement
-    # cleaned = remove_person_names(cleaned)
-
     # For long sessions, don't truncate aggressively
-    is_long_session = @time_session.duration && @time_session.duration > LONG_SESSION_THRESHOLD
-    max_length = is_long_session ? MIN_LENGTH_FOR_LONG_SESSIONS : MAX_LENGTH
+    max_length = long_session? ? MIN_LENGTH_FOR_LONG_SESSIONS : MAX_LENGTH
 
     # Allow 20% buffer for sentence completion
     flexible_max = (max_length * 1.2).to_i
@@ -401,23 +357,11 @@ class CustomerDescriptionGenerator
     truncated
   end
 
-  # Remove likely person names from text
-  # This is a heuristic approach - may need improvement
-  #
-  # @param text [String] Input text
-  # @return [String] Text without names
-  def remove_person_names(text)
-    # Remove patterns like "Herr/Frau Name" or standalone capitalized words
-    # that might be names (excluding first word and common words)
-    text.gsub(/\b(Herr|Frau)\s+[A-ZÄÖÜ][a-zäöüß]+\b/, 'Mitarbeiter')
-        .gsub(/\b[A-ZÄÖÜ][a-zäöüß]+\s+[A-ZÄÖÜ][a-zäöüß]+\b/, 'Mitarbeiter')
-  end
-
   # Fallback to user description if generation fails
   #
   # @return [String] User description or default message
   def fallback_description
-    @time_session.description.presence || 'Arbeiten am Projekt durchgeführt'
+    @time_session.description.presence || I18n.t('services.customer_description.fallback')
   end
 
   # Log API call for monitoring

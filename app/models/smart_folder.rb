@@ -54,15 +54,8 @@ class SmartFolder < ApplicationRecord
   has_many :smart_folder_shares, dependent: :destroy, inverse_of: :smart_folder
   has_many :shared_users, through: :smart_folder_shares, source: :user
 
-  # Define the supported object types
-  SUPPORTED_OBJECT_TYPES = {
-    'Note' => 'Notizen',
-    'Ticket' => 'Tickets',
-    'Document' => 'Dokumente',
-    'Meeting' => 'Meetings',
-    'TimeSession' => 'Zeitsitzungen',
-    'All' => 'Alle Objekttypen'
-  }.freeze
+  # The supported object types. Their names are smart_folders.object_types in the locale files.
+  SUPPORTED_OBJECT_TYPES = %w[Note Ticket Document Meeting TimeSession All].freeze
 
   # Preserve the type contract of existing mixed views; Meeting is an explicit target.
   ALL_OBJECT_TYPES = %w[Note Ticket Document TimeSession].freeze
@@ -93,7 +86,7 @@ class SmartFolder < ApplicationRecord
   validates :name, presence: true, length: { maximum: 255 }
   validates :organisation, presence: true
   validates :user, presence: true
-  validates :target_object_type, presence: true, inclusion: { in: SUPPORTED_OBJECT_TYPES.keys }
+  validates :target_object_type, presence: true, inclusion: { in: SUPPORTED_OBJECT_TYPES }
   validates :sort_column, inclusion: { in: VALID_SORT_COLUMNS }, allow_nil: true
   validates :sort_direction, inclusion: { in: %w[asc desc] }, allow_nil: true
   # ⚠️ An allowlist: a new key has to be admitted HERE before it can be written.

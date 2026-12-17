@@ -147,7 +147,7 @@ module Admin
         next if key.nil?
 
         result[index] = tier.merge('key' => key,
-                                   'label' => AiPackageTier::DEFAULT_LABELS.fetch(key),
+                                   'label' => AiPackageTier.default_label(key),
                                    'position' => index.to_i)
       end
       permitted[:tiers_attributes] = derived
@@ -168,7 +168,7 @@ module Admin
       AiPackageTier::KEYS.each_with_index do |key, index|
         next if package.tiers.any? { |tier| tier.key.to_s == key }
 
-        package.tiers.build(key: key, label: AiPackageTier::DEFAULT_LABELS.fetch(key), position: index)
+        package.tiers.build(key: key, label: AiPackageTier.default_label(key), position: index)
       end
     end
 

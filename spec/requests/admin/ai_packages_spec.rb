@@ -41,9 +41,9 @@ RSpec.describe 'Admin::AiPackages', type: :request do
         active: '1',
         position: 1,
         tiers_attributes: {
-          '0' => { key: 'fast', label: AiPackageTier::DEFAULT_LABELS.fetch('fast'),
+          '0' => { key: 'fast', label: AiPackageTier.default_label('fast'),
                    chat_credential_id: fast_credential.id, chat_model: 'mistral-small', position: 0 },
-          '1' => { key: 'thorough', label: AiPackageTier::DEFAULT_LABELS.fetch('thorough'),
+          '1' => { key: 'thorough', label: AiPackageTier.default_label('thorough'),
                    chat_credential_id: thorough_credential.id, chat_model: '', position: 1 }
         }
       }.merge(overrides)
@@ -106,8 +106,8 @@ RSpec.describe 'Admin::AiPackages', type: :request do
       # reach the DB index any more.
       expect(doc.at_css('input[name="ai_package[tiers_attributes][0][key]"]')).to be_nil
       expect(doc.at_css('input[name="ai_package[tiers_attributes][0][label]"]')).to be_nil
-      expect(doc.text).to include(AiPackageTier::DEFAULT_LABELS.fetch('fast'))
-      expect(doc.text).to include(AiPackageTier::DEFAULT_LABELS.fetch('thorough'))
+      expect(doc.text).to include(AiPackageTier.default_label('fast'))
+      expect(doc.text).to include(AiPackageTier.default_label('thorough'))
       expect(doc.at_css('select[name="ai_package[tiers_attributes][0][chat_credential_id]"]')).to be_present
       expect(doc.at_css('select[name="ai_package[embedding_credential_id]"]')).to be_present
       # kind is not a form field — the controller forces 'curated' (§7b.1).
@@ -360,7 +360,7 @@ RSpec.describe 'Admin::AiPackages review regressions', type: :request do
       post admin_ai_packages_path, params: params
 
       labels = AiPackage.order(:created_at).last.tiers.map(&:label)
-      expect(labels).to match_array(AiPackageTier::DEFAULT_LABELS.values)
+      expect(labels).to match_array(AiPackageTier::KEYS.map { |key| AiPackageTier.default_label(key) })
     end
   end
 
@@ -459,13 +459,13 @@ RSpec.describe 'Admin::AiPackages review regressions', type: :request do
     it 'renders both slots on edit' do
       package = create(:ai_package)
       create(:ai_package_tier, ai_package: package, key: 'fast', position: 0,
-                               label: AiPackageTier::DEFAULT_LABELS.fetch('fast'))
+                               label: AiPackageTier.default_label('fast'))
       log_in_admin
 
       get edit_admin_ai_package_path(package)
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include(AiPackageTier::DEFAULT_LABELS.fetch('thorough'))
+      expect(response.body).to include(AiPackageTier.default_label('thorough'))
       expect(response.body).not_to include('translation missing')
     end
   end

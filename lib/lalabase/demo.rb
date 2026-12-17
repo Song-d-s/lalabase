@@ -127,7 +127,7 @@ module Lalabase
       def call(env)
         return @app.call(env) unless Demo.enabled? && refused?(env['CONTENT_LENGTH'].to_i)
 
-        [413, { 'content-type' => 'text/plain' }, ["Request too large for the demo.\n"]]
+        [413, { 'content-type' => 'text/plain' }, ["#{I18n.t('http_refusals.demo_body_too_large', locale: LOCALE)}\n"]]
       end
 
       private

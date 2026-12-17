@@ -112,6 +112,11 @@ RSpec.describe Meetings::SummaryService do
     context 'with a dialogue transcript' do
       let(:transcript) { "Anna: Wir starten mit Q3.\nBert: Einverstanden." }
 
+      it 'asks in the language of the person who started it' do
+        expect(prompt_sent).to include('auf Deutsch')
+        expect(I18n.with_locale(:en) { prompt_sent }).to include('in English')
+      end
+
       it 'preserves the speaker-turn newlines in the prompt' do
         expect(prompt_sent).to include("Anna: Wir starten mit Q3.\nBert: Einverstanden.")
       end

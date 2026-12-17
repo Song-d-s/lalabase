@@ -145,7 +145,7 @@ module Actors
     end
 
     def default_organisation_name
-      "#{@email.to_s.split('@').first.to_s.capitalize}'s Organisation"
+      I18n.t('services.actors.create_signup.default_organisation_name', name: @email.to_s.split('@').first.to_s.capitalize)
     end
 
     # Best effort only: the uniqueness validation stays the authority. If a racer takes the

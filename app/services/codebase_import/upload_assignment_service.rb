@@ -60,7 +60,7 @@ class CodebaseImport::UploadAssignmentService
       safe_cleanup
       {
         success: false,
-        error: "Upload assignment timed out after #{TIMEOUT_SECONDS / 60} minutes",
+        error: I18n.t('services.codebase_import.upload_assignment.timed_out', count: TIMEOUT_SECONDS / 60),
         errors: @errors
       }
     rescue StandardError => e
@@ -196,7 +196,7 @@ class CodebaseImport::UploadAssignmentService
 
   def skip_escaping_entry(entry_name)
     Rails.logger.warn "[UPLOAD] Skipped #{entry_name}: it would land outside the extraction directory"
-    @errors << { archive_entry: entry_name, error: 'Archive entry outside the extraction directory' }
+    @errors << { archive_entry: entry_name, error: I18n.t('services.codebase_import.upload_assignment.entry_outside') }
   end
 
   def filter_ticket_uploads(uploads_data)
@@ -241,7 +241,7 @@ class CodebaseImport::UploadAssignmentService
     unless post
       @errors << {
         upload_id: upload_data[:id],
-        error: "Post not found for update ID: #{upload_data[:linked_object_id]}"
+        error: I18n.t('services.codebase_import.upload_assignment.post_not_found', id: upload_data[:linked_object_id])
       }
       return
     end
@@ -252,7 +252,7 @@ class CodebaseImport::UploadAssignmentService
     unless file_path && File.exist?(file_path)
       @errors << {
         upload_id: upload_data[:id],
-        error: "Physical file not found: #{upload_data[:file_name]}"
+        error: I18n.t('services.codebase_import.upload_assignment.file_not_found', name: upload_data[:file_name])
       }
       return
     end

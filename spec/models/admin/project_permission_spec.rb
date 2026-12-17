@@ -199,19 +199,17 @@ RSpec.describe Admin::ProjectPermission, type: :model do
   describe 'access text methods' do
     described_class::ACCESS_AREAS.each do |area|
       describe "##{area}_access_text" do
-        it 'returns humanized no_access' do
-          permission = create_permission("#{area}_access": 'no_access')
-          expect(permission.public_send(:"#{area}_access_text")).to eq('No access')
-        end
-
-        it 'returns humanized read_only' do
-          permission = create_permission("#{area}_access": 'read_only')
-          expect(permission.public_send(:"#{area}_access_text")).to eq('Read only')
-        end
-
-        it 'returns humanized read_write' do
-          permission = create_permission("#{area}_access": 'read_write')
-          expect(permission.public_send(:"#{area}_access_text")).to eq('Read write')
+        {
+          'no_access' => { de: 'Kein Zugriff', en: 'No Access' },
+          'read_only' => { de: 'Nur Lesen', en: 'Read Only' },
+          'read_write' => { de: 'Lesen & Schreiben', en: 'Read & Write' }
+        }.each do |level, texts|
+          it "names #{level} in both languages" do
+            permission = create_permission("#{area}_access": level)
+            texts.each do |locale, text|
+              expect(I18n.with_locale(locale) { permission.public_send(:"#{area}_access_text") }).to eq(text)
+            end
+          end
         end
       end
     end
@@ -262,7 +260,7 @@ RSpec.describe Admin::ProjectPermission, type: :model do
 
       expect(summary[:tickets]).to eq(
         level: 'read_write',
-        text: 'Read write',
+        text: 'Lesen & Schreiben',
         css: 'bg-green-100 text-green-800'
       )
     end

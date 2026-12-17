@@ -684,8 +684,6 @@ en:
           key_help_text: Internal name (lowercase letters, digits and underscores only). Cannot be changed later.
           field_type_label: Field Type
           field_type_prompt: Select field type...
-          label_de: Label (German)
-          label_en: Label (English)
           options_heading: Options
           name_hint: Internal name (lowercase letters, digits and underscores only)
           name_locked_hint: The name cannot be changed because tickets are already using this field.
@@ -715,6 +713,9 @@ en:
           cancel: Cancel
           create: Create attribute
           update: Save changes
+          label_in: Label (%{language})
+          label_placeholder: e.g. %{example}
+          label_example: Customer type
       assistant_artefacts:
         shell:
           close: Close panel

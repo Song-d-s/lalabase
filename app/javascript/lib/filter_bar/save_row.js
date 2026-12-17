@@ -62,11 +62,11 @@ export function buildNamingRowHtml({ saveUrl, projectId, filters, operators, sug
       ${buildFilterHiddenFields(filters, operators)}
       ${buildSortHiddenFields()}
       ${hidden}
-      <label class="text-body" for="filter-bar-view-name">${escapeHtml(labels.name_of_view || 'Name des Filters')}</label>
+      <label class="text-body" for="filter-bar-view-name">${escapeHtml(labels.name_of_view)}</label>
       <input type="text" id="filter-bar-view-name" name="smart_folder_name" required autocomplete="off"
              value="${escapeAttr(suggestion || '')}" class="${NAME_INPUT}">
-      <button type="submit" class="${ACTION}">${escapeHtml(labels.name_save || 'Sichern')}</button>
-      <button type="button" data-action="click->filter-bar#cancelNaming" class="${QUIET}">${escapeHtml(labels.name_cancel || 'Abbrechen')}</button>
+      <button type="submit" class="${ACTION}">${escapeHtml(labels.name_save)}</button>
+      <button type="button" data-action="click->filter-bar#cancelNaming" class="${QUIET}">${escapeHtml(labels.name_cancel)}</button>
       ${hintHtml}
     </form>`
 }
@@ -89,13 +89,13 @@ export function buildSaveRowHtml({ layer, sentence, labels = {}, canSave = false
   const actions = []
 
   if (layer === 'saved') {
-    if (saveState === 'error') actions.push(action(labels.retry || 'Erneut versuchen', 'saveChanges'))
-    else if (canSave) actions.push(action(labels.save_changes || 'Änderung speichern', 'saveChanges'))
-    if (canCreate) actions.push(action(labels.save_as_new_view || 'Als neuen Filter', 'openSaveModal'))
-    actions.push(action(labels.discard || 'Verwerfen', 'discardChanges', DISCARD))
+    if (saveState === 'error') actions.push(action(labels.retry, 'saveChanges'))
+    else if (canSave) actions.push(action(labels.save_changes, 'saveChanges'))
+    if (canCreate) actions.push(action(labels.save_as_new_view, 'openSaveModal'))
+    actions.push(action(labels.discard, 'discardChanges', DISCARD))
   } else {
-    if (canCreate) actions.push(action(labels.save_as_view || 'Als Filter sichern', 'openSaveModal'))
-    actions.push(action(labels.reset || 'Zurücksetzen', 'resetConditions', DISCARD))
+    if (canCreate) actions.push(action(labels.save_as_view, 'openSaveModal'))
+    actions.push(action(labels.reset, 'resetConditions', DISCARD))
   }
 
   // What the change did to the list, next to what the change was (20a, § 8).

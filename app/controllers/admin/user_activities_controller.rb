@@ -7,6 +7,8 @@ module Admin
   class UserActivitiesController < Admin::ApplicationController
     before_action :set_user, only: [:user_activities]
 
+    CSV_COLUMNS = %i[id user action category status ip_address organisation created_at failure_reason].freeze
+
     # GET /admin/user_activities
     # Shows all user activities system-wide
     def index
@@ -176,8 +178,7 @@ module Admin
           headers['Content-Type'] = 'text/csv'
 
           csv_data = CSV.generate(headers: true) do |csv|
-            csv << ['ID', 'User', 'Action', 'Category', 'Status', 'IP Address',
-                    'Organisation', 'Created At', 'Failure Reason']
+            csv << CSV_COLUMNS.map { |column| t("views.admin.user_activities.csv.#{column}") }
 
             activities.find_each do |activity|
               row = [
@@ -189,7 +190,7 @@ module Admin
                 activity.ip_address,
                 activity.organisation&.name,
                 activity.created_at.iso8601,
-                activity.failure_reason
+                activity.failure_reason_label
               ]
               csv << Lalabase::CsvSafe.row(row)
             end

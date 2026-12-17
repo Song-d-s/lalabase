@@ -100,6 +100,10 @@ module Admin
     MAX_SEARCH_LENGTH = 100
     MAX_DATE_RANGE_DAYS = 365
 
+    # The columns of the CSV export, in their order; their names are views.admin.email_logs.csv.
+    CSV_COLUMNS = %i[id organisation recipient subject status sent_at delivered_at opened_at bounced_at
+                     open_count click_count bounce_type failure_reason kind].freeze
+
     # Disable tenant scoping for all actions in this controller
     # Admin area needs to see all email logs across all organizations
     around_action :without_tenant
@@ -291,7 +295,7 @@ module Admin
             flash[:error] = t('flash.admin.email_logs.resend_failed')
             redirect_to admin_email_logs_path
           end
-          format.json { render json: { success: false, error: 'Email cannot be resent' }, status: :unprocessable_entity }
+          format.json { render json: { success: false, error: t('flash.admin.email_logs.resend_failed') }, status: :unprocessable_entity }
         end
       end
     end
@@ -338,12 +342,18 @@ module Admin
       max_export_rows = 100_000
       row_count = 0
 
+      # The body below streams after the callbacks of this request have ended, and with them
+      # its language: every text of the file is read here.
+      columns = CSV_COLUMNS.map { |column| t("views.admin.email_logs.csv.#{column}") }
+      unknown_organisation = t('views.admin.email_logs.csv.unknown_organisation')
+      no_recipient = t('views.common.na')
+      no_subject = t('views.common.no_subject')
+      row_limit = t('views.admin.email_logs.csv.row_limit', limit: helpers.number_with_delimiter(max_export_rows))
+
       # Stream CSV data
       self.response_body = Enumerator.new do |yielder|
         # Write headers
-        yielder << CSV.generate_line(['ID', 'Organisation', 'Recipient', 'Subject', 'Status',
-                                      'Sent At', 'Delivered At', 'Opened At', 'Bounced At',
-                                      'Open Count', 'Click Count', 'Bounce Type', 'Failure Reason', 'Kind'])
+        yielder << CSV.generate_line(columns)
 
         # The Enumerator body streams AFTER the around_action :without_tenant has
         # unwound, so re-establish the tenant-less context here. Otherwise the
@@ -361,16 +371,16 @@ module Admin
 
               # Stop if we hit the limit
               if row_count > max_export_rows
-                yielder << CSV.generate_line(['[Export limited to first 100,000 rows. Please use filters to narrow results.]'])
+                yielder << CSV.generate_line([row_limit])
                 break
               end
 
               # Generate CSV row with safe data extraction
               row = [
                 log.id,
-                org_names[log.organisation_id] || 'Unknown',
-                log.recipient_email || 'N/A',
-                (log.subject || log.metadata&.dig('subject') || 'No subject').truncate(100),
+                org_names[log.organisation_id] || unknown_organisation,
+                log.recipient_email || no_recipient,
+                (log.subject || log.metadata&.dig('subject') || no_subject).truncate(100),
                 log.status,
                 log.sent_at&.strftime('%Y-%m-%d %H:%M:%S'),
                 log.delivered_at&.strftime('%Y-%m-%d %H:%M:%S'),
@@ -391,10 +401,10 @@ module Admin
       end
     rescue Timeout::Error => e
       Rails.logger.error "CSV export timeout: #{e.message}"
-      render json: { error: 'Export timeout. Please narrow your filters and try again.' }, status: :unprocessable_entity
+      render json: { error: t('flash.admin.email_logs.export_timeout') }, status: :unprocessable_entity
     rescue StandardError => e
       Rails.logger.error "CSV export error: #{e.message}"
-      render json: { error: 'Export failed. Please try again with narrower filters.' }, status: :internal_server_error
+      render json: { error: t('flash.admin.email_logs.export_failed') }, status: :internal_server_error
     end
 
     private

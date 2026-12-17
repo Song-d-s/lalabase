@@ -15,7 +15,7 @@
       <div class="flex items-center justify-between">
         <h1 class="text-2xl font-bold flex items-center gap-2">
           <i class="bi <%= @activity.icon_class %>"></i>
-          Activity Details
+          <%= t('views.admin.user_activities.show.title') %>
         </h1>
         <span class="px-3 py-1 text-sm font-bold rounded-full
           <%= case @activity.status
@@ -23,7 +23,7 @@
               when 'failed' then 'bg-red-100 text-red-800'
               else 'bg-yellow-100 text-yellow-800'
               end %>">
-          <%= @activity.status.upcase %>
+          <%= @activity.status_label.upcase %>
         </span>
       </div>
     </div>
@@ -34,7 +34,7 @@
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div>
           <h3 class="text-sm font-medium text-gray-500 mb-1"><%= t('views.admin.user_activities.show.action') %></h3>
-          <p class="text-lg font-semibold"><%= @activity.action.humanize %></p>
+          <p class="text-lg font-semibold"><%= @activity.action_label %></p>
         </div>
 
         <div>
@@ -48,7 +48,7 @@
                   when 'security' then 'bg-red-100 text-red-800'
                   else 'bg-gray-100 text-gray-800'
                   end %>">
-              <%= @activity.category %>
+              <%= @activity.category_label %>
             </span>
           </p>
         </div>
@@ -98,7 +98,7 @@
         <div class="border-t pt-4">
           <h3 class="text-sm font-medium text-gray-500 mb-2"><%= t('views.admin.user_activities.show.failure_reason') %></h3>
           <div class="bg-red-50 border border-red-200 rounded-lg p-3">
-            <p class="text-red-800"><%= @activity.failure_reason %></p>
+            <p class="text-red-800"><%= @activity.failure_reason_label %></p>
           </div>
         </div>
       <% end %>
@@ -108,20 +108,20 @@
         <h3 class="text-sm font-medium text-gray-500 mb-2"><%= t('views.admin.user_activities.show.technical_details') %></h3>
         <div class="bg-gray-50 rounded-lg p-4 space-y-2">
           <div class="flex justify-between">
-            <span class="text-sm text-gray-600">Activity ID:</span>
+            <span class="text-sm text-gray-600"><%= t('views.admin.user_activities.show.activity_id') %>:</span>
             <span class="text-sm font-mono"><%= @activity.id %></span>
           </div>
 
           <% if @activity.session_id.present? %>
             <div class="flex justify-between">
-              <span class="text-sm text-gray-600">Session ID:</span>
+              <span class="text-sm text-gray-600"><%= t('views.admin.user_activities.show.session_id') %>:</span>
               <span class="text-sm font-mono"><%= @activity.session_id %></span>
             </div>
           <% end %>
 
           <% if @activity.user_agent.present? %>
             <div class="flex justify-between">
-              <span class="text-sm text-gray-600">User Agent:</span>
+              <span class="text-sm text-gray-600"><%= t('views.admin.user_activities.show.user_agent') %>:</span>
               <span class="text-sm font-mono text-right" style="max-width: 400px;"><%= @activity.user_agent %></span>
             </div>
           <% end %>
@@ -131,7 +131,7 @@
       <!-- Metadata -->
       <% if @activity.metadata.present? && @activity.metadata.any? %>
         <div class="border-t pt-4">
-          <h3 class="text-sm font-medium text-gray-500 mb-2">Metadata</h3>
+          <h3 class="text-sm font-medium text-gray-500 mb-2"><%= t('views.admin.user_activities.show.metadata') %></h3>
           <div class="bg-gray-50 rounded-lg p-4">
             <dl class="space-y-2">
               <% @activity.metadata.each do |key, value| %>
@@ -153,7 +153,7 @@
             <dl class="space-y-2">
               <% @activity.attribute_changes.each do |attr, changes| %>
                 <div>
-                  <dt class="text-sm font-medium text-gray-700"><%= attr.humanize %>:</dt>
+                  <dt class="text-sm font-medium text-gray-700"><%= User.human_attribute_name(attr) %>:</dt>
                   <dd class="text-sm">
                     <span class="text-red-600 line-through"><%= changes[0] %></span>
                     →
@@ -180,7 +180,7 @@
             <div class="flex items-center gap-3">
               <i class="bi <%= activity.icon_class %> text-gray-500"></i>
               <div>
-                <p class="font-medium"><%= activity.action.humanize %></p>
+                <p class="font-medium"><%= activity.action_label %></p>
                 <p class="text-sm text-gray-500"><%= l(activity.created_at, format: :short) %></p>
               </div>
             </div>

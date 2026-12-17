@@ -34,6 +34,6 @@ module AiProtocolHelper
 
   def tier_label_for(package, key)
     package_label = package.respond_to?(:tier_for) ? package.tier_for(key)&.label : nil
-    package_label.presence || AiPackageTier::DEFAULT_LABELS[key].presence || key
+    package_label.presence || AiPackageTier.default_label(key) || key
   end
 end

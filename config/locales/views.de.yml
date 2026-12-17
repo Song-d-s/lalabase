@@ -7,6 +7,7 @@ de:
       stamp: "%d.%m.%Y %H:%M"
       # The clock alone (the line after sending a message in a conversation).
       clock: "%H:%M"
+      compact: "%d.%m.%y %H:%M"
   views:
     # Object chips in rich text (ObjectLinks::Chips): the type is read out before the
     # label, the icon alone says nothing to a screen reader.
@@ -178,7 +179,6 @@ de:
       remove: Entfernen
       protected: Geschützt
       you: Sie
-      ago_suffix: her
       relative_time_ago: vor %{time}
       password: Passwort
       password_confirm: Passwort bestätigen
@@ -255,13 +255,6 @@ de:
           emails_sent: E-Mails gesendet
           no_chart_data: Keine Daten im Zeitraum
           filter_status_all: Alle
-          filter_status_queued: In Warteschlange
-          filter_status_sent: Gesendet
-          filter_status_delivered: Zugestellt
-          filter_status_opened: Geöffnet
-          filter_status_clicked: Geklickt
-          filter_status_bounced: Zurückgewiesen
-          filter_status_failed: Fehlgeschlagen
           recipient_email: Empfänger-E-Mail
           search_placeholder: Nach E-Mail suchen...
           from_date: Von Datum
@@ -309,6 +302,23 @@ de:
           devise_mailer_password_change: Passwort geändert
           user_data_export_mailer_ready: Datenexport fertig
           founder_signup_mailer_new_request: Gründer-Anfrage
+        csv:
+          id: ID
+          organisation: Organisation
+          recipient: Empfänger
+          subject: Betreff
+          status: Status
+          sent_at: Gesendet am
+          delivered_at: Zugestellt am
+          opened_at: Geöffnet am
+          bounced_at: Zurückgewiesen am
+          open_count: Öffnungen
+          click_count: Klicks
+          bounce_type: Art der Zurückweisung
+          failure_reason: Fehlergrund
+          kind: Art
+          unknown_organisation: Unbekannt
+          row_limit: "[Der Export endet nach %{limit} Zeilen. Bitte grenze die Auswahl mit den Filtern ein.]"
       sessions:
         new:
           title: Backend Login
@@ -494,6 +504,8 @@ de:
           empty_title: Keine AI-Credentials vorhanden
           empty_description: Erstellen Sie AI-Credentials um mit verschiedenen AI-Providern zu arbeiten.
           empty_add_first: Erstes AI-Credential hinzufügen
+          organization_id: 'Org: %{id}'
+          model: 'Modell: %{model}'
         show:
           badge_active: Standard
           badge_disabled: Deaktiviert
@@ -839,9 +851,6 @@ de:
           filter_category: Kategorie
           filter_all: Alle
           filter_status: Status
-          filter_status_success: Erfolgreich
-          filter_status_failed: Fehlgeschlagen
-          filter_status_pending: Ausstehend
           filter_action: Aktion
           filter_date_from: Von
           filter_date_to: Bis
@@ -883,6 +892,21 @@ de:
           showing_count: Zeige %{count} von maximal 100 Security Events
           btn_back: Zurück zu allen Activities
           btn_export: Security Report exportieren
+          severity:
+            info: Info
+            low: Niedrig
+            medium: Mittel
+            high: Hoch
+        csv:
+          id: ID
+          user: Benutzer
+          action: Aktion
+          category: Kategorie
+          status: Status
+          ip_address: IP-Adresse
+          organisation: Organisation
+          created_at: Erstellt am
+          failure_reason: Fehlergrund
       users:
         show:
           breadcrumb_users: Benutzer
@@ -952,7 +976,7 @@ de:
           info_memberships_removed: Alle Organisationsmitgliedschaften werden entfernt
           info_audit_trail: Ein vollständiger Audit-Trail wird für jede Löschung erstellt
           info_email_in_audit: Die ursprüngliche E-Mail-Adresse wird im Audit-Log gespeichert
-          clock_suffix: Uhr
+          clock: "%{time} Uhr"
       beusers:
         index:
           admin_user: Admin-Benutzer
@@ -1008,6 +1032,15 @@ de:
           tip_special_chars: Fügen Sie Zahlen und Sonderzeichen hinzu
           tip_min_length: Verwenden Sie mindestens 8 Zeichen
           tip_no_personal: Vermeiden Sie persönliche Informationen oder häufige Wörter
+        roles:
+          admin: Administrator
+          user: Benutzer
+      shared:
+        placeholders:
+          firstname: Max
+          lastname: Mustermann
+          email: max.mustermann@example.com
+          company: Muster GmbH
     layouts:
       deletion_warning:
         title: Account-Löschung geplant!
@@ -1255,6 +1288,7 @@ de:
       decline: Ablehnen
       search_open: Suche öffnen
       save_filter_type_widened_hint: "Mehr als ein Typ, oder ein Typ ohne eigene Filterart: der Filter wird für alle Typen gesichert."
+      quoted_value: "„%{value}“"
     overflow_menu:
       label: Weitere Aktionen
     # The translate button of a field somebody writes to others in

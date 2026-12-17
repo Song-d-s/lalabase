@@ -175,12 +175,12 @@ class NeoActivityFilterComponent < ViewComponent::Base
     from = parsed_date(current_filters[:date_from])
     to = parsed_date(current_filters[:date_to])
     return unless from || to
-    return I18n.l(from, format: '%d.%m.%Y') if from == to
-    return "#{I18n.l(from, format: '%d.%m.')}–#{I18n.l(to, format: '%d.%m.%Y')}" if from && to
+    return I18n.l(from) if from == to
+    return "#{I18n.l(from, format: :range_start)}–#{I18n.l(to, format: :range_bound)}" if from && to
 
     date = from || to
     prefix = from ? t('components.neo_activity_filter.periods.from') : t('components.neo_activity_filter.periods.until')
-    "#{prefix} #{I18n.l(date, format: '%d.%m.%Y')}"
+    "#{prefix} #{I18n.l(date)}"
   end
 
   def clear_url_for(key)
@@ -223,6 +223,7 @@ class NeoActivityFilterComponent < ViewComponent::Base
   end
 
   def formatted_date(date_input)
-    parsed_date(date_input)&.strftime('%d.%m.%Y')
+    date = parsed_date(date_input)
+    I18n.l(date) if date
   end
 end

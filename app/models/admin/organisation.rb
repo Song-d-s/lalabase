@@ -175,7 +175,7 @@ module Admin
     end
 
     def display_name
-      name.presence || "Organisation #{id&.slice(0, 8)}"
+      name.presence || I18n.t('models.admin.organisation.display_name', id: id&.slice(0, 8))
     end
 
     # AI credentials check for the admin dashboard. Mirrors the regular
@@ -194,7 +194,8 @@ module Admin
     # Delegates to AiCredential — the single display-name source (S1); mirrors
     # Organisation#ai_provider_display_name so admin and app can never diverge.
     def ai_provider_display_name
-      ::AiCredential.provider_display_names[ai_provider] || ai_provider&.capitalize || 'Standard'
+      ::AiCredential.provider_display_names[ai_provider] || ai_provider&.capitalize ||
+        I18n.t('models.organisation.ai_provider_standard')
     end
 
     # ==========================================================================
@@ -205,7 +206,7 @@ module Admin
     # Uses find_or_create_by! for atomicity (race-condition-safe via DB unique index)
     def find_or_create_account_admin_role
       roles.find_or_create_by!(title: ::Role::ACCOUNT_ADMIN_TITLE) do |role|
-        role.description = 'Administrator mit vollen Zugriffsrechten'
+        role.description = I18n.t('models.organisation.account_admin_role.description')
         role.is_default = false
       end
     end

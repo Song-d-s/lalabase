@@ -21,8 +21,7 @@
       <div class="flex">
         <span class="font-semibold text-gray-600 w-24"><%= t('views.admin.email_logs.show.sent') %>:</span>
         <span class="text-gray-900">
-          <%= @email_log.sent_at&.strftime('%B %d, %Y at %I:%M %p') ||
-              @email_log.created_at.strftime('%B %d, %Y at %I:%M %p') %>
+          <%= l(@email_log.sent_at || @email_log.created_at, format: :long) %>
         </span>
       </div>
     </div>
@@ -39,7 +38,7 @@
             when 'sent' then 'bg-blue-100 text-blue-800'
             else 'bg-gray-100 text-gray-800'
             end %>">
-        <%= @email_log.status.humanize %>
+        <%= email_log_status_label(@email_log.status) %>
       </span>
 
       <% if @email_log.provider_message_id.present? %>

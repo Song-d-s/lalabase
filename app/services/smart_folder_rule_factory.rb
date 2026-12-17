@@ -24,7 +24,7 @@ class SmartFolderRuleFactory
 
     raise ArgumentError, I18n.t('services.smart_folder_rule_factory.invalid_field', field: field) unless config
 
-    raise ArgumentError, I18n.t('services.smart_folder_rule_factory.invalid_operator', operator: operator, field: field, valid_operators: config[:operators]&.join(', ') || 'keine') unless config[:operators]&.include?(operator)
+    raise ArgumentError, I18n.t('services.smart_folder_rule_factory.invalid_operator', operator: operator, field: field, valid_operators: config[:operators]&.join(', ') || I18n.t('services.smart_folder_rule_factory.no_operators')) unless config[:operators]&.include?(operator)
 
     # Pre-process and format the value (e.g. normalize a date)
     processed_value = process_value(value, config[:value_type], operator)
@@ -162,7 +162,7 @@ class SmartFolderRuleFactory
     when :date
       format_date_display(processed_value, operator)
     when :boolean
-      processed_value.to_s == 'true' ? I18n.t('generic.yes', default: 'Ja') : I18n.t('generic.no', default: 'Nein')
+      processed_value.to_s == 'true' ? I18n.t('generic.yes') : I18n.t('generic.no')
     when :reference
       # Try to resolve the name of the reference
       resolve_reference_display_value(processed_value, config, preloaded_references: preloaded_references)
@@ -189,16 +189,15 @@ class SmartFolderRuleFactory
       dates = date_value_str.split(',')
       if dates.length == 2
         I18n.t('smart_folders.display.date_between',
-               start_date: format_date_locale(dates[0]),
-               end_date: format_date_locale(dates[1]),
-               default: "vom #{format_date_locale(dates[0])} bis #{format_date_locale(dates[1])}")
+               start: format_date_locale(dates[0]),
+               end: format_date_locale(dates[1]))
       else
         date_value_str # Fallback
       end
     when *RELATIVE_DATE
-      I18n.t("smart_folders.display.date_#{operator}", days: date_value_str, default: "innerhalb der letzten #{date_value_str} Tage")
+      I18n.t("smart_folders.display.date_#{operator}", days: date_value_str)
     when BEFORE, AFTER, EQUALS, NOT_EQUALS
-      I18n.t("smart_folders.display.date_#{operator}", date: format_date_locale(date_value_str), default: "#{operator.humanize} #{format_date_locale(date_value_str)}")
+      I18n.t("smart_folders.display.date_#{operator}", date: format_date_locale(date_value_str))
     else
       format_date_locale(date_value_str)
     end
@@ -241,12 +240,12 @@ class SmartFolderRuleFactory
     end
   end
 
-  # Formats a date (YYYY-MM-DD) for a more compact display (DD.MM.YY)
+  # Formats a date (YYYY-MM-DD) the way the reader's language writes a short date
   private_class_method def self.format_date_locale(date_string)
     return date_string if date_string.blank?
 
     begin
-      Date.parse(date_string).strftime('%d.%m.%y')
+      I18n.l(Date.parse(date_string), format: :default)
     rescue ArgumentError
       date_string # Fallback
     end

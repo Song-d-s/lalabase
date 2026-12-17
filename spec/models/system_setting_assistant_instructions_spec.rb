@@ -54,7 +54,7 @@ RSpec.describe SystemSetting do
       expect(described_class.get(:assistant_additional_instructions_de)).to eq('Nenne das Projekt.')
       expect(described_class.get(:assistant_additional_instructions_en)).to eq('')
       expect(described_class.find_by(key: 'assistant_additional_instructions_de')).to have_attributes(
-        data_type: 'string', description: described_class::SETTINGS[:assistant_additional_instructions_de][:description]
+        data_type: 'string', description: 'Zusätzliche Hinweise für den Assistenten (DE)'
       )
     end
 

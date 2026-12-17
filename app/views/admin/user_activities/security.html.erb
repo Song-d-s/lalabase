@@ -103,7 +103,7 @@
                       when 'low' then 'bg-yellow-100 text-yellow-800'
                       else 'bg-gray-100 text-gray-800'
                       end %>">
-                  <%= severity.upcase %>
+                  <%= t("views.admin.user_activities.security.severity.#{severity}").upcase %>
                 </span>
               </td>
               <td class="px-4 py-3 whitespace-nowrap text-sm">
@@ -121,7 +121,7 @@
                                   when 'api_token_created', 'api_token_deleted' then 'bi-key-fill text-purple-500'
                                   else 'bi-shield text-gray-500'
                                   end %>"></i>
-                  <span class="text-sm font-medium"><%= event.action.humanize %></span>
+                  <span class="text-sm font-medium"><%= event.action_label %></span>
                 </div>
               </td>
               <td class="px-4 py-3 whitespace-nowrap text-sm">
@@ -129,7 +129,7 @@
               </td>
               <td class="px-4 py-3 text-sm">
                 <% if event.failure_reason.present? %>
-                  <span class="text-red-600"><%= event.failure_reason %></span>
+                  <span class="text-red-600"><%= event.failure_reason_label %></span>
                 <% elsif event.metadata.present? && event.metadata['reason'].present? %>
                   <span class="text-gray-600"><%= event.metadata['reason'] %></span>
                 <% else %>

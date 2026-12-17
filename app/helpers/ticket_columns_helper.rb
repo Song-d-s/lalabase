@@ -231,8 +231,8 @@ module TicketColumnsHelper
     case attr_def.field_type
     when 'select', 'multiselect' then attr_def.display_value(value).to_s
     when 'checkbox' then [true, 'true', '1'].include?(value) ? '✓' : '✗'
-    when 'currency' then number_to_currency(value, unit: '€', format: '%n %u')
-    when 'percentage' then "#{value}%"
+    when 'currency' then number_to_currency(value)
+    when 'percentage' then number_to_percentage(value, strip_insignificant_zeros: true)
     when 'date'
       begin
         # A date, and only a date: display_time would append the area's %H:%M

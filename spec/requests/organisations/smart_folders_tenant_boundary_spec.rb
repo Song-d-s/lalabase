@@ -23,7 +23,7 @@ RSpec.describe 'Saved views stay inside their organisation', type: :request do
     ActsAsTenant.without_tenant { SmartFolder.count }
   end
 
-  SmartFolder::SUPPORTED_OBJECT_TYPES.each_key do |target|
+  SmartFolder::SUPPORTED_OBJECT_TYPES.each do |target|
     it "refuses a #{target} view bound to a project of another organisation" do
       foreign_project
       expect do

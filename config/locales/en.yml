@@ -242,6 +242,7 @@ en:
         # Without the key here the fallback (config/initializers/i18n.rb) serves
         # the GERMAN text on the English UI.
         too_long: is too long (maximum is %{count} characters)
+        required: must exist
       models:
         email_log:
           attributes:
@@ -671,7 +672,6 @@ en:
       view_all: View All
       all: All
       notification: Notification
-      ago: ago
       no_notifications: No unread notifications
     smart_folder_tickets:
       view_all: View All
@@ -943,6 +943,7 @@ en:
       # M2). Its own format rather than short: short carries NO year, and a
       # billing period without one is ambiguous the moment January comes round.
       month_year: "%B %Y"
+      compact: "%d %b %y"
     month_names:
     -
     - January
@@ -1846,6 +1847,9 @@ en:
       ticket_status_changed: Status Changed
       ticket_unassigned: Assignment Removed
       conversation_posted: New message
+      tickets_bulk_changed: Several Tickets Changed
+      tickets_bulk_moved: Several Tickets Moved
+      tickets_bulk_deleted: Several Tickets Deleted
     user_activities:
       index:
         active_member: Active member
@@ -1887,7 +1891,7 @@ en:
         org_color: Organisation colour
         org_color_description: Tints the logo, the sidebar edge and the organisation picker so you recognise this organisation at a glance. Shown once you belong to at least two organisations.
         color_auto: Automatic
-        color_off: Off
+        color_off: "Off"
         color_sand: Sand
         color_mint: Mint
         color_sky: Sky
@@ -2137,7 +2141,6 @@ en:
         this_week: this week
         updated: Updated
         view_all: View All
-        all: All
       edit:
         default_attributes_available: "Default attributes available"
         default_status: "Status (New, In Progress, Resolved, Closed)"
@@ -2584,7 +2587,7 @@ en:
       choose_color: Choose color
       move_down: Move down
       move_up: Move up
-      option_placeholder: Enter option
+      option_placeholder: "Option %{number}"
     contextual_help_drawer:
       closed: Help closed
       load_error: The help could not be loaded. Please try again or open the full page.
@@ -2617,6 +2620,7 @@ en:
       edit_time_session: Edit Time Session
       form_load_error: 'Error loading form: %{error}'
       new_ticket: New Ticket
+      new_time_session: New time session
     navigation:
       confirm_leave: Do you really want to leave this page?
     notification_bulk:
@@ -2630,6 +2634,10 @@ en:
     registration_toggle:
       disabled: New registrations are disabled. Only invitations work.
       enabled: New users can register themselves.
+      disable_action: Disable registrations
+      disable_hint: Click to lock
+      enable_action: Enable registrations
+      enable_hint: Click to unlock
     search:
       no_results: No results found
       searching: Searching...
@@ -2646,6 +2654,11 @@ en:
       tag_input_hint: Separate multiple tags with commas, use the arrow keys ↑↓ and Enter to select
       tags_placeholder: Enter tags (at least 2 characters for suggestions)
       value_placeholder: Enter value
+      range_min_placeholder: Min
+      range_max_placeholder: Max
+      days: days
+      'yes': 'Yes'
+      'no': 'No'
     tag_input:
       add_tag_placeholder: Add tag...
     ticket:
@@ -2733,6 +2746,8 @@ en:
       import_successful: Import successful
       invalid_format: Invalid file format
       processing_file: Processing file...
+      progress: "%{completed} of %{total} users configured"
+      will_be_mapped: Will be mapped
     user_preferences:
       confirm_reset: Do you really want to reset?
       confirm_reset_defaults: Do you really want to reset all settings to default values?
@@ -2741,6 +2756,9 @@ en:
       format_invalid_chars: Format contains invalid characters
       invalid_format: Invalid format
       unknown_format_codes: Unknown format codes used
+    notification:
+      archived: Notification archived
+      undo: Undo
   time:
     am: am
     days:
@@ -2887,6 +2905,7 @@ en:
       regional_description: Timezone, number format, currency and other regional settings.
       regional_settings: Regional Settings
       title: Language Settings
+      flag: "\U0001F1FA\U0001F1F8"
     language_update_failed: Language could not be changed
     language_updated: Language was successfully changed
     posts:
@@ -2905,3 +2924,16 @@ en:
       notifications: Notifications
     settings_update_failed: Error saving settings
     settings_updated: Settings were successfully saved
+  layouts:
+    staging:
+      badge: staging
+      title: STAGING ENVIRONMENT
+      branch: 'Branch: %{branch}'
+      deployed: 'Deployed: %{time}'
+      revision: 'Rev: %{revision}'
+      unknown: Unknown
+  activities:
+    default_role: Member
+  http_refusals:
+    too_many_requests: Too many requests. Please try again later.
+    demo_body_too_large: Request too large for the demo.

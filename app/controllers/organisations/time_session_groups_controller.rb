@@ -257,7 +257,7 @@ class Organisations::TimeSessionGroupsController < Organisations::BaseController
       time_sessions.each do |ts|
         subject = ts.subject
         csv << [
-          ts.occurred_on&.strftime('%d.%m.%Y'),
+          (l(ts.occurred_on.to_date) if ts.occurred_on),
           subject.is_a?(Ticket) ? subject.number : nil,
           subject&.title,
           ts.description,
@@ -268,7 +268,8 @@ class Organisations::TimeSessionGroupsController < Organisations::BaseController
     end
 
     # Send file with BOM for Excel compatibility
-    filename = "kundenbeschreibungen_#{@time_session_group.name.parameterize}_#{Date.current.strftime('%Y%m%d')}.csv"
+    filename = "#{t('views.organisations.time_session_groups.customer_export.filename')}_" \
+               "#{@time_session_group.name.parameterize}_#{Date.current.strftime('%Y%m%d')}.csv"
     send_data "\xEF\xBB\xBF" + csv_data,
               filename: filename,
               type: 'text/csv; charset=utf-8',

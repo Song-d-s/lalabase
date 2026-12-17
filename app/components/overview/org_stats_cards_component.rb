@@ -82,7 +82,7 @@ class Overview::OrgStatsCardsComponent < ViewComponent::Base
     when 'open_tickets'    then stats.open_tickets_count
     when 'overdue_tickets' then stats.overdue_tickets_count
     when 'new_activities'  then briefing.new_activities_count
-    when 'unbilled_hours'  then stats.unbilled_hours
+    when 'unbilled_hours'  then ActiveSupport::NumberHelper.number_to_rounded(stats.unbilled_hours, precision: 1)
     end
   end
 end

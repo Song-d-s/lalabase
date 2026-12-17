@@ -32,7 +32,7 @@
           <% @recent_failures.first(3).each do |log| %>
           <li>
             <%= log.recipient_email || t('views.admin.email_logs.index.unknown_recipient') %> -
-            <%= log.status.humanize %>
+            <%= email_log_status_label(log.status) %>
             (<%= t('views.admin.email_logs.index.ago', time: time_ago_in_words(log.created_at)) %>)
           </li>
           <% end %>
@@ -58,8 +58,8 @@
               <% pct = (count * 100.0 / status_total).round(1) %>
               <div>
                 <div class="flex items-center justify-between text-sm mb-1">
-                  <span class="font-medium text-gray-700"><%= status.humanize %></span>
-                  <span class="text-gray-500 tabular-nums"><%= count %> · <%= pct %>%</span>
+                  <span class="font-medium text-gray-700"><%= email_log_status_label(status) %></span>
+                  <span class="text-gray-500 tabular-nums"><%= count %> · <%= number_to_percentage(pct, precision: 1, strip_insignificant_zeros: true) %></span>
                 </div>
                 <div class="w-full bg-gray-100 rounded-full h-2.5">
                   <div class="h-2.5 rounded-full <%= case status
@@ -98,7 +98,7 @@
             </div>
             <div class="flex justify-between gap-2 mt-2 border-t border-gray-100 pt-2">
               <% volume_days.each do |day| %>
-                <span class="flex-1 text-center text-xs text-gray-400 whitespace-nowrap"><%= day.strftime('%d.%m') %></span>
+                <span class="flex-1 text-center text-xs text-gray-400 whitespace-nowrap"><%= l(day.to_date, format: :short) %></span>
               <% end %>
             </div>
           </div>
@@ -116,13 +116,7 @@
           <%= f.select :status,
               options_for_select([
                 [t('views.admin.email_logs.index.filter_status_all'), ''],
-                [t('views.admin.email_logs.index.filter_status_queued'), 'queued'],
-                [t('views.admin.email_logs.index.filter_status_sent'), 'sent'],
-                [t('views.admin.email_logs.index.filter_status_delivered'), 'delivered'],
-                [t('views.admin.email_logs.index.filter_status_opened'), 'opened'],
-                [t('views.admin.email_logs.index.filter_status_clicked'), 'clicked'],
-                [t('views.admin.email_logs.index.filter_status_bounced'), 'bounced'],
-                [t('views.admin.email_logs.index.filter_status_failed'), 'failed']
+                *%w[queued sent delivered opened clicked bounced failed].map { |status| [email_log_status_label(status), status] }
               ], params[:status]),
               {},
               class: "mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm" %>
@@ -204,7 +198,7 @@
                     when 'sent' then 'bg-blue-100 text-blue-800'
                     else 'bg-gray-100 text-gray-800'
                     end %>">
-                <%= log.status.humanize %>
+                <%= email_log_status_label(log.status) %>
               </span>
             </td>
             <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">

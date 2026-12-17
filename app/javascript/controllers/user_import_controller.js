@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
+import I18n from "i18n"
 
 export default class extends Controller {
   static targets = [
@@ -71,7 +72,7 @@ export default class extends Controller {
     
     this.progressBarTarget.style.width = `${percentage}%`
     this.progressPercentTarget.textContent = `${percentage}%`
-    this.progressTextTarget.textContent = `${completed} von ${total} User konfiguriert`
+    this.progressTextTarget.textContent = I18n.t('stimulus.user_import.progress', { completed, total })
     
     // Hide percentage text if progress bar is too narrow
     if (percentage < 15) {
@@ -132,15 +133,14 @@ export default class extends Controller {
         const selectedUserId = select.value.split(':')[1]
         const option = select.querySelector(`option[value="map:${selectedUserId}"]`)
         if (option) {
-          const isExact = option.textContent.includes('(Exakt)')
-          const email = option.textContent.replace('Zuordnen zu: ', '').replace(' (Exakt)', '')
-          const bgColor = isExact ? 'bg-lime-200' : 'bg-gray-200'
-          const label = isExact ? '✓' : '→'
-          
-          mappingInfo.innerHTML = `
-            <div class="text-sm font-medium text-black ${bgColor} border border-black rounded px-2 py-1 inline-block">${label} ${email}</div>
-            <div class="text-xs text-black mt-1">Wird zugeordnet</div>
-          `
+          const isExact = option.dataset.exact === 'true'
+          const person = document.createElement('div')
+          person.className = `text-sm font-medium text-black ${isExact ? 'bg-lime-200' : 'bg-gray-200'} border border-black rounded px-2 py-1 inline-block`
+          person.textContent = `${isExact ? '✓' : '→'} ${option.dataset.person}`
+          const note = document.createElement('div')
+          note.className = 'text-xs text-black mt-1'
+          note.textContent = I18n.t('stimulus.user_import.will_be_mapped')
+          mappingInfo.replaceChildren(person, note)
         }
       }
       if (emptyState) emptyState.style.display = 'none'

@@ -52,7 +52,7 @@ RSpec.describe 'Organisations::AiSettings package selection (§7)', type: :reque
                                  embedding_model: model, embedding_dims: dims)
     AiPackageTier::KEYS.each_with_index do |key, index|
       package.tiers << build(:ai_package_tier, ai_package: package, key: key,
-                                               label: AiPackageTier::DEFAULT_LABELS.fetch(key),
+                                               label: AiPackageTier.default_label(key),
                                                chat_credential: credential, position: index)
     end
     package.save!
@@ -292,7 +292,7 @@ RSpec.describe 'Organisations::AiSettings package selection (§7)', type: :reque
 
         expect(flash[:notice]).to eq(
           I18n.t('flash.ai_settings.package_tier_selected',
-                 tier: AiPackageTier::DEFAULT_LABELS.fetch('thorough'))
+                 tier: AiPackageTier.default_label('thorough'))
         )
         expect(flash[:notice]).not_to include('Europäisch')
       end

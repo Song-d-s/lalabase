@@ -468,6 +468,18 @@ RSpec.describe UserActivity, type: :model do
     end
   end
 
+  describe '#failure_reason_label' do
+    it "words a known reason in the reader's language and keeps an unknown one as stored" do
+      known = described_class.track_failure!(user, 'login_failed', 'Invalid password')
+      unknown = described_class.track_failure!(user, 'login_failed', 'Clock went backwards')
+
+      expect(known.failure_reason_label).to eq('Falsches Passwort')
+      expect(I18n.with_locale(:en) { known.failure_reason_label }).to eq('Invalid password')
+      expect(unknown.failure_reason_label).to eq('Clock went backwards')
+      expect(described_class.new.failure_reason_label).to be_nil
+    end
+  end
+
   describe '.track_failure!' do
     it 'creates a failed activity with reason' do
       activity = described_class.track_failure!(user, 'login_failed', 'Wrong password')
@@ -669,6 +681,23 @@ RSpec.describe UserActivity, type: :model do
                                          action: action_value, category: category)
         expect(activity.description).to be_present
       end
+    end
+  end
+
+  describe 'the names of actions, categories and statuses' do
+    it 'names every one of them in both languages' do
+      named = lambda do |locale|
+        I18n.with_locale(locale) do
+          described_class::ACTIONS.values.map { |action| described_class.action_label(action) } +
+            described_class::CATEGORIES.values.map { |category| described_class.category_label(category) } +
+            described_class::STATUSES.values.map { |status| described_class.status_label(status) }
+        end
+      end
+
+      expect(named.call(:de)).to all(be_present)
+      expect(named.call(:de)).to include('Anmeldung fehlgeschlagen', 'Berechtigungen', 'Ausstehend')
+      expect(named.call(:en)).to include('Login failed', 'Permissions', 'Pending')
+      expect((named.call(:de) + named.call(:en)).join).not_to include('Translation missing')
     end
   end
 

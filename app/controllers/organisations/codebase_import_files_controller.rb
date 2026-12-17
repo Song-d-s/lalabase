@@ -265,7 +265,8 @@ module Organisations
 
       # Generate automatic project name based on the import file
       timestamp = Time.current.strftime('%Y%m%d_%H%M')
-      @suggested_project_name = params[:project_name] || "Import #{timestamp}"
+      @suggested_project_name = params[:project_name] ||
+                                t('views.organisations.codebase_import_files.preview_tickets.suggested_project_name', timestamp: timestamp)
 
       # Build a temporary project object for the preview (not yet persisted)
       @target_project = current_organisation.projects.build(

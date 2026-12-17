@@ -61,7 +61,7 @@ RSpec.describe Actors::CreateSignup do
     end
 
     it 'names the organisation after the address when no name is given' do
-      expect(ActsAsTenant.without_tenant { signup.resource.organisations.sole.name }).to eq("Ada.signup's Organisation")
+      expect(ActsAsTenant.without_tenant { signup.resource.organisations.sole.name }).to eq('Organisation von Ada.signup')
     end
 
     it 'numbers the organisation name when it is taken' do

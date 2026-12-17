@@ -507,7 +507,7 @@ class NeoFilterBarComponent < ViewComponent::Base
   # tickets and knowledge, so they are not duplicated per i18n scope.
   # condition_count carries its plural forms ({ one:, other: }) as a hash.
   SHARED_LABEL_KEYS = %w[
-    edit_condition not_editable_here close_menu back in_use nothing_selected
+    edit_condition not_editable_here quoted_value close_menu back in_use nothing_selected
     change_value edit_conditions done_editing add_condition
     name_of_view name_save name_cancel
     change_value_removed change_two_values_removed change_values_removed

@@ -38,7 +38,7 @@ RSpec.describe 'User registration onboarding', :ci_guard, type: :request do
       user = created_user
       organisation = user.organisations.first
       expect(organisation).to be_present
-      expect(organisation.name).to eq("Otto.neu's Organisation")
+      expect(organisation.name).to eq('Organisation von Otto.neu')
 
       ActsAsTenant.with_tenant(organisation) do
         project = organisation.projects.find_by(system_kind: 'onboarding')
@@ -60,7 +60,7 @@ RSpec.describe 'User registration onboarding', :ci_guard, type: :request do
       post user_registration_path,
            params: valid_params.deep_merge(user: { organisation_name: '   ' })
 
-      expect(created_user.organisations.first.name).to eq("Otto.neu's Organisation")
+      expect(created_user.organisations.first.name).to eq('Organisation von Otto.neu')
     end
 
     # Organisation names are unique across the WHOLE instance, so collisions
@@ -82,11 +82,11 @@ RSpec.describe 'User registration onboarding', :ci_guard, type: :request do
       end
 
       it 'retries a taken email-derived default the same way' do
-        create(:organisation, name: "Otto.neu's Organisation")
+        create(:organisation, name: 'Organisation von Otto.neu')
 
         post user_registration_path, params: valid_params
 
-        expect(created_user.organisations.first.name).to eq("Otto.neu's Organisation 2")
+        expect(created_user.organisations.first.name).to eq('Organisation von Otto.neu 2')
       end
 
       it 'skips already-taken numbered variants' do

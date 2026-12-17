@@ -200,7 +200,7 @@ RSpec.describe DeleteAccountService, type: :service do
 
         it 'fails with permission error' do
           expect(service.call).to be false
-          expect(service.errors).to include('You do not have permission to delete this account')
+          expect(service.errors).to include(I18n.t('services.delete_account.not_permitted'))
         end
 
         it 'does not delete the user' do
@@ -232,7 +232,7 @@ RSpec.describe DeleteAccountService, type: :service do
 
         it 'fails with permission error' do
           expect(service.call).to be false
-          expect(service.errors).to include('You do not have permission to delete this account')
+          expect(service.errors).to include(I18n.t('services.delete_account.not_permitted'))
         end
       end
     end
@@ -250,7 +250,7 @@ RSpec.describe DeleteAccountService, type: :service do
 
       it 'fails with appropriate error' do
         expect(service.call).to be false
-        expect(service.errors).to include('User is already deleted')
+        expect(service.errors).to include(I18n.t('services.delete_account.already_deleted'))
       end
 
       it 'does not create additional audit trail' do
@@ -269,7 +269,7 @@ RSpec.describe DeleteAccountService, type: :service do
 
       it 'fails with validation error' do
         expect(service.call).to be false
-        expect(service.errors).to include('Invalid source: must be selfservice or backend')
+        expect(service.errors).to include(I18n.t('services.delete_account.invalid_source'))
       end
     end
 
@@ -311,7 +311,7 @@ RSpec.describe DeleteAccountService, type: :service do
       )
 
       expect(service.call).to be false
-      expect(service.errors).to include('Target user is required')
+      expect(service.errors).to include(I18n.t('services.delete_account.target_user_required'))
     end
 
     it 'requires requester' do
@@ -322,7 +322,7 @@ RSpec.describe DeleteAccountService, type: :service do
       )
 
       expect(service.call).to be false
-      expect(service.errors).to include('Requester is required')
+      expect(service.errors).to include(I18n.t('services.delete_account.requester_required'))
     end
 
     it 'requires source' do
@@ -333,7 +333,7 @@ RSpec.describe DeleteAccountService, type: :service do
       )
 
       expect(service.call).to be false
-      expect(service.errors).to include('Source is required')
+      expect(service.errors).to include(I18n.t('services.delete_account.source_required'))
     end
   end
 
@@ -358,7 +358,7 @@ RSpec.describe DeleteAccountService, type: :service do
       )
 
       expect(service.call).to be false
-      expect(service.errors).to include('Reason is too long (maximum 500 characters)')
+      expect(service.errors).to include('Der Grund ist zu lang (höchstens 500 Zeichen)')
     end
   end
 

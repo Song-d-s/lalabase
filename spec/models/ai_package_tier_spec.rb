@@ -62,7 +62,7 @@ RSpec.describe AiPackageTier do
   describe 'key' do
     it 'accepts both rungs of the E2 ladder' do
       described_class::KEYS.each do |key|
-        tier = build(:ai_package_tier, key: key, label: described_class::DEFAULT_LABELS.fetch(key))
+        tier = build(:ai_package_tier, key: key, label: described_class.default_label(key))
 
         expect(tier).to be_valid, "expected key #{key} to be valid"
       end

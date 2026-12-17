@@ -87,3 +87,4 @@ en:
       blocked: "Access blocked."
       failed: "Not saved. %{reason}"
       unconfirmed: "Couldn’t confirm the change. Please reload the page."
+    ip_address: IP %{address}

@@ -26,7 +26,18 @@ RSpec.describe 'CSV export runtime dependencies', type: :request do
     expect(response.media_type).to eq('text/csv')
     expect(response.headers['Content-Disposition']).to include('attachment')
     row = CSV.parse(response.body, headers: true).find { |entry| entry['ID'] == email_log.id }
-    expect(row.to_h).to include('Organisation' => organisation.name, 'Subject' => email_log.subject)
+    expect(row.to_h).to include('Organisation' => organisation.name, 'Betreff' => email_log.subject)
+  end
+
+  it 'names the columns of the email log in both languages' do
+    ActsAsTenant.with_tenant(organisation) { create(:email_log, organisation: organisation) }
+    sign_in_admin
+
+    I18n.with_locale(:en) { get export_admin_email_logs_path(format: :csv) }
+
+    expect(CSV.parse(response.body, headers: true).headers)
+      .to eq(['ID', 'Organisation', 'Recipient', 'Subject', 'Status', 'Sent at', 'Delivered at', 'Opened at',
+              'Bounced at', 'Open count', 'Click count', 'Bounce type', 'Failure reason', 'Kind'])
   end
 
   it 'exports a user activity as a CSV attachment' do
@@ -40,7 +51,7 @@ RSpec.describe 'CSV export runtime dependencies', type: :request do
     expect(response).to have_http_status(:ok)
     expect(response.headers['Content-Disposition']).to include('attachment')
     row = CSV.parse(response.body, headers: true).find { |entry| entry['ID'] == activity.id }
-    expect(row.to_h).to include('User' => user.email, 'Organisation' => organisation.name)
+    expect(row.to_h).to include('Benutzer' => user.email, 'Organisation' => organisation.name)
   end
 
   it 'exports a customer description with the Excel-compatible CSV encoding' do

@@ -130,10 +130,9 @@ class Dashboard::StatsCardsComponent < ViewComponent::Base
     permitted = TimeSessionPolicy::Scope.new(user, base).resolve
     permitted = apply_period(permitted, period, column: 'time_sessions.created_at')
     total_minutes = permitted.sum(:duration)
-    hours = (total_minutes / 60.0).round(1)
     open_tickets = permitted.joins(:ticket).distinct.count('tickets.id')
 
-    { value: "#{hours}h",
+    { value: hours_text(total_minutes),
       subtitle: "#{open_tickets} #{I18n.t('dashboard.stat_cards.open_hours.open_tickets')}" }
   end
 
@@ -190,9 +189,8 @@ class Dashboard::StatsCardsComponent < ViewComponent::Base
     my_sessions = TimeSessionPolicy::Scope.new(user, project.time_sessions.where(creator: user)).resolve
     scoped = apply_period(my_sessions, period, column: 'time_sessions.created_at')
     total_minutes = scoped.sum(:duration)
-    hours = (total_minutes / 60.0).round(1)
 
-    { value: "#{hours}h",
+    { value: hours_text(total_minutes),
       subtitle: I18n.t('dashboard.stat_cards.my_hours.this_week') }
   end
 
@@ -202,10 +200,13 @@ class Dashboard::StatsCardsComponent < ViewComponent::Base
     permitted = TimeSessionPolicy::Scope.new(user, base).resolve
     permitted = apply_period(permitted, period, column: 'time_sessions.created_at')
     total_minutes = permitted.sum(:duration)
-    hours = (total_minutes / 60.0).round(1)
     session_count = permitted.count
 
-    { value: "#{hours}h",
+    { value: hours_text(total_minutes),
       subtitle: "#{session_count} #{I18n.t('dashboard.stat_cards.billed_time.sessions')}" }
+  end
+
+  def hours_text(minutes)
+    "#{ActiveSupport::NumberHelper.number_to_rounded(minutes / 60.0, precision: 1)}h"
   end
 end

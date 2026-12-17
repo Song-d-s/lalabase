@@ -385,7 +385,7 @@ RSpec.describe Admin::AiCredential, type: :model do
       credential = create(:admin_ai_credential, active: false, region: 'eu')
       package = create(:ai_package)
       create(:ai_package_tier, ai_package: package, chat_credential_id: credential.id,
-                               key: 'thorough', label: AiPackageTier::DEFAULT_LABELS.fetch('thorough'))
+                               key: 'thorough', label: AiPackageTier.default_label('thorough'))
 
       expect(credential.destroy).to be(false)
       expect(credential.errors.full_messages.to_sentence).to include(package.name)

@@ -6,6 +6,7 @@ en:
       stamp: "%Y-%m-%d %H:%M"
       # The clock alone (the line after sending a message in a conversation).
       clock: "%H:%M"
+      compact: "%d %b %y %H:%M"
   views:
     # Object chips in rich text (ObjectLinks::Chips): the type is read out before the
     # label, the icon alone says nothing to a screen reader.
@@ -177,7 +178,6 @@ en:
       remove: Remove
       protected: Protected
       you: You
-      ago_suffix: ago
       relative_time_ago: "%{time} ago"
       password: Password
       password_confirm: Confirm password
@@ -254,13 +254,6 @@ en:
           emails_sent: Emails Sent
           no_chart_data: No data in this period
           filter_status_all: All
-          filter_status_queued: Queued
-          filter_status_sent: Sent
-          filter_status_delivered: Delivered
-          filter_status_opened: Opened
-          filter_status_clicked: Clicked
-          filter_status_bounced: Bounced
-          filter_status_failed: Failed
           recipient_email: Recipient Email
           search_placeholder: Search by email...
           from_date: From Date
@@ -308,6 +301,23 @@ en:
           devise_mailer_password_change: Password changed
           user_data_export_mailer_ready: Data export ready
           founder_signup_mailer_new_request: Founder request
+        csv:
+          id: ID
+          organisation: Organisation
+          recipient: Recipient
+          subject: Subject
+          status: Status
+          sent_at: Sent at
+          delivered_at: Delivered at
+          opened_at: Opened at
+          bounced_at: Bounced at
+          open_count: Open count
+          click_count: Click count
+          bounce_type: Bounce type
+          failure_reason: Failure reason
+          kind: Kind
+          unknown_organisation: Unknown
+          row_limit: "[Export limited to the first %{limit} rows. Please use filters to narrow the results.]"
       sessions:
         new:
           title: Backend Login
@@ -493,6 +503,8 @@ en:
           empty_title: No AI credentials found
           empty_description: Create AI credentials to work with different AI providers.
           empty_add_first: Add first AI credential
+          organization_id: 'Org: %{id}'
+          model: 'Model: %{model}'
         show:
           badge_active: Default
           badge_disabled: Disabled
@@ -838,9 +850,6 @@ en:
           filter_category: Category
           filter_all: All
           filter_status: Status
-          filter_status_success: Successful
-          filter_status_failed: Failed
-          filter_status_pending: Pending
           filter_action: Action
           filter_date_from: From
           filter_date_to: To
@@ -882,6 +891,21 @@ en:
           showing_count: Showing %{count} of max 100 security events
           btn_back: Back to all activities
           btn_export: Export security report
+          severity:
+            info: Info
+            low: Low
+            medium: Medium
+            high: High
+        csv:
+          id: ID
+          user: User
+          action: Action
+          category: Category
+          status: Status
+          ip_address: IP address
+          organisation: Organisation
+          created_at: Created at
+          failure_reason: Failure reason
       users:
         show:
           breadcrumb_users: Users
@@ -951,7 +975,7 @@ en:
           info_memberships_removed: All organisation memberships are removed
           info_audit_trail: A complete audit trail is created for each deletion
           info_email_in_audit: The original email address is stored in the audit log
-          clock_suffix: ''
+          clock: "%{time}"
       beusers:
         index:
           admin_user: Admin User
@@ -1007,6 +1031,15 @@ en:
           tip_special_chars: Add numbers and special characters
           tip_min_length: Use at least 8 characters
           tip_no_personal: Avoid personal information or common words
+        roles:
+          admin: Administrator
+          user: User
+      shared:
+        placeholders:
+          firstname: Jane
+          lastname: Doe
+          email: jane.doe@example.com
+          company: Example Ltd
     layouts:
       deletion_warning:
         title: Account deletion scheduled!
@@ -1253,6 +1286,7 @@ en:
       decline: Decline
       search_open: Open search
       save_filter_type_widened_hint: "More than one type, or a type without a filter kind of its own: the filter is saved for all types."
+      quoted_value: "“%{value}”"
     overflow_menu:
       label: More actions
     # The translate button of a field somebody writes to others in

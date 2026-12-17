@@ -132,6 +132,13 @@ RSpec.describe FilterSentenceService do
         .to eq('Nur Aufgaben, deren Kundennummer 4711 ist.')
     end
 
+    it 'negates inside the genitive clause, in the language of the sentence' do
+      negated = [cond('kundennummer', '4711', label: 'Kundennummer', operator: 'not')]
+
+      expect(sentence(negated)).to eq('Nur Aufgaben, deren Kundennummer nicht 4711 ist.')
+      expect(sentence(negated, subject: 'tasks', locale: :en)).to eq('Only tasks whose Kundennummer is not 4711.')
+    end
+
     it 'keeps its own clause next to a known field' do
       expect(sentence([cond('status', 'offen'), cond('kundennummer', '4711', label: 'Kundennummer')]))
         .to eq('Nur Aufgaben, die offen sind und deren Kundennummer 4711 ist.')

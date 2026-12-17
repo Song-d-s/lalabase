@@ -3342,8 +3342,20 @@ Do not hardcode user-facing strings in views, controllers, models or mailers; us
   goes through `l()` with a named format from `date.formats` / `time.formats`, never through
   `strftime` with a format of its own. strftime writes English month names on the German
   page, and a typed `%d.%m.%Y` is German on the English one. A literal format stays only
-  where it reads the same in both languages (ISO dates, the clock, month or day names alone
-  through `l()`). The legacy list (51 formats in 29 files on 2026-10-18) only shrinks.
+  where it reads the same in both languages (ISO dates, the clock, the stamp of a file name,
+  month or day names alone through `l()`). The guard reads all of `app/`, the admin area too,
+  and has no list of exceptions (51 formats in 29 files on 2026-10-18, none since 2026-12-17).
+* **Prompts**: what the application tells a model on a person's behalf (summaries, meeting
+  analyses, customer descriptions, the AI answer in a ticket) lives in
+  `config/locales/prompts.{de,en}.yml` and follows `I18n.locale`, so the answer comes in the
+  language of the person who asked. A job keeps the language of the request that enqueued it;
+  one that nobody started runs in German. Tool descriptions and protocol texts for a model
+  (MCP, the assistant's tools, `project_rag`) are English in the code on purpose.
+* **Both languages, always** (guard: `spec/locales/german_and_english_match_guard_spec.rb`):
+  the key sets of `de` and `en` are equal, a sentence takes the same `%{values}` in both, and no
+  word is read as a boolean (`Off`, `No` and `Yes` need quotes in YAML: the English page offered
+  "false" for "Off" until 2026-12-17). A missing English key raises nothing, it shows the
+  German sentence.
 
 ### A Request's Language (Since 20 August 2026, Core Version Since D5)
 

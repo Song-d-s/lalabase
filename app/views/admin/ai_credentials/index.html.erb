@@ -172,7 +172,7 @@
                       </div>
                       <% if credential.organization_id.present? %>
                         <div class="text-xs text-gray-400">
-                          Org: <%= credential.organization_id %>
+                          <%= t('views.admin.ai_credentials.index.organization_id', id: credential.organization_id) %>
                         </div>
                       <% end %>
                     </div>
@@ -186,7 +186,7 @@
                     </span>
                     <% if credential.default_model.present? %>
                       <span class="text-xs text-gray-500">
-                        Model: <%= credential.default_model %>
+                        <%= t('views.admin.ai_credentials.index.model', model: credential.default_model) %>
                       </span>
                     <% end %>
                     <% if credential.region.present? %>
@@ -251,7 +251,7 @@
                     </div>
                     <% if usage[:cost_cents].to_f.positive? %>
                       <div class="text-xs text-gray-500 tabular-nums">
-                        <%= t('views.admin.ai_credentials.index.usage_cost', cost: number_to_currency(usage[:cost_cents].to_f / 100.0, unit: '€')) %>
+                        <%= t('views.admin.ai_credentials.index.usage_cost', cost: number_to_currency(usage[:cost_cents].to_f / 100.0)) %>
                       </div>
                     <% end %>
                   <% else %>

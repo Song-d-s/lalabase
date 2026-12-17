@@ -222,16 +222,16 @@ module TicketsHelper
         content_tag :span, label, class: 'text-xs truncate block'
       end
     when 'currency'
-      content_tag :span, number_to_currency(value, unit: '€', format: '%n %u'), class: "#{chip_size} font-mono"
+      content_tag :span, number_to_currency(value), class: "#{chip_size} font-mono"
     when 'percentage'
-      content_tag :span, "#{value}%", class: "#{chip_size} font-mono"
+      content_tag :span, number_to_percentage(value, strip_insignificant_zeros: true), class: "#{chip_size} font-mono"
     when 'date'
       # The deadline date renders as the overdue-aware chip (red calendar-x when past due);
       # any other date field stays a plain formatted date.
       if attribute_name == Ticket::DUE_DATE_KEY && (badge = ticket_due_badge(ticket, context: context))
         badge
       else
-        content_tag :span, Date.parse(value).strftime('%d.%m.%Y'), class: date_chip
+        content_tag :span, l(Date.parse(value)), class: date_chip
       end
     when 'datetime'
       # In the header the datetime follows the user's ticket_header format, like
@@ -239,7 +239,7 @@ module TicketsHelper
       formatted = if context == :header
                     display_time(DateTime.parse(value), area: :ticket_header, user: current_user)
                   else
-                    DateTime.parse(value).strftime('%d.%m.%Y %H:%M')
+                    l(DateTime.parse(value), format: :stamp)
                   end
       content_tag :span, formatted, class: date_chip
     when 'checkbox'
@@ -286,11 +286,11 @@ module TicketsHelper
     return if date.nil?
 
     overdue = ticket.overdue?
-    full_date = date.strftime('%d.%m.%Y')
+    full_date = l(date.to_date)
     # Board cards are compact: day.month only, and the "overdue" WORD moves into the
     # tooltip -- icon + red already carry the signal, and repeating the word on most
     # cards would drain the red channel of meaning (P11).
-    formatted = context == :board ? date.strftime('%d.%m.') : full_date
+    formatted = context == :board ? l(date.to_date, format: :short) : full_date
     icon = overdue ? 'calendar-x' : 'calendar-event'
     text_class = if overdue
                    'text-red-700'

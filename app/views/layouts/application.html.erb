@@ -4,7 +4,7 @@
 <html lang="<%= I18n.locale %>" class="theme-lime theme-pop"<% if (brand_style = brand_style_for(current_user, @current_organisation)) %> style="<%= brand_style %>"<% end %>>
   <head>
     <%# A page may name itself (content_for :title), as the pages without a session do. %>
-    <title><%= content_for?(:title) ? yield(:title) : t('application.title', default: 'Projektmanagement') %></title>
+    <title><%= content_for?(:title) ? yield(:title) : t('application.title') %></title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <%= csrf_meta_tags %> <%= csp_meta_tag %>
 
@@ -328,20 +328,7 @@
     <%# Contextual-help drawer — body level for the same clipping reason %>
     <%= render 'layouts/contextual_help_drawer' %>
 
-    <% if Rails.env.staging? %>
-      <!-- Staging Environment Indicator -->
-
-      <div class="staging-indicator">
-        <input type="checkbox" id="staging-toggle" class="staging-toggle">
-        <label for="staging-toggle" class="staging-badge">staging</label>
-        <div class="staging-info">
-          <div style="font-weight: bold; margin-bottom: 4px;">STAGING ENVIRONMENT</div>
-          <div>Branch: main</div>
-          <div>Deployed: <%= File.mtime(Rails.root.join('REVISION_TIME')).strftime('%Y-%m-%d %H:%M UTC') rescue 'Unknown' %></div>
-          <div>Rev: <%= File.read(Rails.root.join('REVISION')).strip[0..7] rescue 'Unknown' %></div>
-        </div>
-      </div>
-    <% end %>
+    <%= render 'layouts/staging_indicator' %>
 
 <!--
   Deployment Info:

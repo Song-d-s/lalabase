@@ -115,6 +115,14 @@ starts (`db:prepare lalabase:data_backfills`). Without Docker, run
 - Every page stands on the background of the lists, and the sidebar alone on its own tone.
   The overview, the choice of an organisation, "Mein Konto", the help, and the dashboard and
   settings of a project had the tone of the sidebar.
+- Dates, numbers and amounts follow the language of the interface on every page: "8,0 h",
+  "80 %" and "3. März" in German, "8.0 h", "80%" and "€1.00" in English. The customer export
+  of a billing writes its dates and its file name in that language as well.
+- The CSV files of the mail log and of the user activities in the admin area have German head
+  lines, as the admin area is German. If you read such a file by program, go by the position
+  of a column, which did not change, not by its name.
+- A person who signs up without a name for the organisation gets one in the language of the
+  form, "Organisation von ..." in German.
 
 ### Fixed
 
@@ -144,6 +152,12 @@ starts (`db:prepare lalabase:data_backfills`). Without Docker, run
 - The admin area can take a user out of an organisation again. The removal failed with an
   error for every organisation that has an admin. The last active admin of an organisation
   still cannot be removed.
+- Many texts were written in one language only and showed in both: buttons, filters, notices,
+  lines of the notification mails, the summary of the AI indexing. They follow the language of
+  the interface now. Where a German page said "3 days ago" or "March", it speaks German.
+- The form for an API token names the day the token ends by the period that was chosen.
+  Before, the line stayed at 30 days.
+- Two kinds of notification mails showed internal ids below the text. They are gone.
 
 ### Upgrade notes
 

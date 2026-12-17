@@ -233,8 +233,25 @@ class UserActivity < ApplicationRecord
          ACTIONS[:data_export_requested], ACTIONS[:data_export_downloaded]
       I18n.t("models.user_activity.descriptions.#{action}")
     else
-      action.humanize
+      action_label
     end
+  end
+
+  # The names of the action, the category and the status, for lists and filters.
+  def self.action_label(action) = I18n.t("models.user_activity.actions.#{action}", default: action.to_s.humanize)
+  def self.category_label(category) = I18n.t("models.user_activity.categories.#{category}")
+  def self.status_label(status) = I18n.t("models.user_activity.statuses.#{status}")
+
+  def action_label = self.class.action_label(action)
+  def category_label = self.class.category_label(category)
+  def status_label = self.class.status_label(status)
+
+  # Why an attempt failed. The row holds the English words of the code that refused it
+  # ("Invalid password"); a reason without a translation is shown as it was stored.
+  def failure_reason_label
+    return if failure_reason.blank?
+
+    I18n.t("models.user_activity.failure_reasons.#{failure_reason.parameterize(separator: '_')}", default: failure_reason)
   end
 
   # Icon for the activity

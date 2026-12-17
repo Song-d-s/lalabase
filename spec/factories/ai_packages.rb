@@ -55,7 +55,7 @@ FactoryBot.define do
       after(:build) do |package|
         AiPackageTier::KEYS.each_with_index do |key, index|
           package.tiers << build(:ai_package_tier, ai_package: package, key: key,
-                                                   label: AiPackageTier::DEFAULT_LABELS.fetch(key),
+                                                   label: AiPackageTier.default_label(key),
                                                    position: index)
         end
       end

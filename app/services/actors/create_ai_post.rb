@@ -147,36 +147,34 @@ module Actors
     # public comments only (not even those private to the asker) and the project notes
     # only when the asker may read notes.
     def context
-      question = 'Das aktuelle Thema dieser Frage ist: '
-      question += @ticket.content.to_plain_text
-      question += 'Darauf folgt folgende Konversation: '
+      question = [prompt_text('topic'), @ticket.content.to_plain_text, "\n", prompt_text('conversation'), "\n"]
 
       # created_at, not find_each: the ids are random UUIDs and would shuffle the conversation
       @ticket.posts.public_posts.includes(:user).order(:created_at).each do |post|
-        question += "#{post.user.full_name}: #{post.content.to_plain_text}\n"
+        question << "#{post.user.full_name}: #{post.content.to_plain_text}\n"
       end
+      return question.join unless may_read_notes?
 
-      return question unless may_read_notes?
+      question << prompt_text('notes') << "\n"
+      @ticket.project.notes.each_with_index { |note, index| question << note_text(note, index + 1) }
+      question.join
+    end
 
-      question += 'Wir haben folgende Informationen aus den Notes zu einem Projekt: '
-      @ticket.project.notes.each_with_index do |note, index|
-        question += "Informationschipsel #{index + 1} Anfang"
-        question += "#{note.title} : #{note.description}  \n"
-        question += "#{note.content.to_plain_text}\n"
-        question += "Informationschipsel #{index + 1} Ende"
-        question += "Sollte die Information 'Informationschipsel #{index + 1}' keinen inhaltlichen Bezug zu #{@ticket.content.to_plain_text} haben, ignoriere sie und beziehe die Information nicht mit ein.\n"
-      end
-      question
+    def note_text(note, number)
+      [prompt_text('note_start', number: number),
+       "#{note.title} : #{note.description}",
+       note.content.to_plain_text,
+       prompt_text('note_end', number: number),
+       prompt_text('note_relevance', number: number, topic: @ticket.content.to_plain_text)].join("\n").concat("\n")
     end
 
     def instructions
-      question = +'Beziehe alle Informationen aus den Notes mit ein wenn diese nicht ausdrücklich ignoriert werden sollen. Nutze für die Formatierung die HTML-Tags <strong>, <ul> und <li>.'
-      question << 'Antworte in Stichworten und kurzen Phrasen.'
-      question << 'Nicht genutzte Informationen sollen gar nicht erst erwähnt werden.'
-      question << "Versuche doppelte Informationen in deiner Antwort zu vermeiden'."
-      question << 'Wiederhole keine Informationen die bereits in den vorherigen Antworten erwähnt wurden.'
-      question << 'Lasse die Anrede weg und setze direkt mit dem Text an.'
-      question
+      prompt_text('instructions')
+    end
+
+    # The wording lives in config/locales/prompts.*.yml, in the language of the asker.
+    def prompt_text(key, **)
+      I18n.t("prompts.ticket_answer.#{key}", **)
     end
 
     def may_read_notes?

@@ -1,0 +1,14 @@
+<%# Which build this is, on the staging system only. %>
+<% if Rails.env.staging? %>
+  <% unknown = t('layouts.staging.unknown') %>
+  <div class="staging-indicator">
+    <input type="checkbox" id="staging-toggle" class="staging-toggle">
+    <label for="staging-toggle" class="staging-badge"><%= t('layouts.staging.badge') %></label>
+    <div class="staging-info">
+      <div style="font-weight: bold; margin-bottom: 4px;"><%= t('layouts.staging.title') %></div>
+      <div><%= t('layouts.staging.branch', branch: 'main') %></div>
+      <div><%= t('layouts.staging.deployed', time: (File.mtime(Rails.root.join('REVISION_TIME')).strftime('%Y-%m-%d %H:%M UTC') rescue unknown)) %></div>
+      <div><%= t('layouts.staging.revision', revision: (File.read(Rails.root.join('REVISION')).strip[0..7] rescue unknown)) %></div>
+    </div>
+  </div>
+<% end %>

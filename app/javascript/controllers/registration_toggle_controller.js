@@ -34,14 +34,14 @@ export default class extends Controller {
       
       if (isChecked) {
         icon.className = 'bi bi-unlock text-xl mr-3'
-        titleText.textContent = 'Registrierungen deaktivieren'
-        subText.textContent = 'Klicken zum Sperren'
+        titleText.textContent = I18n.t('stimulus.registration_toggle.disable_action')
+        subText.textContent = I18n.t('stimulus.registration_toggle.disable_hint')
         button.classList.remove('bg-red-100', 'hover:bg-red-200')
         button.classList.add('bg-lime-200', 'hover:bg-lime-300')
       } else {
         icon.className = 'bi bi-lock text-xl mr-3'
-        titleText.textContent = 'Registrierungen aktivieren'
-        subText.textContent = 'Klicken zum Freischalten'
+        titleText.textContent = I18n.t('stimulus.registration_toggle.enable_action')
+        subText.textContent = I18n.t('stimulus.registration_toggle.enable_hint')
         button.classList.remove('bg-lime-200', 'hover:bg-lime-300')
         button.classList.add('bg-red-100', 'hover:bg-red-200')
       }

@@ -221,10 +221,6 @@ en:
             value_since_html: "since %{date}"
             value_empty: "still empty"
             description: "Every change with timestamp and person"
-        # Only the two keys this branch adds. The rest of index_summary is DE-only drift
-        # that predates it (config/initializers/i18n.rb sets fallbacks = [:de], so the
-        # English page silently renders German here). Translating the other eighteen is a
-        # cleanup of its own, not a rider on a bug fix, and it is listed as such in the PR.
         index_summary:
           heading_stalled: "Nobody is working on this right now"
           heading_paused: "AI is switched off"
@@ -236,3 +232,23 @@ en:
           stalled: >-
             Background processing is not running. The outstanding content stays where it is
             until it runs again. Another catch-up run will not change that.
+          heading_clear: Everything is processed
+          heading_pending: Processing is under way
+          heading_failed: Errors have occurred
+          body_clear: All content meant for AI processing is in the index. AI chat and semantic search find it.
+          pending:
+            one: "%{count} item is queued and not processed yet. Until then the AI does not find it."
+            other: "%{count} items are queued and not processed yet. Until then the AI does not find them."
+          failed:
+            one: Processing failed for %{count} item.
+            other: Processing failed for %{count} items.
+          action_hint: "“Reprocess” catches up on the outstanding items. Items already processed stay as they are."
+          nothing_to_do: There is nothing to do here right now.
+          space: 'Active vector space: %{provider} / %{model} (%{dims} dimensions).'
+          space_unknown: Which vector space is in use cannot be determined. That points to a missing or blocked connection.
+          switch:
+            heading: A model switch is running
+            building: 'The new vector space is being built: %{completed} of %{total} items (%{percent}%). Items being outstanding meanwhile is normal, and the build continues without you doing anything.'
+            paused: The build is paused because the AI quota is used up. %{completed} of %{total} items are transferred. A catch-up run changes nothing while there is no quota.
+            awaiting_flip: The new vector space is complete. The switch happens automatically, you do not have to do anything.
+            retired_target: The target space is retired. A catch-up run does not help here, the space has to be added to the index again first.
