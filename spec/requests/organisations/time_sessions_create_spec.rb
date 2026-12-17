@@ -83,6 +83,47 @@ RSpec.describe 'Organisations::TimeSessions create', type: :request do
       expect(response).to redirect_to(organisation_time_sessions_path(organisation, project_id_filter: project.id))
     end
 
+    it 'keeps the all time period after saving a previous month entry' do
+      previous_month = Date.current.prev_month.beginning_of_month
+
+      post organisation_time_sessions_path(organisation),
+           params: modal_params.merge(date_range: 'all',
+                                      time_session: valid_attributes.merge(project_id: project.id,
+                                                                           occurred_on: previous_month.to_s)),
+           headers: turbo_headers
+
+      expect(response).to have_http_status(:see_other)
+      expect(response).to redirect_to(organisation_time_sessions_path(organisation,
+                                                                      project_id_filter: project.id,
+                                                                      date_range: 'all'))
+      ActsAsTenant.with_tenant(organisation) do
+        created = TimeSession.order(:created_at).last
+        expect(created.occurred_on.to_date).to eq(previous_month)
+      end
+    end
+
+    it 'keeps a custom range after saving a previous month entry' do
+      range_start = Date.current.prev_month.beginning_of_month
+      range_end = Date.current.prev_month.end_of_month
+
+      post organisation_time_sessions_path(organisation),
+           params: modal_params.merge(start_date: range_start.to_s, end_date: range_end.to_s,
+                                      time_session: valid_attributes.merge(project_id: project.id,
+                                                                           occurred_on: range_start.to_s)),
+           headers: turbo_headers
+
+      expect(response).to have_http_status(:see_other)
+      expect(response).to redirect_to(organisation_time_sessions_path(organisation,
+                                                                      project_id_filter: project.id,
+                                                                      date_range: 'custom',
+                                                                      start_date: range_start.to_s,
+                                                                      end_date: range_end.to_s))
+      ActsAsTenant.with_tenant(organisation) do
+        created = TimeSession.order(:created_at).last
+        expect(created.occurred_on.to_date).to eq(range_start)
+      end
+    end
+
     it 'answers a refused save with the errors as a stream into the open form' do
       post organisation_time_sessions_path(organisation),
            params: modal_params.merge(time_session: valid_attributes.merge(project_id: project.id, duration_string: '')),

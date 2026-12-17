@@ -67,6 +67,63 @@ RSpec.describe 'Zeiten-Index Erfassen-Modal', type: :system do
     expect(ActsAsTenant.with_tenant(organisation) { TimeSession.where(description: 'Modal-Close-Spec Eintrag').count }).to eq(1)
   end
 
+  it 'behält alle Zeiten nach dem Speichern eines Eintrags aus dem Vormonat' do
+    previous_month_day = Date.current.prev_month.end_of_month
+
+    visit organisation_time_sessions_path(organisation, project_id_filter: project.id, date_range: 'all')
+    find('[data-action="click->time-sessions-index#openModal"]', match: :first).click
+    expect(modal[:class]).not_to include('hidden')
+
+    within('#time_session_form') do
+      fill_in 'time_session[duration_string]', with: '0:30'
+      fill_in 'time_session[occurred_on]', with: previous_month_day.strftime('%d%m%Y')
+      expect(find('input[name="time_session[occurred_on]"]').value).to eq(previous_month_day.to_s)
+      fill_in 'time_session[description]', with: 'Vormonat alle Zeiten'
+      find('button[type="submit"]').click
+    end
+
+    expect(page).to have_current_path(
+      organisation_time_sessions_path(organisation, project_id_filter: project.id, date_range: 'all'), wait: 5, ignore_query: false
+    )
+    expect(page).to have_content(I18n.t('views.organisations.time_sessions.index.result_times', count: 2, locale: :de), wait: 5)
+    expect(modal[:class]).to include('hidden')
+    ActsAsTenant.with_tenant(organisation) do
+      created = TimeSession.find_by!(description: 'Vormonat alle Zeiten')
+      expect(created.occurred_on.to_date).to eq(previous_month_day)
+    end
+  end
+
+  it 'behält einen benutzerdefinierten Zeitraum nach dem Speichern eines Eintrags aus dem Vormonat' do
+    range_start = Date.current.prev_month.beginning_of_month
+    range_end = Date.current.prev_month.end_of_month
+
+    visit organisation_time_sessions_path(organisation, project_id_filter: project.id,
+                                                        date_range: 'custom', start_date: range_start.to_s,
+                                                        end_date: range_end.to_s)
+    find('[data-action="click->time-sessions-index#openModal"]', match: :first).click
+    expect(modal[:class]).not_to include('hidden')
+
+    within('#time_session_form') do
+      fill_in 'time_session[duration_string]', with: '0:30'
+      fill_in 'time_session[occurred_on]', with: range_end.strftime('%d%m%Y')
+      expect(find('input[name="time_session[occurred_on]"]').value).to eq(range_end.to_s)
+      fill_in 'time_session[description]', with: 'Vormonat benutzerdefinierter Zeitraum'
+      find('button[type="submit"]').click
+    end
+
+    expect(page).to have_current_path(
+      organisation_time_sessions_path(organisation, project_id_filter: project.id, date_range: 'custom',
+                                                    start_date: range_start.to_s, end_date: range_end.to_s), wait: 5, ignore_query: false
+    )
+    expect(page).to have_content(I18n.l(range_end, format: :month_year, locale: :de), wait: 5)
+    expect(page).to have_content(I18n.t('views.organisations.time_sessions.index.result_times', count: 1, locale: :de), wait: 5)
+    expect(modal[:class]).to include('hidden')
+    ActsAsTenant.with_tenant(organisation) do
+      created = TimeSession.find_by!(description: 'Vormonat benutzerdefinierter Zeitraum')
+      expect(created.occurred_on.to_date).to eq(range_end)
+    end
+  end
+
   it 'lässt das Modal bei Validierungsfehlern offen' do
     visit organisation_time_sessions_path(organisation, project_id_filter: project.id, date_range: 'all')
 
