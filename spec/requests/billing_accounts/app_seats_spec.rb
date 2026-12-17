@@ -429,7 +429,7 @@ RSpec.describe 'BillingAccounts::AppSeats', :app_seats, :ci_guard, type: :reques
     it 'leads a page without Turbo to the account once the last seat is released' do
       delete billing_account_app_seat_path(account, ada.id)
 
-      # 303, not 302: a fetch repeats a DELETE on a 302 and would release again.
+      # 303, not 302: on a 302 a fetch keeps the DELETE and sends it to the new address.
       expect(response).to have_http_status(:see_other)
       expect(response).to redirect_to(billing_account_path(account))
       follow_redirect!
