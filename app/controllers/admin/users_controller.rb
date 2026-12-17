@@ -359,13 +359,16 @@ module Admin
     def render_panel_after_removal(membership, removed, service)
       @user = find_listed_user
       render_panel(written: removed, errors: service.errors, open_tab: :organisations,
-                   notice: (removal_notice(membership.organisation, service.target_user) if removed))
+                   notice: (removal_notice(membership.organisation) if removed))
     end
 
-    # Without an organisation left the account is flagged for review, which
-    # neither the row nor the panel shows, so the notice says it.
-    def removal_notice(organisation, user)
-      return t('admin.users.directory.removed_flagged', organisation: organisation.name) if user.deletion_recommended?
+    # Without an active membership left the account is flagged for review, which
+    # neither the row nor the panel shows, so the notice says it. The flag alone
+    # does not tell: nothing clears it when the person joins again.
+    def removal_notice(organisation)
+      if @user.deletion_recommended? && @user.memberships.none?(&:active?)
+        return t('admin.users.directory.removed_flagged', organisation: organisation.name)
+      end
 
       t('admin.users.directory.removed', organisation: organisation.name)
     end

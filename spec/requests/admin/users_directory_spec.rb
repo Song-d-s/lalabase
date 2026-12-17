@@ -272,6 +272,17 @@ RSpec.describe 'Admin::Users directory', :ci_guard, type: :request do
       expect(page.css('.entries li')).to be_empty
     end
 
+    it 'does not say flagged for an account flagged before that keeps an organisation' do
+      person.update_columns(deletion_recommended: true)
+      membership = join(person, 'Werkstatt Nord')
+      join(person, 'Atelier Birke')
+
+      remove(membership)
+
+      expect(response).to have_http_status(:ok)
+      expect(page.at_css('#dir-saveStatus').text).to eq('Aus Werkstatt Nord entfernt')
+    end
+
     it 'keeps the last account admin and says why in the panel' do
       membership = join(person, 'Werkstatt Nord', role: :admin)
 
