@@ -2524,6 +2524,12 @@ run. A spec that needs another size still resizes for itself; it no longer has t
   waits for its controller (`wait_for_stimulus`, `spec/support/stimulus_helpers.rb`).
   Guard: `spec/system/browser_first_page_spec.rb`. To see what a file does on an empty
   cache, run its first example alone: a process of its own is a Chrome of its own.
+* ⚠️ **An element that went stale is found again by the rule it was found by** (since
+  2026-12-17). `find` and `click_on` look for the exact text first, then for a part of it.
+  When the page was replaced before the click, Capybara 3.40.0 looked again by part of a text,
+  title or label only and took the first hit: `click_on 'ändern'` pressed the button beside it,
+  and the driver reported success. `FoundAgainAsFound` (`spec/support/capybara.rb`) keeps the
+  first rule. Guard: `spec/system/browser_found_again_spec.rb`.
 * ⚠️ **A test sign-in goes to the page an example opens** (since 2026-12-17). `sign_in` leaves
   the user with Warden for the next request, and an open page sends requests by itself: with two
   browsers the page of the first one took the sign-in made for the second, whose visit ended at

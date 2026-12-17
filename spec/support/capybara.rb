@@ -205,6 +205,29 @@ end
 
 Selenium::WebDriver::Remote::Bridge.prepend(NodeGoneIsStale)
 
+# An element that went stale is found again by the rule it was found by.
+#
+# `find` and what is built on it (click_on, fill_in, select) look for the exact
+# text first and for a part of it only when nothing matches exactly. When the page
+# is replaced before the element is used, Capybara 3.40.0 looks for it again
+# (Element#reload), and there it skips the first half: part of a text, title or
+# label is enough, and the first hit counts. `click_on 'ändern'` then pressed the
+# button in front of it, whose title ends in that word, and the driver reported
+# success (filter_bar_chips_spec.rb, every run with slow answers on 2026-12-17).
+#
+# So a query remembers how it found something, and looks that way again. When
+# nothing matches that way any more, the element stays stale and Capybara asks
+# again until its wait is over.
+# Guard: spec/system/browser_found_again_spec.rb.
+module FoundAgainAsFound
+  def resolve_for(node, exact = nil)
+    @found_exact = exact unless exact.nil?
+    super(node, @found_exact)
+  end
+end
+
+Capybara::Queries::SelectorQuery.prepend(FoundAgainAsFound)
+
 # A click waits until the page stands.
 #
 # The driver clicks in steps: it measures where the element is, then presses

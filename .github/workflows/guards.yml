@@ -566,6 +566,7 @@ jobs:
           spec/system/click_waits_for_still_layout_spec.rb
           spec/system/browser_first_page_spec.rb
           spec/system/browser_node_gone_spec.rb
+          spec/system/browser_found_again_spec.rb
           spec/system/browser_resource_timing_spec.rb
           spec/system/browser_sign_in_spec.rb
           spec/system/session_timeout_spec.rb
