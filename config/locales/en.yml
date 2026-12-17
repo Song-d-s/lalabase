@@ -366,20 +366,16 @@ en:
         assistant_on: "On"
         title: Organisations
       show:
-        breadcrumb_organisations: Organisations
         ai_status: AI status
         ai_on: active
         ai_off: disabled
         ai_routing_section: AI in use
         ai_routing_chat: Chat
         ai_routing_search: Search (embeddings)
-        quota_section: AI quota (override)
-        budget_label: "Monthly budget (credits) — empty = default"
-        buffer_label: "Grace buffer (credits) — empty = default"
-        override_hint: "Leave empty for the system default (budget %{budget}, buffer %{buffer} credits). 0 = hard cap."
-        save: Save
-        consumption_section: Usage (this month)
         history_section: Usage history
+        change_features: "Change features"
+        ai_routing_about: "Chat and search can run on different providers."
+        history_about: "Credits per month. The limit in every row is the current one."
     system_settings:
       index:
         title: System Settings

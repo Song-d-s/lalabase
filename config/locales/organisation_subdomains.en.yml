@@ -26,7 +26,6 @@ en:
         none: "The organisation has no subdomain of its own; its pages are at %{host}."
         label: Subdomain
         hint: "Leaving it empty removes the subdomain. An old name stays held for this organisation for %{days} days and redirects to the new address until then."
-        save: Save
         held_title: Held old names
         held_until: "%{host}, held until %{date}"
         "off": "Organisation subdomains are switched off on this instance (LALABASE_TENANT_DOMAIN is not set)."

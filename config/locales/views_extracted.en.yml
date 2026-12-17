@@ -10,54 +10,6 @@ en:
         terms_link_text: Terms and Conditions
         privacy_link_text: Privacy Policy
     admin:
-      user_activities:
-        show:
-          back_to_overview: Back to overview
-          action: Action
-          category: Category
-          user: User
-          timestamp: Timestamp
-          time_ago: "%{time} ago"
-          organisation: Organisation
-          ip_address: IP address
-          description: Description
-          failure_reason: Failure reason
-          technical_details: Technical details
-          changes: Changes
-          more_activities_in_session: More activities in this session
-          previous_activity: Previous activity
-          next_activity: Next activity
-        user_activities:
-          breadcrumb_admin: Admin
-          breadcrumb_users: Users
-          breadcrumb_activities: Activities
-          title: Activity history
-          user_label: 'User: %{email}'
-          back_to_profile: Back to profile
-          export_csv: Export CSV
-          stat_total_activities: Total activities
-          stat_last_login: Last login
-          never: Never
-          stat_last_ip: Last IP
-          stat_total_logins: Logins (total)
-          stat_security_events: Security events
-          activities_by_category: Activities by category
-          recent_sessions: Recent sessions
-          session_login: Login
-          session_logout: Logout
-          full_activity_log: Full activity history
-          th_time: Time
-          th_action: Action
-          th_category: Category
-          th_status: Status
-          th_details: Details
-          th_ip_address: IP address
-          th_action_col: Action
-          status_success: Successful
-          status_failed: Failed
-          status_pending: Pending
-          no_activities: No activities found for this user
-          showing_count: Showing %{count} of a maximum of 100 activities
       users:
         notification_settings:
           title: Notification settings
@@ -68,13 +20,12 @@ en:
           auto_follow_created: Automatically follow created tickets
           'on': 'On'
           'off': 'Off'
-          event_settings: Event settings
-          org_level: "(Organisation level)"
+          event_settings: "Event notifications"
           th_event: Event
           th_in_app: In-app
           th_email: Email
-          no_custom_settings: No custom settings
-          all_defaults_active: All system defaults active
+          no_custom_settings: "No settings of their own, the defaults apply."
+          events_in: "Events in %{organisation}"
         role_select:
           role: Role
           select_role: Select role...

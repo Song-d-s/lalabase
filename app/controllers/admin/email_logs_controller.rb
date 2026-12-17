@@ -87,6 +87,8 @@ module Admin
   #   GET /admin/email_logs/stats?days=30
   #
   class EmailLogsController < ApplicationController
+    include ListParameters
+
     LOGS_PER_PAGE = 25
     # `?limit=` sets another page size, up to this, as it did under the pagination
     # gem (its limit extra). No control on the page sets it; addresses that carry
@@ -96,7 +98,6 @@ module Admin
     # Whitelists for filtering and validation
     ALLOWED_SORT_COLUMNS = %w[created_at sent_at delivered_at status].freeze
     ALLOWED_SORT_DIRECTIONS = %w[asc desc].freeze
-    MAX_SEARCH_LENGTH = 100
     MAX_DATE_RANGE_DAYS = 365
     # Today and the days before it that the numbers above the list count.
     STATISTICS_DAYS = 7
@@ -166,21 +167,13 @@ module Admin
         status: params[:status].presence_in(EmailLog.statuses.keys),
         date_from: date_param(:date_from),
         date_to: date_param(:date_to),
-        search: (params[:search].strip[0...MAX_SEARCH_LENGTH].presence if params[:search].is_a?(String))
+        search: search_param
       }
       from, to = @narrowed_by.values_at(:date_from, :date_to)
       return unless from && to && (to - from).to_i > MAX_DATE_RANGE_DAYS
 
       flash.now[:warning] = t('flash.admin.email_logs.date_range_limited', days: MAX_DATE_RANGE_DAYS)
       @narrowed_by[:date_from] = MAX_DATE_RANGE_DAYS.days.ago.to_date
-    end
-
-    # A text Date.parse cannot read is no date. Over 128 characters it raises a
-    # plain ArgumentError, of which Date::Error is only a part.
-    def date_param(key)
-      Date.parse(params[key]) if params[key].is_a?(String)
-    rescue ArgumentError
-      nil
     end
 
     def apply_status_filter(scope)

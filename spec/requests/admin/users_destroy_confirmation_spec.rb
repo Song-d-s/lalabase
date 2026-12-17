@@ -4,17 +4,11 @@ require 'rails_helper'
 
 # Request spec for the deletion confirmation in Admin::UsersController#destroy.
 #
-# Background: the "type the email address to confirm" gate used to exist only in the
-# browser. The view declared `const requiredEmail` at the top level of an inline
-# <script>; Turbo Drive re-evaluates body scripts in the same realm, so on the second
-# admin user page the block died with "Identifier 'requiredEmail' has already been
-# declared" -- the input listener was never bound and the delete button stayed disabled.
-#
-# The client side moved to a Stimulus controller, and the gate itself moved here: the
-# server now rejects a DELETE whose email_confirmation does not match. These examples
-# pin that the check exists at all (it did not before) and that its comparison rule
-# stays forgiving about whitespace and casing, matching
-# app/javascript/controllers/admin_user_delete_modal_controller.js.
+# The "type the email address to confirm" gate used to exist only in the browser, in an
+# inline script that Turbo broke on the second user page. The server asks it now: a DELETE
+# whose email_confirmation does not match is refused. The form (since 2026-12-17 a section
+# of the user page, before that a dialog) only asks for the address. The comparison is
+# forgiving about whitespace and casing.
 RSpec.describe 'Admin::Users#destroy email confirmation', type: :request do
   let(:admin_beuser) { create(:beuser) }
   let!(:user) { create(:user, email: 'jdoe@example.com') }
@@ -72,7 +66,7 @@ RSpec.describe 'Admin::Users#destroy email confirmation', type: :request do
       expect(deleted?).to be(true)
     end
 
-    it 'tolerates surrounding whitespace and casing, like the Stimulus controller does' do
+    it 'tolerates surrounding whitespace and casing' do
       delete admin_user_path(user), params: { email_confirmation: "  JDoe@Example.COM \n" }
 
       expect(response).to redirect_to(admin_users_path)

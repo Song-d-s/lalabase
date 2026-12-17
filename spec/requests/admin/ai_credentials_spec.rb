@@ -147,9 +147,9 @@ RSpec.describe 'Admin::AiCredentials', type: :request do
     end
   end
 
-  # Both tiles looked the stats up by the provider name, a key the hash never
+  # Both pages looked the stats up by the provider name, a key the hash never
   # has, and showed 0 for every credential, however much it was used.
-  describe 'the "Usage (30d)" tile of the detail and edit pages' do
+  describe 'the usage of the last 30 days on the detail and edit pages' do
     let(:credential) { create(:admin_ai_credential) }
     let(:tokens_in_window) { ActiveSupport::NumberHelper.number_to_delimited(60_328) }
 
@@ -167,7 +167,7 @@ RSpec.describe 'Admin::AiCredentials', type: :request do
       log_in_admin
     end
 
-    def usage_tile_text(label_key)
+    def usage_text(label_key)
       label = Nokogiri::HTML(response.body).css('dt').find { |dt| dt.text.strip == I18n.t(label_key) }
       expect(label).to be_present
       label.parent.at_css('dd').text.squish
@@ -177,14 +177,15 @@ RSpec.describe 'Admin::AiCredentials', type: :request do
       get admin_ai_credential_path(credential)
 
       expect(response).to have_http_status(:ok)
-      expect(usage_tile_text('views.admin.ai_credentials.show.stat_usage_30d')).to eq(tokens_in_window)
+      expect(usage_text('admin.ai_credentials.directory.columns.usage'))
+        .to eq(I18n.t('admin.ai_credentials.directory.tokens', count: 60_328, number: tokens_in_window))
     end
 
     it 'shows the tokens of the last 30 days on the edit page' do
       get edit_admin_ai_credential_path(credential)
 
       expect(response).to have_http_status(:ok)
-      expect(usage_tile_text('views.admin.ai_credentials.edit.stat_usage_30d'))
+      expect(usage_text('views.admin.ai_credentials.edit.stat_usage_30d'))
         .to eq(I18n.t('views.admin.ai_credentials.edit.stat_usage_tokens', count: tokens_in_window))
     end
   end
@@ -490,41 +491,70 @@ RSpec.describe 'Admin::AiCredentials', type: :request do
       expect(package_queries).to eq(2)
     end
 
-    it 'lists the referencing packages on the detail page and disables the delete button' do
+    def detail_page(credential)
+      log_in_admin
+      get admin_ai_credential_path(credential)
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include('translation missing')
+      Nokogiri::HTML(response.body)
+    end
+
+    def delete_form(page, credential)
+      page.at_css(%(form[action="#{admin_ai_credential_path(credential)}"] input[name=_method][value=delete]))
+    end
+
+    it 'lists the referencing packages on the detail page, which then offers no delete and says why' do
       credential = create(:admin_ai_credential, active: false, region: 'eu')
       package = create(:ai_package, embedding_credential_id: credential.id)
-      log_in_admin
 
-      get admin_ai_credential_path(credential)
+      page = detail_page(credential)
+      entry = page.at_css('#credential-packages li')
 
-      expect(response).to have_http_status(:ok)
-      expect(response.body).to include(I18n.t('views.admin.ai_credentials.show.section_packages'))
-      expect(response.body).to include(
-        I18n.t('views.admin.ai_credentials.shared.package_badge', package: package.name,
-                                                                  role: I18n.t('views.admin.ai_credentials.shared.package_role_embedding'))
-      )
-      expect(response.body).to include(
-        I18n.t('views.admin.ai_credentials.show.btn_delete_blocked_title', packages: package.name)
-      )
-      # The live delete control is the ONLY turbo_method: :delete on this page —
-      # its absence is what "disabled" means here.
-      expect(response.body).not_to include('data-turbo-method="delete"')
-      expect(response.body).not_to include('translation missing')
+      expect(entry.at_css('a').text).to eq(package.name)
+      expect(entry.at_css('a')['href']).to eq(admin_ai_package_path(package))
+      expect(entry.at_css('small').text).to eq(I18n.t('views.admin.ai_credentials.shared.package_role_embedding'))
+      expect(delete_form(page, credential)).to be_nil
+      expect(page.at_css('#credential-kept').text).to eq(I18n.t('admin.ai_credentials.panel.in_use'))
     end
 
-    it 'keeps the delete button live when no package references the credential' do
+    it 'offers to delete it while no package references the credential' do
       credential = create(:admin_ai_credential, active: false, region: 'eu')
-      log_in_admin
 
-      get admin_ai_credential_path(credential)
+      page = detail_page(credential)
 
-      expect(response).to have_http_status(:ok)
-      expect(response.body).to include(I18n.t('views.admin.ai_credentials.show.packages_none'))
-      expect(response.body).to include('data-turbo-method="delete"')
-      expect(response.body).not_to include(
-        I18n.t('views.admin.ai_credentials.show.btn_delete_blocked_title', packages: '')
-      )
+      expect(page.at_css('#credential-packages').text).to include(I18n.t('views.admin.ai_credentials.show.packages_none'))
+      expect(delete_form(page, credential)).to be_present
+      expect(delete_form(page, credential).parent['data-turbo-confirm']).to eq(I18n.t('views.confirm.delete_ai_credential'))
+      expect(page.at_css('#credential-kept')).to be_nil
     end
+
+    # AiCredentialDestroyProtection refuses that one as well. Until 2026-12-17 this
+    # page offered it all the same, and the refusal came after the click.
+    it 'offers no delete for the default of a provider' do
+      credential = create(:admin_ai_credential, active: true, region: 'eu')
+
+      page = detail_page(credential)
+
+      expect(delete_form(page, credential)).to be_nil
+      expect(page.at_css('#credential-kept').text).to eq(I18n.t('admin.ai_credentials.panel.default_kept'))
+    end
+  end
+
+  # Until 2026-12-17 the ten rows were any ten of the last seven days.
+  it 'shows the newest requests of the last seven days on the detail page, the newest first' do
+    credential = create(:admin_ai_credential)
+    organisation = create(:organisation)
+    rows = (1..11).to_a.shuffle(random: Random.new(1)).map do |hours|
+      { ai_credential_id: credential.id, organisation_id: organisation.id, provider: credential.provider,
+        tokens_used: 1000 + hours, used_at: hours.hours.ago }
+    end
+    Admin::AiUsage.insert_all!(rows)
+    log_in_admin
+
+    get admin_ai_credential_path(credential)
+
+    tokens = Nokogiri::HTML(response.body).css('#credential-usage tbody tr').map { |row| row.css('td')[3].text.delete('.') }
+    expect(tokens).to eq((1001..1010).map(&:to_s))
   end
 
   # ---------------------------------------------------------------------------
@@ -687,24 +717,6 @@ RSpec.describe 'Admin::AiCredentials review regressions', type: :request do
 
       expect(response).to have_http_status(:see_other)
       expect(credential.reload).to be_present
-    end
-  end
-
-  # The reason a delete is blocked used to live only in a title tooltip on a
-  # non-focusable span — unreachable by keyboard, screen reader and touch.
-  describe 'the blocked delete button states its reason in the DOM' do
-    it 'renders the package names as visible text, not only as a tooltip' do
-      credential = create(:admin_ai_credential, active: false, region: 'eu')
-      package = create(:ai_package, embedding_credential_id: credential.id)
-      log_in_admin
-
-      get admin_ai_credential_path(credential)
-
-      doc = Nokogiri::HTML(response.body)
-      reason = doc.at_css('#delete-blocked-reason')
-      expect(reason).to be_present
-      expect(reason.text).to include(package.name)
-      expect(doc.at_css('[aria-describedby="delete-blocked-reason"]')['aria-disabled']).to eq('true')
     end
   end
 end

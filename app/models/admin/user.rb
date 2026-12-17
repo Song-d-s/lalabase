@@ -171,23 +171,6 @@ module Admin
       active? ? 'Aktiv' : 'Inaktiv'
     end
 
-    # Statistics methods (cross-tenant)
-    def total_organisations_count
-      memberships.joins(:organisation).distinct.count('organisations.id')
-    end
-
-    def active_memberships_count
-      memberships.where(active: true).count
-    end
-
-    def total_projects_with_access_count
-      project_permissions.count
-    end
-
-    def account_admin_organisations_count
-      memberships.joins(:role).where('roles.title' => ::Role::ACCOUNT_ADMIN_TITLE).count
-    end
-
     def should_be_recommended_for_deletion?
       !deleted? && memberships.where(active: true).none?
     end
@@ -267,7 +250,7 @@ module Admin
     end
 
     def project_permissions_with_details
-      project_permissions.includes(:project).joins(:project).order('projects.name')
+      project_permissions.includes(project: :organisation).joins(:project).order('projects.name')
     end
 
     private

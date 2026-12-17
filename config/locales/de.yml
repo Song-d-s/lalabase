@@ -422,20 +422,16 @@ de:
         assistant_on: An
         title: Organisationen
       show:
-        breadcrumb_organisations: Organisationen
         ai_status: KI-Status
         ai_on: aktiv
         ai_off: deaktiviert
         ai_routing_section: Genutzte KI
         ai_routing_chat: Chat
         ai_routing_search: Suche (Embeddings)
-        quota_section: KI-Kontingent (Override)
-        budget_label: "Monatsbudget (Credits) — leer = Standard"
-        buffer_label: "Kulanz-Puffer (Credits) — leer = Standard"
-        override_hint: "Leer lassen für den Systemstandard (Budget %{budget}, Puffer %{buffer} Credits). 0 = harte Grenze."
-        save: Speichern
-        consumption_section: Verbrauch (dieser Monat)
         history_section: Verbrauchshistorie
+        change_features: "Funktionen ändern"
+        ai_routing_about: "Chat und Suche können über verschiedene Anbieter laufen."
+        history_about: "Credits je Monat. Das Limit ist in jeder Zeile das heutige."
     system_settings:
       index:
         title: Systemeinstellungen

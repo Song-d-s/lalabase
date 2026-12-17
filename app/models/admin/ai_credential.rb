@@ -180,17 +180,9 @@ module Admin
       "#{access_token.first(3)}…#{access_token.last(4)}"
     end
 
-    # Statistics methods for the admin dashboard
+    # What the edit form shows beside the fields.
     def recent_usage_tokens(days = 30)
       ai_usages.recent(days).sum(:tokens_used)
-    end
-
-    def recent_usage_cost_cents(days = 30)
-      ai_usages.recent(days).sum(:cost_cents)
-    end
-
-    def recent_usage_count(days = 30)
-      ai_usages.recent(days).count
     end
 
     # Display names come from the ONE source on the runtime model (S1 facade
@@ -198,18 +190,6 @@ module Admin
     # phantom 'claude' key that no provider column value ever had.
     def provider_display_name
       ::AiCredential.provider_display_names[provider&.downcase] || provider&.capitalize
-    end
-
-    def usage_stats(days = 30)
-      count = recent_usage_count(days)
-      tokens = recent_usage_tokens(days)
-
-      {
-        total_requests: count,
-        total_tokens: tokens,
-        total_cost_cents: recent_usage_cost_cents(days),
-        average_tokens_per_request: count > 0 ? tokens / count : 0
-      }
     end
 
     # #test_connection lives in AiCredentialConnectivity. The google probe that

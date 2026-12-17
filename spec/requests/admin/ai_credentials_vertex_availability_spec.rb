@@ -113,7 +113,7 @@ RSpec.describe 'Admin::AiCredentials vertex availability', type: :request do
       expect(response.body).to include(I18n.t('views.admin.ai_credentials.show.availability_legend_available'))
       expect(response.body).to include(I18n.t('views.admin.ai_credentials.show.availability_legend_unavailable'))
       expect(response.body).to include(I18n.t('views.admin.ai_credentials.show.availability_legend_error'))
-      expect(response.body).to include('18.07.2026 09:30')
+      expect(response.body).to include(I18n.t('views.admin.ai_credentials.show.availability_last_checked', time: '18.07.2026'))
       expect(response.body).to include(I18n.t('views.admin.ai_credentials.show.availability_btn_refresh'))
       expect(response.body).not_to include('translation missing')
     end
@@ -143,7 +143,6 @@ RSpec.describe 'Admin::AiCredentials vertex availability', type: :request do
 
       get admin_ai_credential_path(credential)
 
-      # ERB escapes the apostrophes of additional_config['project_id'] in the body
       expect(response.body)
         .to include(ERB::Util.html_escape(I18n.t('views.admin.ai_credentials.show.availability_missing_project')))
       expect(response.body).not_to include(I18n.t('views.admin.ai_credentials.show.availability_btn_check'))

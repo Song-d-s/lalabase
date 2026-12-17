@@ -27,6 +27,25 @@ RSpec.describe 'Admin pages on the shared list', type: :system do
     find('.admin-directory tbody tr[data-id]', text: text)
   end
 
+  # Words of these cells that stand on two lines, broken in the middle.
+  def broken_words(selector)
+    page.evaluate_script(<<~JS, selector)
+      [...document.querySelectorAll(arguments[0])].flatMap((cell) => {
+        const texts = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT)
+        const broken = []
+        while (texts.nextNode()) {
+          for (const word of texts.currentNode.data.matchAll(/[^\s-]+/g)) {
+            const range = document.createRange()
+            range.setStart(texts.currentNode, word.index)
+            range.setEnd(texts.currentNode, word.index + word[0].length)
+            if (range.getClientRects().length > 1) broken.push(word[0])
+          }
+        }
+        return broken
+      })
+    JS
+  end
+
   it 'saves the one text of a persona that was edited and keeps the rest' do
     persona = create(:prompt_persona, organisation: nil, key: 'planning',
                                       labels: { 'de' => 'Planung', 'en' => 'Planning' },
@@ -143,6 +162,25 @@ RSpec.describe 'Admin pages on the shared list', type: :system do
     expect(typed.value).to eq('Typed and not saved')
   end
 
+  it 'finds a security event by its kind and shows it beside the list' do
+    nora = create(:user, email: 'nora@example.com')
+    create(:user_activity, :login_failed, user: nora, failure_reason: 'Invalid password')
+    create(:user_activity, :account_locked, user: nora)
+    visit_list security_admin_user_activities_path
+    expect(page).to have_css('tr[data-id]', count: 2)
+
+    find('#dir-filter-button').click
+    select 'Konto gesperrt', from: 'dir-filter-event'
+    expect(page).to have_css('tr[data-id]', count: 1)
+    row('Konto gesperrt').find('a').click
+
+    expect(page).to have_css('#dir-panel #dir-name', text: 'Konto gesperrt')
+    expect(page).to have_current_path(security_admin_user_activities_path)
+    within('#dir-panel') { click_link 'nora@example.com' }
+    expect(page).to have_css('.admin-sheet h1', text: nora.display_name)
+    expect(page).to have_current_path(admin_user_path(nora))
+  end
+
   it 'fits a phone' do
     create(:admin_ai_credential, name: 'a-name-without-any-place-to-break-it-on-a-narrow-screen', provider: 'openai')
     page.driver.browser.execute_cdp('Emulation.setDeviceMetricsOverride', width: 375, height: 812, deviceScaleFactor: 1, mobile: true)
@@ -154,6 +192,28 @@ RSpec.describe 'Admin pages on the shared list', type: :system do
       expect(page).to have_css('.admin-ui h1')
       expect(page.evaluate_script('document.documentElement.scrollWidth')).to eq(375), path
     end
+  ensure
+    page.driver.browser.execute_cdp('Emulation.clearDeviceMetricsOverride')
+  end
+
+  it 'fits a phone with the page of one record, and keeps the words of its tables whole' do
+    unbroken = 'a-name-without-any-place-to-break-it-on-a-narrow-screen'
+    organisation = create(:organisation, name: unbroken, ai_enabled: true)
+    credential = create(:admin_ai_credential, :google, name: unbroken)
+    package = create(:ai_package, :with_tiers, name: unbroken)
+    nora = create(:user, first_name: unbroken, email: "#{unbroken}@example.com")
+    project = ActsAsTenant.with_tenant(organisation) { create(:project, organisation: organisation, name: 'Relaunch') }
+    Admin::ProjectPermission.create!(user_id: nora.id, project_id: project.id, tickets_access: 'read_write', meetings_access: 'read_only')
+    event = create(:user_activity, :login_failed, :with_request_info, user: nora, organisation: organisation, failure_reason: 'Invalid password')
+    page.driver.browser.execute_cdp('Emulation.setDeviceMetricsOverride', width: 375, height: 812, deviceScaleFactor: 1, mobile: true)
+
+    [admin_organisation_path(organisation), admin_ai_credential_path(credential), admin_ai_package_path(package),
+     security_admin_user_activities_path, admin_user_activity_path(event), admin_user_path(nora)].each do |path|
+      visit path
+      expect(page).to have_css('.admin-ui :is(h1, #dir-name)')
+      expect(page.evaluate_script('document.documentElement.scrollWidth')).to eq(375), path
+    end
+    expect(broken_words('#user-permissions td')).to eq([])
   ensure
     page.driver.browser.execute_cdp('Emulation.clearDeviceMetricsOverride')
   end

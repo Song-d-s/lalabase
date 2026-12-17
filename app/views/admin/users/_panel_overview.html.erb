@@ -7,12 +7,7 @@
     <%= render 'admin/directory/switch', form: form, attribute: :active, id: 'user-active', label: t("#{scope}.active"),
                                          hint: t("#{scope}.active_hint"), saved: user.attribute_in_database(:active) %>
   </div>
-  <% if user.deletion_scheduled? %>
-    <p class="warn notice" id="user-deletion"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i><%= t("#{scope}.deletion", date: l(user.scheduled_deletion_at.to_date)) %></p>
-  <% end %>
-  <% if user.access_locked? %>
-    <p class="warn notice" id="user-locked"><i class="bi bi-lock" aria-hidden="true"></i><%= t("#{scope}.locked") %></p>
-  <% end %>
+  <%= render 'admin/users/account_notices', user: user %>
 </section>
 <section class="section">
   <h3><%= t("#{scope}.sign_in") %></h3>

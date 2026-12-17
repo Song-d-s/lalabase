@@ -7,15 +7,10 @@
   <% else %>
     <ul class="entries">
       <% memberships.each do |membership| %>
-        <% organisation = membership.organisation %>
-        <li>
-          <div>
-            <%= link_to organisation.name, admin_organisation_path(organisation), data: { turbo_frame: '_top' } %>
-            <small><%= membership_role_name(membership.role) %> · <%= t("#{scope}.membership_states.#{membership.active? ? 'active' : 'inactive'}") %></small>
-          </div>
+        <%= render layout: 'admin/users/membership', locals: { membership: membership } do %>
           <button type="submit" class="plain" form="user-remove-<%= membership.id %>"
-                  aria-label="<%= t("#{scope}.remove_from", organisation: organisation.name) %>"><%= t("#{scope}.remove") %></button>
-        </li>
+                  aria-label="<%= t("#{scope}.remove_from", organisation: membership.organisation.name) %>"><%= t("#{scope}.remove") %></button>
+        <% end %>
       <% end %>
     </ul>
   <% end %>

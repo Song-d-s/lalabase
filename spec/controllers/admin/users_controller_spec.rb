@@ -341,17 +341,6 @@ RSpec.describe Admin::UsersController, type: :controller do
       expect(assigns(:user)).to be_a(Admin::User)
       expect(assigns(:memberships)).to be_present
       expect(assigns(:project_permissions)).to be_present
-      expect(assigns(:user_stats)).to be_present
-    end
-
-    it 'calculates user statistics correctly' do
-      get :show, params: { id: show_test_user.id }
-
-      stats = assigns(:user_stats)
-      expect(stats[:total_organisations]).to eq(1)
-      expect(stats[:active_memberships]).to eq(1)
-      expect(stats[:total_projects_with_access]).to eq(1)
-      expect(stats[:member_since]).to eq(show_test_user.created_at)
     end
 
     it 'loads memberships with organisations and roles' do
@@ -379,7 +368,6 @@ RSpec.describe Admin::UsersController, type: :controller do
       expect(response).to have_http_status(:success)
       expect(assigns(:memberships)).to be_empty
       expect(assigns(:project_permissions)).to be_empty
-      expect(assigns(:user_stats)[:total_organisations]).to eq(0)
     end
 
     it 'returns 404 for non-existent user' do
@@ -402,13 +390,11 @@ RSpec.describe Admin::UsersController, type: :controller do
         end
       end
 
-      it 'counts all organisations and memberships correctly' do
+      it 'lists the inactive membership and its project as well' do
         get :show, params: { id: show_test_user.id }
 
-        stats = assigns(:user_stats)
-        expect(stats[:total_organisations]).to eq(2)
-        expect(stats[:active_memberships]).to eq(1) # Only one active membership
-        expect(stats[:total_projects_with_access]).to eq(2)
+        expect(assigns(:memberships).map(&:active)).to contain_exactly(true, false)
+        expect(assigns(:project_permissions).size).to eq(2)
       end
 
       it 'orders memberships by organisation name' do

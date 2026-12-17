@@ -119,13 +119,13 @@
   .dir-compact { display: block; color: var(--dir-muted); font-size: 12px; font-weight: 425; line-height: 1.5; margin-top: 3px; letter-spacing: 0; }
 }
 @container (max-width: 28rem) {
-  .dir-statistics summary span, .dir-statistics summary .bi-chevron-down, .dir-title .primary span { display: none; }
+  .dir-statistics summary span, .dir-statistics summary .bi-chevron-down, .dir-title :is(.primary, .dir-tool) span { display: none; }
   .dir-pages { font-size: 12px; }
   .dir-pages nav button { min-width: 28px; }
 }
 
 .dir-intro { max-width: 70ch; padding-top: 10px; color: var(--dir-muted); }
-.dir-intro p + p { margin-top: 6px; }
+.dir-intro p + p, .admin-ui .dir-intro p + .warn:not([hidden]) { margin-top: 6px; }
 .dir-intro a { text-decoration: underline; text-underline-offset: 3px; }
 .dir-intro strong { color: rgb(var(--cream-900)); font-weight: 580; }
 
@@ -198,19 +198,10 @@
   .dir-list tr:has([aria-expanded="true"]) { outline: 2px solid Highlight; outline-offset: -2px; }
 }
 
-/* The users: their columns and the organisations of one. */
+/* The users: their columns. */
 .dir-list [data-column="organisations"] { width: 24%; }
 .dir-list [data-column="status"] { width: 20%; }
 .dir-list [data-column="seen"] { white-space: nowrap; }
-.dir-panel .entries li {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0;
-  border-bottom: 1px solid var(--dir-line); font-size: 14px;
-}
-.dir-panel .entries li:first-child { padding-top: 0; }
-.dir-panel .entries li:last-child { border-bottom: 0; }
-.dir-panel .entries a { font-weight: 560; }
-.dir-panel .entries small { display: block; color: var(--dir-muted); font-size: 12px; margin-top: 2px; }
-.dir-panel .entries button { margin-right: -10px; }
 
 /* The organisations: their columns and the AI quota. */
 .dir-list [data-column="members"] { width: 14%; padding-right: clamp(16px, 4cqi, 64px); text-align: right; }
@@ -222,12 +213,7 @@
   .dir-list [data-column="features"] { min-width: 142px; }
 }
 #dir-section-quota .section + .section { margin-top: 22px; }
-.dir-panel .budget { display: flex; gap: 12px; margin: 15px 0 9px; }
-#org-limit { margin-top: 14px; font-size: 13px; font-weight: 600; }
-#org-usage { font-size: 13px; margin-top: 14px; }
-#org-meter { height: 7px; background: var(--dir-soft); border-radius: 5px; overflow: hidden; margin: 10px 0; }
-#org-meter i { display: block; height: 7px; background: var(--dir-green); border-radius: 5px; }
-#org-meter.full i { background: var(--dir-attention); }
+.dir-panel :is(.budget, .usage) { margin-top: 15px; }
 #org-history { margin: 24px 0 15px; border-top: 1px solid var(--dir-line); padding-top: 15px; }
 #org-history summary { cursor: pointer; font-size: 13px; font-weight: 560; padding-block: 6px; }
 

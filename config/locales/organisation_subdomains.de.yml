@@ -26,7 +26,6 @@ de:
         none: "Die Organisation hat keine eigene Subdomain, ihre Seiten liegen unter %{host}."
         label: Subdomain
         hint: "Leer lassen entfernt die Subdomain. Ein alter Name bleibt %{days} Tage für diese Organisation reserviert und leitet so lange auf die neue Adresse weiter."
-        save: Speichern
         held_title: Reservierte alte Namen
         held_until: "%{host}, reserviert bis %{date}"
         "off": "Subdomains für Organisationen sind auf dieser Instanz ausgeschaltet (LALABASE_TENANT_DOMAIN ist nicht gesetzt)."

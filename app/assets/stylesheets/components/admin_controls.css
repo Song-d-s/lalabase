@@ -86,6 +86,25 @@ html:has(.admin-ui), body:has(.admin-ui) { background: rgb(var(--white)); }
 .admin-ui .details dd { font-weight: 510; text-align: right; }
 .admin-ui .details dt { color: var(--dir-muted); }
 
+/* What belongs to a record, one per line: its name, a small line below it, an action at the end. */
+.admin-ui .entries li {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0;
+  border-bottom: 1px solid var(--dir-line); font-size: 14px;
+}
+.admin-ui .entries li:first-child { padding-top: 0; }
+.admin-ui .entries li:last-child { border-bottom: 0; }
+.admin-ui .entries a { font-weight: 560; }
+.admin-ui .entries small { display: block; color: var(--dir-muted); font-size: 12px; margin-top: 2px; }
+.admin-ui .entries button { margin-right: -10px; }
+
+/* The AI quota of an organisation, in its panel and on its page. */
+.admin-ui .budget { display: flex; gap: 12px; margin-bottom: 9px; }
+#org-limit { margin-top: 14px; font-size: 13px; font-weight: 600; }
+#org-usage { font-size: 13px; }
+#org-meter { height: 7px; background: var(--dir-soft); border-radius: 5px; overflow: hidden; margin: 10px 0; }
+#org-meter i { display: block; height: 7px; background: var(--dir-green); border-radius: 5px; }
+#org-meter.full i { background: var(--dir-attention); }
+
 @media (min-width: 1000px) {
   .admin-ui { width: 96%; }
 }
