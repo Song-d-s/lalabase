@@ -112,9 +112,11 @@ module Pageable
 
     respond_to do |format|
       format.turbo_stream do
-        render turbo_stream: [
-          turbo_stream.replace(frame_id, partial: partial_path, locals: combined_locals)
-        ]
+        streams = [turbo_stream.replace(frame_id, partial: partial_path, locals: combined_locals)]
+        # A redirect notice rides in the session; without this stream the
+        # list answer never renders it and it surfaces on a later refresh.
+        streams << turbo_stream.update('flash', partial: 'layouts/flash') if flash.any?
+        render turbo_stream: streams
       end
       format.html { render :index }
     end
