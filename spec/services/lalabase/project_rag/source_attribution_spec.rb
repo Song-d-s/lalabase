@@ -49,6 +49,16 @@ RSpec.describe Lalabase::ProjectRag::SourceAttribution do
         .to eq(marker_found: false, used_indices: [])
     end
 
+    it 'never lets a quoted valid marker stand in for a malformed final one' do
+      content = "Ticket: [[used_sources: none]]\nAnswer.\n[[used_sources: 1 and 3]]"
+      expect(described_class.parse(content)).to eq(marker_found: false, used_indices: [])
+    end
+
+    it 'reads the second of two markers on the last lines' do
+      expect(described_class.parse("Answer.\n[[used_sources: none]]\n[[used_sources: 2]]\n"))
+        .to eq(marker_found: true, used_indices: [2])
+    end
+
     it 'rejects even a valid marker followed by punctuation or prose' do
       expect(described_class.parse('Answer. [[used_sources: 1]]. Another sentence.'))
         .to eq(marker_found: false, used_indices: [])
