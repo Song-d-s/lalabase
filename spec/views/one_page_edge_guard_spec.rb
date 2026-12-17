@@ -171,12 +171,19 @@ RSpec.describe 'one page edge guard' do
     end
 
     it 'belongs to the content area, and to nothing inside it' do
-      area_blocks = css_blocks(layout_css, 'main:has(.layout)')
+      area_blocks = css_blocks(layout_css, 'main.page-surface')
 
       expect(area_blocks).not_to be_empty, <<~MSG
-        No rule for the content area of a list-and-lane page found at all. If
-        the selector changed, point this assertion at the new one instead of
-        letting it pass on an empty list.
+        No rule for the content area found at all. If the selector changed,
+        point this assertion at the new one instead of letting it pass on an
+        empty list.
+      MSG
+
+      layout = File.read(Rails.root.join('app/views/layouts/application.html.erb'))
+      expect(layout[/<main class="([^"]*)"/, 1].to_s.split).to include('page-surface'), <<~MSG
+        The layout's <main> has to name `page-surface` for every page. Until
+        2026-12-17 a page got the tone by holding a list or a lane, or by its
+        area, and every other page stood on the sidebar's tone.
       MSG
 
       expect(area_blocks.join).to match(/background\s*:/), <<~MSG

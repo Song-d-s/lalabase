@@ -280,9 +280,11 @@
 
     <div class="mobile-app-screen">
     <%= render 'layouts/mobile_header' if mobile_shell? %>
+    <%# page-surface (layout.css): every page stands on the content tone, the sidebar on
+        the tone of the frame. No page brings a ground of its own. %>
     <%# Animate the assistant offset and theme. Animating min-height during a
         resize briefly adds a scrollbar and shifts the list sideways. %>
-    <main class="content-compact relative lg:ms-64 transition-[margin-inline-start,background-color] duration-500 ease-in-out px-4 lg:px-6 py-4 bg-cream-100<%= ' management-page' if mode == :management %>">
+    <main class="page-surface content-compact relative lg:ms-64 transition-[margin-inline-start,background-color] duration-500 ease-in-out px-4 lg:px-6 py-4">
 
       <div class="flex flex-col gap-4 lg:gap-6 mx-auto mb-6">
 
