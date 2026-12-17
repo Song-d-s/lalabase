@@ -18,4 +18,12 @@ RSpec.describe Admin::MomentHelper, type: :helper do
 
     expect(helper.admin_moment(moment)).to eq(I18n.l(moment.to_date))
   end
+
+  it 'keeps the second of a moment in a row in its title' do
+    moment = 3.days.ago
+    span = Nokogiri::HTML.fragment(helper.admin_moment_tag(moment)).at_css('span')
+
+    expect(span.text).to eq(I18n.l(moment.to_date))
+    expect(span['title']).to eq(helper.admin_timestamp(moment))
+  end
 end

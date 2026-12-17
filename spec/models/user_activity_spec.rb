@@ -721,6 +721,32 @@ RSpec.describe UserActivity, type: :model do
     end
   end
 
+  # The operator's list of the security events and its export read this one list.
+  describe 'the security events' do
+    it 'are the failed and locked sign-ins, what looked suspicious and the tokens made and deleted' do
+      expect(described_class::SECURITY_EVENT_ACTIONS)
+        .to match_array(%w[login_failed account_locked suspicious_activity api_token_created api_token_deleted])
+    end
+
+    described_class::SECURITY_EVENT_ACTIONS.each do |action|
+      it "counts #{action}" do
+        activity = create(:user_activity, user: user, organisation: organisation, action: action)
+
+        expect(activity).to be_security_event
+        expect(described_class.security_events).to contain_exactly(activity)
+      end
+    end
+
+    (described_class::ACTIONS.values - described_class::SECURITY_EVENT_ACTIONS).each do |action|
+      it "leaves #{action} out" do
+        activity = create(:user_activity, user: user, organisation: organisation, action: action)
+
+        expect(activity).not_to be_security_event
+        expect(described_class.security_events).to be_empty
+      end
+    end
+  end
+
   describe '#critical?' do
     it 'is true for account_locked' do
       activity = build(:user_activity, :account_locked, user: user, organisation: organisation)

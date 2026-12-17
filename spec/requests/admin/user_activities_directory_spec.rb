@@ -83,6 +83,31 @@ RSpec.describe 'Admin activities directory', :ci_guard, type: :request do
       end
     end
 
+    it 'starts on the first moment of its first day' do
+      travel_to Time.zone.local(2026, 3, 20, 12)
+      activity(:login, created_at: Time.zone.local(2026, 3, 9, 23, 30))
+      wanted = activity(:login, created_at: Time.zone.local(2026, 3, 10, 0, 30))
+
+      get admin_user_activities_path, params: { date_from: '2026-03-10' }
+
+      expect(listed).to eq([wanted.id])
+    end
+
+    # The search is a part of a text, not a pattern: a per cent sign is one.
+    it 'finds a wildcard as a character, not as everything' do
+      activity(:login, ip_address: '10.0.0.1')
+
+      get admin_user_activities_path, params: { search: '%' }
+
+      expect(listed).to be_empty
+    end
+
+    it 'sends a list narrowed to one user to the list of that user, with the rest of its narrowing' do
+      get admin_user_activities_path, params: { user_id: ada.id, status: 'failed' }
+
+      expect(response).to redirect_to(admin_user_user_activities_path(ada, status: 'failed'))
+    end
+
     it 'finds by the category' do
       activity(:login)
       wanted = activity(:role_assigned)
@@ -131,6 +156,18 @@ RSpec.describe 'Admin activities directory', :ci_guard, type: :request do
       second = Nokogiri::HTML(response.body).css('tbody tr[data-id]').pluck('data-id')
       expect(second.size).to eq(1)
       expect(first).not_to include(*second)
+    end
+
+    it 'names the five who did most, the most first' do
+      people = Array.new(6) { |index| create(:user, email: "p#{index}@example.com") }
+      UserActivity.insert_all!(people.each_with_index.flat_map do |person, index|
+        Array.new(index + 1) { { user_id: person.id, action: 'login', category: 'auth', status: 'success', created_at: 1.hour.ago } }
+      end)
+
+      get admin_user_activities_path
+
+      named = page.css('.distribution a').pluck('href')
+      expect(named).to eq(people.drop(1).reverse.map { |person| admin_user_user_activities_path(person) })
     end
 
     it 'counts the day and names who did most in the last days' do

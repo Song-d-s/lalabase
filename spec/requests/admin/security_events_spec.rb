@@ -46,6 +46,29 @@ RSpec.describe 'Admin security events', :ci_guard, type: :request do
       expect(rows.last['data-search']).to include('nora@example.com', '10.0.0.1')
     end
 
+    it 'holds the newest hundred' do
+      failed_logins(user, Admin::UserActivitiesController::NEWEST + 1)
+      oldest = UserActivity.order(:created_at).first
+
+      get security_admin_user_activities_path
+
+      listed = page.css('tbody tr[data-id]').pluck('data-id')
+      expect(listed.size).to eq(Admin::UserActivitiesController::NEWEST)
+      expect(listed).not_to include(oldest.id)
+    end
+
+    it 'marks what somebody has to look at, and not a wrong password' do
+      event(:login_failed)
+      event(:account_locked)
+      event(:suspicious_activity)
+
+      get security_admin_user_activities_path
+
+      tones = page.css('td[data-column="event"]').to_h { |cell| [cell.text, cell['class']] }
+      expect(tones).to eq('Fehlgeschlagene Anmeldung' => nil, 'Konto gesperrt' => 'dir-attention',
+                          I18n.t('admin.user_activities.events.suspicious_activity') => 'dir-attention')
+    end
+
     it 'offers the events the list holds as its filter' do
       event(:login_failed)
       event(:suspicious_activity)
