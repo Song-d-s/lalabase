@@ -47,6 +47,21 @@ RSpec.describe 'Admin::Users#destroy_membership', :ci_guard, type: :request do
     expect(member.reload.deletion_recommended).to be(true)
   end
 
+  it 'says that the account was flagged for review only when no membership is left' do
+    join_as_admin(account_admin)
+    last = join(member)
+    remove(last)
+    expect(flash[:notice]).to end_with(I18n.t('flash.admin.users.deletion_recommended'))
+
+    still_elsewhere = create(:user)
+    elsewhere = create(:organisation)
+    ActsAsTenant.with_tenant(elsewhere) { create(:membership, user: still_elsewhere, organisation: elsewhere) }
+    remove(join(still_elsewhere))
+    expect(flash[:notice]).to include(still_elsewhere.email)
+    expect(flash[:notice]).not_to include(I18n.t('flash.admin.users.deletion_recommended').strip)
+    expect(still_elsewhere.reload.deletion_recommended).to be(false)
+  end
+
   it 'removes an account admin while another active one remains' do
     membership = join_as_admin(account_admin)
     join_as_admin(member)
