@@ -172,6 +172,8 @@ else
   pin 'controllers/account_return_controller', to: 'controllers/account_return_controller.js'
   pin 'controllers/admin_ai_credential_preset_controller', to: 'controllers/admin_ai_credential_preset_controller.js'
   pin 'controllers/admin_ai_credential_token_field_controller', to: 'controllers/admin_ai_credential_token_field_controller.js'
+  pin 'controllers/admin_organisation_list_controller', to: 'controllers/admin_organisation_list_controller.js'
+  pin 'controllers/admin_organisations_controller', to: 'controllers/admin_organisations_controller.js'
   pin 'controllers/admin_user_delete_modal_controller', to: 'controllers/admin_user_delete_modal_controller.js'
   pin 'controllers/admin_user_form_controller', to: 'controllers/admin_user_form_controller.js'
   pin 'controllers/ai_configuration_fields_controller', to: 'controllers/ai_configuration_fields_controller.js'

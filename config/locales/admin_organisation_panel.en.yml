@@ -1,0 +1,46 @@
+en:
+  admin:
+    organisations:
+      panel:
+        since: "Since %{date}"
+        close: Close sidebar
+        overview: Overview
+        quota: AI quota
+        features: Features
+        hints:
+          imports: Import data from CodebaseHQ
+          code: Index connected repositories
+          assistant: Enable the AI assistant for members
+        chat: Chat AI
+        access: Access
+        sources:
+          byok: Own key
+          package: Package
+          system: System
+          none: No access
+        provider: Provider
+        model: Model
+        tier: Tier
+        unavailable: This AI connection is unavailable for chat.
+        details: Full details and subdomain
+        saved: Saved
+        revert: Discard
+      panel_quota:
+        usage: "Usage in %{month}"
+        used: "Currently %{used} of %{limit} credits"
+        disabled: AI is disabled for this organisation.
+        exhausted: Monthly limit reached.
+        in_buffer: "%{remaining} credits left in the buffer."
+        remaining: "%{remaining} credits remaining, including the buffer."
+        monthly_limit: Monthly limit
+        budget: Budget
+        buffer: Buffer
+        standard: "Default (%{value})"
+        hint: Leave a field blank to use the system default. Enter 0 to set that amount to zero.
+        limit: "Total limit · %{limit} credits"
+        pending: "After saving · %{limit} credits"
+        invalid: Enter whole numbers of 0 or more for the budget and buffer.
+        history: Previous months
+        credits:
+          one: "%{value} credit"
+          other: "%{value} credits"

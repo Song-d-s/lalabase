@@ -1,0 +1,10 @@
+<% panel = turbo_frame_tag 'admin_organisation_panel' do %>
+  <%= render 'panel', organisation: @organisation, routing: @ai_routing, ledger: @ai_quota_ledger, saved: @saved %>
+<% end %>
+<% if turbo_frame_request? %>
+  <%= panel %>
+<% else %>
+  <%= render layout: 'workspace', locals: { standalone: true } do %>
+    <%= panel %>
+  <% end %>
+<% end %>

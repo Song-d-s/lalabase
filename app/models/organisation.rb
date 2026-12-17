@@ -228,6 +228,29 @@ class Organisation < ApplicationRecord
   # Validations
   validates :name, presence: true, uniqueness: true
   validate :meeting_inbox_project_usable, if: :meeting_inbox_project_id_changed?
+
+  # Only the operator forms write quota overrides. A blank restores the
+  # system default. Zero is an explicit limit and the upper bound is int4.
+  MAX_QUOTA_CREDITS = 2_147_483_647
+  ADMIN_QUOTA_FIELDS = %i[ai_quota_credits_override ai_quota_buffer_override].freeze
+  ADMIN_FEATURE_FLAGS = %i[data_import_enabled code_indexing_enabled assistant_enabled].freeze
+
+  # Only what a save changes is checked: a legacy value clamped by QuotaLedger
+  # must not block an unrelated change, whichever form sends it back unchanged.
+  ADMIN_QUOTA_FIELDS.each do |key|
+    validates key, on: :admin_settings, if: :"will_save_change_to_#{key}?", allow_nil: true,
+                   numericality: { only_integer: true, greater_than_or_equal_to: 0, less_than_or_equal_to: MAX_QUOTA_CREDITS }
+  end
+
+  validates_each(*ADMIN_FEATURE_FLAGS, on: :admin_settings) do |org, key, _value|
+    next unless org.public_send(:"will_save_change_to_#{key}?")
+
+    # Rails casts almost any non-empty string to true. A malformed checkbox
+    # must never enable a feature.
+    raw = org.read_attribute_before_type_cast(key)
+    org.errors.add(key, :invalid) unless %w[0 1 true false].include?(raw.to_s)
+  end
+
   # S1 honest facade: the org chat provider must be one the Factory can actually
   # build. Lazy `in:` (evaluated per validation) reads AiCredential.implemented_providers
   # so this allow-list can never drift from the Factory registry. Conditional

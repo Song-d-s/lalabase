@@ -1,0 +1,70 @@
+<% scope = 'admin.organisations.directory' %>
+<div class="org-tools">
+  <div class="org-search">
+    <i class="bi bi-search" aria-hidden="true"></i>
+    <input type="search" id="org-query" autocomplete="off" placeholder="<%= t("#{scope}.search") %>"
+           aria-label="<%= t("#{scope}.search") %>" data-action="input->admin-organisation-list#filter">
+  </div>
+  <details class="org-menu" data-action="toggle->admin-organisation-list#toggleMenu">
+    <summary class="org-tool" id="org-filter-button" aria-label="<%= t("#{scope}.filter") %>" title="<%= t("#{scope}.filter") %>">
+      <i class="bi bi-funnel" aria-hidden="true"></i>
+      <span><%= t("#{scope}.filter") %></span>
+    </summary>
+    <section class="org-pop" id="org-filters" data-action="change->admin-organisation-list#filter">
+      <h2 class="org-pop-head"><%= t("#{scope}.filter_title") %></h2>
+      <label class="field" for="org-source">
+        <span><%= organisation_column_label(:source) %></span>
+        <select id="org-source">
+          <option value=""><%= t("#{scope}.all_sources") %></option>
+          <% %i[byok package system none].each do |source| %>
+            <option value="<%= source %>"><%= organisation_access(source) %></option>
+          <% end %>
+          <option value="broken"><%= t("#{scope}.broken") %></option>
+        </select>
+      </label>
+      <label class="field" for="org-feature">
+        <span><%= t("#{scope}.active") %></span>
+        <select id="org-feature">
+          <option value=""><%= t("#{scope}.all_features") %></option>
+          <% organisation_feature_attributes.each_key do |key| %>
+            <option value="<%= key %>"><%= organisation_column_label(key) %></option>
+          <% end %>
+          <option value="none"><%= t("#{scope}.no_features") %></option>
+        </select>
+      </label>
+      <div class="org-pop-foot">
+        <button type="button" data-action="admin-organisation-list#resetFilters"><%= t("#{scope}.reset") %></button>
+        <button type="button" data-action="admin-organisation-list#closeMenu"><%= t("#{scope}.done") %></button>
+      </div>
+    </section>
+  </details>
+  <details class="org-menu" data-action="toggle->admin-organisation-list#toggleMenu">
+    <summary class="org-tool" id="org-columns-button" aria-label="<%= t("#{scope}.select_columns") %>" title="<%= t("#{scope}.select_columns") %>">
+      <i class="bi bi-layout-three-columns" aria-hidden="true"></i>
+      <span><%= t("#{scope}.select_columns") %></span>
+    </summary>
+    <section class="org-pop" id="org-columns" data-action="change->admin-organisation-list#changeColumns">
+      <h2 class="org-pop-head"><%= t("#{scope}.visible") %></h2>
+      <% organisation_columns.each do |key| %>
+        <label>
+          <%= tag.input type: 'checkbox', value: key, checked: organisation_default_column?(key), disabled: key == :name %>
+          <%= organisation_column_label(key) %>
+          <% if key == :name %>
+            <i class="bi bi-lock" aria-hidden="true"></i>
+          <% end %>
+        </label>
+      <% end %>
+      <div class="org-pop-foot">
+        <button type="button" data-action="admin-organisation-list#resetColumns"><%= t("#{scope}.default") %></button>
+        <button type="button" data-action="admin-organisation-list#closeMenu"><%= t("#{scope}.done") %></button>
+      </div>
+    </section>
+  </details>
+</div>
+<div class="org-filters-active">
+  <% %w[source feature].each do |key| %>
+    <button type="button" data-clear="<%= key %>" hidden data-action="admin-organisation-list#clear">
+      <span></span><i class="bi bi-x" aria-hidden="true"></i>
+    </button>
+  <% end %>
+</div>

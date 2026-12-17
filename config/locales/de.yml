@@ -446,45 +446,17 @@ de:
       prompt_personas_desc: Prompt-Personas verwalten
     organisations:
       ai_routing:
-        source_package: Paket
-        source_byok: Eigene Credentials
-        source_system: System-Credentials
-        source_none: Kein Credential
         broken_hint: Dieses Credential kann Chat nicht bedienen (deaktiviert, falscher Zweck oder kein Endpunkt) — Aufrufe schlagen fehl.
         model_default: Standardmodell des Anbieters
       index:
-        ago: "%{time} her"
-        description: Verwaltung aller Organisationen im System
         no_organisations: Keine Organisationen vorhanden
         data_import_off: Aus
         data_import_on: An
-        toggle_data_import: Umschalten
-        toggle_data_import_confirm: "Datenimport für %{name} umschalten?"
         code_indexing_off: Aus
         code_indexing_on: An
-        toggle_code_indexing: Umschalten
-        toggle_code_indexing_confirm: "Code-Indexierung für %{name} umschalten?"
         assistant_off: Aus
         assistant_on: An
-        toggle_assistant: Umschalten
-        toggle_assistant_confirm: "Assistent für %{name} umschalten?"
-        stats:
-          costs_30d: Kosten (30d)
-          own_credentials: Eigene Credentials
-          routing_split: "Paket: %{package} · System: %{system}"
-          tokens_30d: Token (30d)
-          total: Gesamt
-        table:
-          ai_routing: Genutzte KI
-          created: Erstellt
-          members: Mitglieder
-          data_import: Datenimport
-          assistant: Assistent
-          organisation: Organisation
-          code_indexing: Code-Index
-        table_title: Alle Organisationen
         title: Organisationen
-        details: Kontingent
       show:
         breadcrumb_organisations: Organisationen
         ai_status: KI-Status

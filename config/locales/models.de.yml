@@ -43,6 +43,11 @@ de:
         glossary_term: "Begriff"
         origin: "Herkunft"
       organisation:
+        ai_quota_credits_override: "Monatsbudget"
+        ai_quota_buffer_override: "Puffer"
+        data_import_enabled: "Datenimport"
+        code_indexing_enabled: "Code-Index"
+        assistant_enabled: "Assistent"
         meeting_inbox_project_id: "Eingangsprojekt"
       person:
         user: "Mitglied"

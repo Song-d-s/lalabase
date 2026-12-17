@@ -1,0 +1,46 @@
+de:
+  admin:
+    organisations:
+      panel:
+        since: "Seit %{date}"
+        close: Seitenleiste schließen
+        overview: Übersicht
+        quota: KI-Kontingent
+        features: Funktionen
+        hints:
+          imports: Daten aus CodebaseHQ importieren
+          code: Verbundene Repositories indexieren
+          assistant: KI-Assistenten für Mitglieder freigeben
+        chat: KI für den Chat
+        access: Zugang
+        sources:
+          byok: Eigener Schlüssel
+          package: Paket
+          system: System
+          none: Kein Zugang
+        provider: Anbieter
+        model: Modell
+        tier: Stufe
+        unavailable: Dieser KI-Zugang ist für den Chat nicht verfügbar.
+        details: Alle Details und Subdomain
+        saved: Gespeichert
+        revert: Verwerfen
+      panel_quota:
+        usage: "Verbrauch im %{month}"
+        used: "Aktuell %{used} von %{limit} Credits"
+        disabled: Die KI ist für diese Organisation deaktiviert.
+        exhausted: Monatslimit erreicht.
+        in_buffer: "Noch %{remaining} Credits im Puffer."
+        remaining: "Noch %{remaining} Credits einschließlich Puffer."
+        monthly_limit: Monatliches Limit
+        budget: Budget
+        buffer: Puffer
+        standard: "Standard (%{value})"
+        hint: Leere Felder übernehmen den Systemstandard. Mit 0 setzt du den jeweiligen Anteil auf null.
+        limit: "Gesamtlimit · %{limit} Credits"
+        pending: "Nach dem Speichern · %{limit} Credits"
+        invalid: Bitte gib für Budget und Puffer gültige ganze Zahlen ab 0 ein.
+        history: Verbrauch der Vormonate
+        credits:
+          one: "%{value} Credit"
+          other: "%{value} Credits"

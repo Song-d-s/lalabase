@@ -2,22 +2,15 @@
 
 module Admin
   class OrganisationsController < Admin::ApplicationController
-    # before_action :check_permission
+    before_action :load_organisation, only: %i[show update panel update_settings]
 
     def index
-      # No :ai_usages preload — the index view doesn't read it, and since S3 writes an
-      # ai_usages row per AI action, preloading ALL of them for ALL orgs would grow
-      # unbounded. The per-provider stats below come from their own aggregate query.
-      #
-      # The package chain IS preloaded: the "genutzte KI" column resolves the rung
-      # per row, which without it is three queries per org (package → tiers →
-      # credential) — the N+1 lesson from #368, on a page that lists every org.
+      # Only totals are needed for memberships and usage. Preload the package
+      # chain so resolving the chat provider costs no extra queries per row.
       @organisations = Admin::Organisation
-                       .includes(:memberships, ai_package: { tiers: :chat_credential })
-                       .order(:created_at)
-      # Resolved ONCE per org and reused by the rows AND the stats card, so the
-      # number in the card and the badge in the row can never tell different
-      # stories about the same organisation.
+                       .includes(ai_package: { tiers: :chat_credential })
+                       .order(:created_at, :id)
+      @member_counts = Admin::Membership.group(:organisation_id).count
       @ai_routing_by_org_id = @organisations.index_by(&:id)
                                             .transform_values { |org| Admin::AiRoutingSummary.for(org) }
       @ai_stats = build_ai_stats
@@ -25,34 +18,34 @@ module Admin
 
     # GET /admin/organisations/:id
     # KI-Kontingent-Pflege (S3): per-org budget/buffer overrides + Nachweis-Historie.
-    # Loads the PLAIN ::Organisation (the tenant ROOT is tenant-independent, like
-    # ::Account) so ai_quota_ledger + AiUsage.quota_counted work unchanged here.
     def show
-      @organisation = ::Organisation.find(params[:id])
-      # ONE ledger for both quota partials, same reason the customer-facing usage page
-      # builds one: each partial otherwise creates its own, and each of those re-runs
-      # the monthly consumption sum plus two uncached SystemSetting reads. This is the
-      # only other page in the app that renders both — the admin twin of a defect fixed
-      # on the tenant side is the classic way half a fix ships.
-      @ai_quota_ledger = @organisation.ai_quota_ledger
       load_ai_routing
+    end
+
+    def panel
+      render_panel
+    end
+
+    def update_settings
+      # Only the fields the operator edited are submitted by the panel.
+      # Replaying a save must never invert a switch.
+      fields = ::Organisation::ADMIN_QUOTA_FIELDS + ::Organisation::ADMIN_FEATURE_FLAGS
+      @saved = save_settings(params.expect(organisation: fields))
+      if @saved && !turbo_frame_request?
+        redirect_to admin_organisations_path, notice: t('admin.organisations.directory.saved', name: @organisation.name)
+      else
+        render_panel(status: @saved ? :ok : :unprocessable_content)
+      end
     end
 
     # PATCH /admin/organisations/:id
     def update
-      @organisation = ::Organisation.find(params[:id])
-      # Compare the HARD LIMIT (budget + buffer), not just the budget: raising ONLY
-      # the buffer also un-gates the org, so it must trigger the resume too.
-      old_hard_limit = @organisation.ai_quota_ledger.hard_limit
-
-      if @organisation.update(quota_params)
-        # Resume hook (decision 5A): a RAISED effective limit re-drives paused embeddings.
-        AiQuotaResumeJob.perform_later(@organisation) if @organisation.ai_quota_ledger.hard_limit > old_hard_limit
+      if save_settings(params.require(:organisation).permit(*::Organisation::ADMIN_QUOTA_FIELDS))
         redirect_to admin_organisation_path(@organisation),
                     notice: t('flash.admin.organisations.quota_updated', name: @organisation.name)
       else
         load_ai_routing
-        render :show, status: :unprocessable_entity
+        render :show, status: :unprocessable_content
       end
     end
 
@@ -106,6 +99,41 @@ module Admin
 
     private
 
+    # The tenant root itself is independent of tenant scoping. Both views use
+    # its ledger for the consumption bar and history to share one set of reads.
+    def load_organisation
+      @organisation = ::Organisation.find(params[:id])
+      @ai_quota_ledger = @organisation.ai_quota_ledger
+    end
+
+    def render_panel(status: :ok)
+      @ai_routing = Admin::AiRoutingSummary.for(@organisation)
+      render :panel, formats: [:html], layout: !turbo_frame_request?, status: status
+    end
+
+    def save_settings(attributes)
+      # Keep the effective budget and buffer on validation failure. Only the
+      # form should display the rejected values, never the consumption bar.
+      old_hard_limit = @ai_quota_ledger.hard_limit
+      @organisation.assign_attributes(attributes)
+      return false unless settings_valid?(attributes.keys)
+
+      @organisation.save!(validate: false)
+      @ai_quota_ledger = @organisation.ai_quota_ledger
+      # Raising just the buffer also lets paused embeddings resume.
+      AiQuotaResumeJob.perform_later(@organisation) if @ai_quota_ledger.hard_limit > old_hard_limit
+      true
+    end
+
+    # Only what the operator sends is checked. A stored value these forms never
+    # write (an embedding provider that left the registry) is the organisation's
+    # own setting to fix and must not refuse a switch or an override.
+    def settings_valid?(keys)
+      @organisation.validate(:admin_settings)
+      (@organisation.errors.attribute_names - keys.map(&:to_sym)).each { |name| @organisation.errors.delete(name) }
+      @organisation.errors.empty?
+    end
+
     # The two lanes the detail page states about this org. They are asked
     # SEPARATELY because they route separately: chat resolves package rung >
     # BYOK > system credential, while the search lane must name the space that
@@ -116,16 +144,8 @@ module Admin
       @disclosure = ::Lalabase::Llm::Factory.routing_disclosure(@organisation)
     end
 
-    # Only the quota overrides are editable here (blank field → nil → SystemSetting
-    # default; "0" → a hard cap). Nothing else about the org is admin-editable.
-    def quota_params
-      params.require(:organisation).permit(:ai_quota_credits_override, :ai_quota_buffer_override)
-    end
-
     # Shared body of the per-org operator switches: flip the boolean, redirect back to
-    # the list, name the RESULTING state in the flash. The state label is read from the
-    # same index translations the column badge uses, so flash and badge can never tell
-    # different stories about the same organisation.
+    # the list, name the RESULTING state in the flash.
     def toggle_flag!(attribute, label_prefix:, flash_key:)
       organisation = Admin::Organisation.find(params[:id])
       predicate = :"#{attribute}?"
@@ -143,12 +163,8 @@ module Admin
     # with orgs on the plain system credential — two different recipients under
     # one number.
     def build_ai_stats
-      sources = @ai_routing_by_org_id.values.map(&:source)
       {
-        total_orgs: @organisations.count,
-        with_own_credentials: sources.count(:byok),
-        with_package: sources.count(:package),
-        using_system_credentials: sources.count(:system),
+        sources: @ai_routing_by_org_id.values.map(&:source).tally,
         total_usage_30d: Admin::AiUsage.recent(30).sum(:tokens_used),
         total_cost_30d: Admin::AiUsage.recent(30).sum(:cost_cents)
       }
