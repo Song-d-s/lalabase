@@ -366,11 +366,9 @@ module Admin
     # neither the row nor the panel shows, so the notice says it. The flag alone
     # does not tell: nothing clears it when the person joins again.
     def removal_notice(organisation)
-      if @user.deletion_recommended? && @user.memberships.none?(&:active?)
-        return t('admin.users.directory.removed_flagged', organisation: organisation.name)
-      end
-
-      t('admin.users.directory.removed', organisation: organisation.name)
+      flagged = @user.deletion_recommended? && @user.memberships.none?(&:active?)
+      key = flagged ? 'admin.users.directory.removed_flagged' : 'admin.users.directory.removed'
+      t(key, organisation: organisation.name)
     end
 
     # Only what this form writes is checked: an account with an old blank name
