@@ -572,10 +572,12 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
 
     it 'names exactly two other people without a rest and still credits the author among them' do
       group = started_by(ada, recipients: [ben, finn], title: 'Zu dritt', body: 'Hallo ihr zwei')
+      others = in_org { group.people.excluding(ben) }
       as(ben).get list_path(locale: 'de')
 
-      expect(row(group.id).css('.neo-user-avatar').map(&:text)).to eq([ada.initials, finn.initials])
-      expect(row(group.id).at_css('.people-row__sub').text.strip).to eq("#{ada.display_name} und #{finn.display_name}")
+      expect(others).to contain_exactly(ada, finn)
+      expect(row(group.id).css('.neo-user-avatar').map(&:text)).to eq(others.map(&:initials))
+      expect(row(group.id).at_css('.people-row__sub').text.strip).to eq(others.map(&:display_name).join(' und '))
       expect(last_line(group.id)).to eq('Ada Autorin: Hallo ihr zwei')
     end
 
