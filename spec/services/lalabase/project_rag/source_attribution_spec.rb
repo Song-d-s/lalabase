@@ -8,8 +8,13 @@ require 'rails_helper'
 # text ops with no model/DB — the whole mechanism's correctness rests on them.
 RSpec.describe Lalabase::ProjectRag::SourceAttribution do
   describe '.parse' do
-    it 'reads a full marker into the used indices' do
-      expect(described_class.parse('Answer.\n\n[[used_sources: 1, 3]]'))
+    it 'reads the indices from a marker at the very end' do
+      expect(described_class.parse("Answer.\n\n[[used_sources: 1, 3]]"))
+        .to eq(marker_found: true, used_indices: [1, 3])
+    end
+
+    it 'allows trailing whitespace and newlines after the final marker' do
+      expect(described_class.parse("Answer.\n[[used_sources: 1, 3]] \t\r\n\n"))
         .to eq(marker_found: true, used_indices: [1, 3])
     end
 
@@ -34,14 +39,25 @@ RSpec.describe Lalabase::ProjectRag::SourceAttribution do
         .to eq(marker_found: true, used_indices: [])
     end
 
-    it 'takes the LAST marker when several are present' do
-      expect(described_class.parse('[[used_sources: 1]] mid [[used_sources: 2, 4]]')[:used_indices])
-        .to eq([2, 4])
+    it 'applies final-wins when a ticket quote contains its own marker' do
+      content = "Ticket: [[used_sources: none]]\nAnswer.\n[[used_sources: 2, 4]]"
+      expect(described_class.parse(content)).to eq(marker_found: true, used_indices: [2, 4])
     end
 
-    it 'parses a marker even inside a code fence (last-wins still applies)' do
-      content = "```\n[[used_sources: 5]]\n```"
-      expect(described_class.parse(content)[:used_indices]).to eq([5])
+    it 'falls back to showing all sources when the only marker is inside a ticket quote' do
+      expect(described_class.parse("Ticket: [[used_sources: none]]\nAnswer."))
+        .to eq(marker_found: false, used_indices: [])
+    end
+
+    it 'rejects even a valid marker followed by punctuation or prose' do
+      expect(described_class.parse('Answer. [[used_sources: 1]]. Another sentence.'))
+        .to eq(marker_found: false, used_indices: [])
+    end
+
+    it 'applies final-wins inside a code fence only if the marker ends the string' do
+      content = "```\n[[used_sources: 5]]"
+      expect(described_class.parse(content)).to eq(marker_found: true, used_indices: [5])
+      expect(described_class.parse("#{content}\n```")).to eq(marker_found: false, used_indices: [])
     end
 
     it 'tolerates arbitrary whitespace inside the marker' do

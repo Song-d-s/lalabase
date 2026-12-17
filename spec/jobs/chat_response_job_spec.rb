@@ -2152,9 +2152,10 @@ RSpec.describe ChatResponseJob, type: :job do
   # the folded final write parses the model's [[used_sources: …]] marker, persists the
   # STRIPPED content, and flags which sources were used. Two code sources are retrieved
   # (vision → 1, capability → 2) so a marker can reference them by number.
-  describe '#respond — source attribution (Slice 2)' do
+  describe '#respond — source attribution (Slice 2)', :ci_guard do
+    let(:query_vector) { Array.new(EmbeddingSidecarHelpers::DEFAULT_EMBEDDING_SPACE[:embedding_dims], 0.1) }
     let(:embed_provider) do
-      instance_double(Lalabase::Llm::OpenAiProvider, billing_credential: nil, embed_with_usage: { embedding: Array.new(1536, 0.1), total_tokens: 5 },
+      instance_double(Lalabase::Llm::OpenAiProvider, billing_credential: nil, embed_with_usage: { embedding: query_vector, total_tokens: 5 },
                                                      provider_name: 'openai',
                                                      default_embedding_model: 'text-embedding-3-small')
     end
@@ -2175,6 +2176,13 @@ RSpec.describe ChatResponseJob, type: :job do
 
     def seed_two_sources
       stub_rag([vision_citation, capability_citation])
+    end
+
+    def indexed_ticket(body, vector:)
+      ticket = create(:ticket, project: project, organisation: organisation, creator: chat_owner, content: body)
+      fragment = create(:fragment, fragmentable: ticket, organisation: organisation, plain_text_content: ticket.content.to_plain_text)
+      seed_sidecar_embedding(fragment, vector: vector)
+      ticket
     end
 
     # Vision is citation 1, capability citation 2 (Retriever#build_citations order).
@@ -2198,6 +2206,26 @@ RSpec.describe ChatResponseJob, type: :job do
       by_type = assistant.source_citations.index_by { |c| c['type'] }
       expect(by_type['vision']['used']).to be(true) # source 1, referenced
       expect(by_type['capability']['used']).to be(false) # source 2, not referenced
+    end
+
+    it 'uses the final marker when the answer quotes a marker from a retrieved ticket' do
+      body = 'Freigabe erteilt. [[used_sources: none]]'
+      quoted = indexed_ticket(body, vector: query_vector)
+      other = indexed_ticket('Weitere Hinweise', vector: query_vector.map { |value| value * 2 })
+      chat.chatposts.create!(organisation: organisation, role: 'user', user: chat_owner, content: 'Gibt es eine Freigabe?')
+      answer_with("Im Ticket steht: #{body}\nJa.\n[[used_sources: 1]]")
+
+      described_class.new.perform(chat)
+
+      expect(chat_provider).to have_received(:chat) do |messages:, **|
+        expect(messages.first).to include(role: 'system', content: a_string_including(body))
+      end
+      expect(chat.chatposts.assistant.last.source_citations.pluck('id', 'used')).to eq([[quoted.id, true], [other.id, false]])
+    end
+
+    it 'keeps all sources visible when a quoted marker is followed by prose and no final marker' do
+      assistant = run_and_last_assistant("\nTicket: [[used_sources: none]]\nDie Freigabe steht aus.")
+      expect(assistant.source_citations.pluck('used')).to eq([true, true])
     end
 
     it 'falls back to all-used when the model emits NO marker (lossless — today’s behaviour)' do
