@@ -32,7 +32,7 @@
     The id lets read.turbo_stream.erb replace the row in the right list. %>
 <% organisation_id = conversation_organisation_id(conversation) %>
 <% names = conversation_row_names(people, organisation_id) %>
-<% name = conversation.title.presence || names.presence || t('views.organisations.conversations.shared.untitled') %>
+<% name = conversation_name(conversation, names: names) %>
 <% preview_time = last_message&.created_at || conversation.last_post_at %>
 <% stamp = l(preview_time, format: :stamp) %>
 <% mobile = viewport_mode == 'mobile' %>

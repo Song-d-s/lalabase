@@ -316,7 +316,7 @@ module ConversationsHelper
   def conversation_compact_time(time)
     return l(time, format: :clock) if time.today?
 
-    l(time.to_date, format: time.year == Date.current.year ? :short : :default)
+    person_short_date(time.to_date)
   end
 
   # What a list says of a message without a text: how many files it has, or that they
@@ -415,9 +415,9 @@ module ConversationsHelper
   end
 
   # What a conversation is called for its reader: its title, else the others
-  # who take part.
-  def conversation_name(conversation)
-    conversation.title.presence || conversation_people_names(conversation).presence ||
+  # who take part (or the names a list row already worked out for them).
+  def conversation_name(conversation, names: nil)
+    conversation.title.presence || (names || conversation_people_names(conversation)).presence ||
       t('views.organisations.conversations.shared.untitled')
   end
 

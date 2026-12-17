@@ -7,7 +7,7 @@ module Conversations
     attr_reader :pictured, :remaining
 
     def self.for_list(conversations, viewer:)
-      rows = conversations.to_h { |conversation| [conversation.id, new(conversation.people.excluding(viewer))] }
+      rows = conversations.to_h { |conversation| [conversation.id, new(conversation.people.reject { |person| person.id == viewer.id })] }
       # Keep each instance of an account read in several organisations.
       users = rows.values.flat_map(&:pictured)
       ActiveRecord::Associations::Preloader.new(records: users, associations: { avatar_attachment: :blob }).call
