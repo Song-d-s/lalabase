@@ -17,7 +17,7 @@ de:
           category: Kategorie
           user: Benutzer
           timestamp: Zeitpunkt
-          time_ago: "%{time} ago"
+          time_ago: "vor %{time}"
           organisation: Organisation
           ip_address: IP-Adresse
           description: Beschreibung
@@ -27,6 +27,11 @@ de:
           more_activities_in_session: Weitere Activities in dieser Session
           previous_activity: Vorherige Activity
           next_activity: Nächste Activity
+          title: Aktivitätsdetails
+          activity_id: Aktivitäts-ID
+          session_id: Sitzungs-ID
+          user_agent: Browser (User-Agent)
+          metadata: Metadaten
         user_activities:
           breadcrumb_admin: Admin
           breadcrumb_users: Benutzer
@@ -388,8 +393,6 @@ de:
       ticket_attribute_definitions:
         form:
           errors_prevent_save: "%{count} Fehler verhindert das Speichern:"
-          label_de_placeholder: z.B. Kundentyp
-          label_en_placeholder: z.B. Customer Type
           required_label: Pflichtfeld
           min_length_label: Min. Länge
           max_length_label: Max. Länge
@@ -438,6 +441,10 @@ de:
             priority_high: Hoch
             time_verbose: 2,50 Stunden (gesamt)
             subscriber_you: Du
+            time_compact: 2,50h
+            tag_bug: Bug
+            tag_frontend: Frontend
+            sample_text: Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod tempor invidunt ut labore et dolore magna aliquyam erat, sed diam voluptua. At vero eos et accusam et justo duo dolores et ea rebum. Stet clita kasd gubergren, no sea takimata sanctus est Lorem ipsum dolor sit amet.
   components:
     neo_activity_filter:
       add_filter: Filter
@@ -556,3 +563,8 @@ de:
           text_inactive: Aus
           title_deactivate: Mitteilungen deaktivieren
           title_activate: Mitteilungen aktivieren
+    neo_buttons:
+      edit: Bearbeiten
+      show_details: Details anzeigen
+    neo_time_session:
+      description_quoted: "„%{text}“"

@@ -139,6 +139,8 @@ en:
         # flip. A build does NOT help here — it would build the CONFIGURED space, which
         # in a roll-back is the very one being left behind (review finding F2).
         retired_target: "The target space is retired — every record has a vector there, but it is not in the search index. Affected: %{missing}. Reactivate before switching: rake \"embeddings:rollback[%{organisation_id},%{space_id}]\" does both in the right order."
+      create_signup:
+        default_organisation_name: "%{name}'s Organisation"
     # Deliberate near-duplication with save_time_session below (bulk wording here,
     # single-session wording there) — unify if a third billed-guard scope appears.
     time_session_group_assigner:
@@ -349,6 +351,7 @@ en:
     smart_folder_rule_factory:
       invalid_field: "Invalid field: %{field}"
       invalid_operator: "Invalid operator '%{operator}' for field '%{field}'. Valid operators: %{valid_operators}"
+      no_operators: none
     codebase_import:
       ticket_importer:
         import_file_required: "Import file is required"
@@ -357,11 +360,17 @@ en:
         status_mappings_required: "Status mappings are required"
         priority_mappings_required: "Priority mappings are required"
         no_ticket_data: "No ticket data found"
+        ticket_failed: 'Ticket %{number}: %{error}'
+        tags_failed: 'Tag import failed: %{error}'
       time_session_importer:
         import_file_required: "Import file is required"
         project_required: "Project is required"
         user_required: "User is required"
         no_time_session_data: "No time session data found"
+        group_name: Import group %{id}
+        group_description: 'Imported from CodebaseHQ (ID: %{id})'
+        default_description: Imported from CodebaseHQ
+        entry_failed: 'Time entry %{id}: %{error}'
       tag_import_result:
         new_tags_created: "%{count} new tags created"
         existing_tags_reused: "%{count} existing tags reused"
@@ -373,6 +382,21 @@ en:
       custom_attribute_mapping:
         unknown_action: "Unknown action for %{type} '%{name}': %{action}"
         target_blank: "Target value must not be empty for %{type}"
+      tag_import_service:
+        preparation_failed: 'Tag preparation failed: %{error}'
+        assignment_failed: 'Failed to assign tags to ticket #%{number}: %{error}'
+        finalization_failed: 'Tag tracking finalization failed: %{error}'
+        creation_failed: 'Bulk tag creation failed: %{error}'
+        tracking_failed: 'Tag tracking failed: %{error}'
+      upload_assignment:
+        timed_out: Upload assignment timed out after %{count} minutes
+        entry_outside: Archive entry outside the extraction directory
+        post_not_found: 'Post not found for update ID: %{id}'
+        file_not_found: 'Physical file not found: %{name}'
+      user_matcher:
+        same_email: Identical email address
+        same_domain: Same domain (%{domain})
+        similar_name: Similar name (%{name})
     # Why a run of the glossary extraction failed (K5b, one text per
     # GlossaryExtractionRun::ERROR_CODES), in the line about the last run above
     # the review list of the glossary.
@@ -402,6 +426,110 @@ en:
       unknown_language: "This language is not on offer."
       failed: "The translation did not work. The text is unchanged."
       throttled: "That was a lot of translations in a short time. Please wait a moment and try again."
+    filter_sentence:
+      lead: 'Only %{subject} '
+      bullet: "·"
+      me: me
+      and: and
+      or: or
+      nor: nor
+      not:
+        one: not %{nor}
+        other: neither %{nor}
+      clauses:
+        are: that are %{body}
+        have: that have %{body}
+        were: that were %{body}
+        waiting: that are %{body}
+        blocking: that are %{body}
+        whose: whose %{label} is %{body}
+        whose_not: whose %{label} is not %{body}
+      fields:
+        status:
+          phrase: "%{value}"
+        priority:
+          phrase: prioritised %{value}
+        assignee:
+          phrase: assigned to %{value}
+          not:
+            one: not assigned to %{any}
+            other: not assigned to %{any}
+        creator:
+          phrase: created by %{value}
+          not:
+            one: not created by %{any}
+            other: not created by %{any}
+        tag:
+          phrase: the label %{value}
+          not:
+            one: not the label %{nor}
+            other: neither the label %{nor}
+        created_at:
+          phrase: created %{value}
+          values:
+            today: today
+            yesterday: yesterday
+            last_7_days: in the last 7 days
+            last_30_days: in the last 30 days
+            this_week: this week
+            this_month: this month
+        updated_at:
+          phrase: changed %{value}
+          values:
+            today: today
+            yesterday: yesterday
+            last_7_days: in the last 7 days
+            last_30_days: in the last 30 days
+            this_week: this week
+            this_month: this month
+        due_date:
+          phrase: "%{value}"
+          values:
+            overdue: overdue
+            due_today: due today
+            due_this_week: due this week
+            due_next_7_days: due in the next 7 days
+        waiting:
+          phrase: waiting on an open ticket
+          not:
+            one: not waiting on an open ticket
+            other: not waiting on an open ticket
+        blocking:
+          phrase: holding up other tickets
+          not:
+            one: not holding up other tickets
+            other: not holding up other tickets
+    default_attributes:
+      status: Status
+      priority: Priority
+      due_date: Due date
+      status_options:
+        new: New
+        in_progress: In Progress
+        resolved: Resolved
+        closed: Closed
+        backlog: Backlog
+      priority_options:
+        low: Low
+        normal: Normal
+        high: High
+        urgent: Urgent
+    ticket_search:
+      smart_folder_not_found: The saved view was not found.
+    delete_account:
+      target_user_required: Target user is required
+      requester_required: Requester is required
+      source_required: Source is required
+      invalid_source: 'Invalid source: must be selfservice or backend'
+      reason_too_long: Reason is too long (maximum %{count} characters)
+      not_permitted: You do not have permission to delete this account
+      already_deleted: User is already deleted
+    remove_membership:
+      missing: Membership does not exist
+      not_permitted: You do not have permission to remove memberships from this organisation
+      own_membership: You cannot remove your own membership
+    customer_description:
+      fallback: Work carried out on the project
   jobs:
     ai_chat:
       unauthorized: "Sorry, the AI service is currently unavailable. Please try again later."

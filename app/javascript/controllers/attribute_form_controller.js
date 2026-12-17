@@ -226,7 +226,7 @@ export default class extends Controller {
                  name="ticket_attribute_definition[options][]"
                  value=""
                  class="flex-1 px-4 py-2 border-2 border-black rounded-lg focus:outline-none focus:ring-2 focus:ring-lime-400"
-                 placeholder="Option ${index + 1}">
+                 placeholder="${I18n.t('stimulus.attribute_form.option_placeholder', { number: index + 1 })}">
 
           <input type="color"
                  name="ticket_attribute_definition[option_colors][]"

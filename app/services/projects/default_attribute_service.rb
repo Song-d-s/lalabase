@@ -6,14 +6,21 @@ module Projects
     # same option to existing projects. Appended LAST in the seed on purpose: the first
     # status option is the de-facto default for new tickets (required select, no blank
     # prompt), and new tickets should start as "Neu", not parked in the backlog.
-    BACKLOG_STATUS_OPTION = {
-      'value' => 'backlog',
-      'labels' => { 'de' => 'Backlog', 'en' => 'Backlog' },
-      'color' => '#94A3B8',
-      'system_functions' => [SystemFunctions::Registry::IS_BACKLOG]
-    }.freeze
+    def self.backlog_status_option
+      {
+        'value' => 'backlog',
+        'labels' => labels('status_options.backlog'),
+        'color' => '#94A3B8',
+        'system_functions' => [SystemFunctions::Registry::IS_BACKLOG]
+      }
+    end
 
-    DUE_DATE_LABELS = { 'de' => 'Fälligkeit', 'en' => 'Due date' }.freeze
+    # A field and its options are stored with their label in every language the application
+    # speaks, so each member of the project reads their own. The words are in the locale files
+    # (services.default_attributes).
+    def self.labels(key)
+      I18n.available_locales.to_h { |locale| [locale.to_s, I18n.t("services.default_attributes.#{key}", locale: locale)] }
+    end
 
     # The first status option is the de-facto default for new tickets
     # (required select, no blank prompt). Named here — next to the options it
@@ -52,7 +59,7 @@ module Projects
       project.ticket_attribute_definitions.create!(
         name: Ticket::DUE_DATE_KEY,
         field_type: 'date',
-        labels: DUE_DATE_LABELS.dup,
+        labels: labels('due_date'),
         options: { TicketAttributeDefinition::DEADLINE_OPTION_KEY => true },
         position: 3,
         active: true,
@@ -71,7 +78,7 @@ module Projects
       project.ticket_attribute_definitions.create!(
         name: 'status',
         field_type: 'select',
-        labels: { 'de' => 'Status', 'en' => 'Status' },
+        labels: self.class.labels('status'),
         options: { 'allowed_values' => status_options },
         position: 1,
         active: true,
@@ -87,7 +94,7 @@ module Projects
       project.ticket_attribute_definitions.create!(
         name: 'priority',
         field_type: 'select',
-        labels: { 'de' => 'Priorität', 'en' => 'Priority' },
+        labels: self.class.labels('priority'),
         options: { 'allowed_values' => priority_options },
         position: 2,
         active: true,
@@ -101,29 +108,29 @@ module Projects
       [
         {
           'value' => DEFAULT_STATUS_VALUE,
-          'labels' => { 'de' => 'Neu', 'en' => 'New' },
+          'labels' => self.class.labels('status_options.new'),
           'color' => '#3B82F6',
           'system_functions' => [SystemFunctions::Registry::IS_NEW]
         },
         {
           'value' => 'in_progress',
-          'labels' => { 'de' => 'In Bearbeitung', 'en' => 'In Progress' },
+          'labels' => self.class.labels('status_options.in_progress'),
           'color' => '#F59E0B',
           'system_functions' => [SystemFunctions::Registry::IS_IN_PROGRESS]
         },
         {
           'value' => 'resolved',
-          'labels' => { 'de' => 'Erledigt', 'en' => 'Resolved' },
+          'labels' => self.class.labels('status_options.resolved'),
           'color' => '#22C55E',
           'system_functions' => [SystemFunctions::Registry::IS_COMPLETED]
         },
         {
           'value' => 'closed',
-          'labels' => { 'de' => 'Geschlossen', 'en' => 'Closed' },
+          'labels' => self.class.labels('status_options.closed'),
           'color' => '#6B7280',
           'system_functions' => [SystemFunctions::Registry::IS_CLOSED]
         },
-        BACKLOG_STATUS_OPTION
+        self.class.backlog_status_option
       ]
     end
 
@@ -134,26 +141,26 @@ module Projects
       [
         {
           'value' => 'low',
-          'labels' => { 'de' => 'Niedrig', 'en' => 'Low' },
+          'labels' => self.class.labels('priority_options.low'),
           'color' => '#93C5FD',
           'level' => 1
         },
         {
           'value' => 'normal',
-          'labels' => { 'de' => 'Normal', 'en' => 'Normal' },
+          'labels' => self.class.labels('priority_options.normal'),
           'color' => '#FCD34D',
           'level' => 2
         },
         {
           'value' => 'high',
-          'labels' => { 'de' => 'Hoch', 'en' => 'High' },
+          'labels' => self.class.labels('priority_options.high'),
           'color' => '#F97316',
           'system_functions' => [SystemFunctions::Registry::HIGH_PRIORITY],
           'level' => 3
         },
         {
           'value' => 'urgent',
-          'labels' => { 'de' => 'Dringend', 'en' => 'Urgent' },
+          'labels' => self.class.labels('priority_options.urgent'),
           'color' => '#EF4444',
           'system_functions' => [SystemFunctions::Registry::HIGH_PRIORITY],
           'level' => 4

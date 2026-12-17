@@ -60,7 +60,7 @@ module Admin
     end
 
     def display_name
-      name.presence || "Projekt #{id[0..7]}"
+      name.presence || I18n.t('models.admin.project.display_name', id: id[0..7])
     end
   end
 end

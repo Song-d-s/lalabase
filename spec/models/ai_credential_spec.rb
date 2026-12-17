@@ -45,11 +45,12 @@ RSpec.describe AiCredential, type: :model do
       expect(described_class::PROVIDERS).to be_frozen
     end
 
-    it 'defines PROVIDER_DISPLAY_NAMES for all providers' do
-      described_class::PROVIDERS.each do |provider|
-        expect(described_class::PROVIDER_DISPLAY_NAMES).to have_key(provider)
+    it 'names every provider in both languages' do
+      %i[de en].each do |locale|
+        names = I18n.with_locale(locale) { described_class.provider_display_names }
+        expect(names.keys).to match_array(described_class::PROVIDERS)
+        expect(names.values).to all(be_present)
       end
-      expect(described_class::PROVIDER_DISPLAY_NAMES).to be_frozen
     end
 
     it 'defines MASKED_TOKEN_PREFIXES for all providers' do
@@ -412,7 +413,7 @@ RSpec.describe AiCredential, type: :model do
     it 'offers exactly the implemented providers with their display names' do
       expect(described_class.provider_options_for_select).to eq(
         described_class.implemented_providers.map do |provider|
-          [described_class::PROVIDER_DISPLAY_NAMES.fetch(provider), provider]
+          [described_class.provider_display_names.fetch(provider), provider]
         end
       )
     end
@@ -846,8 +847,13 @@ RSpec.describe AiCredential, type: :model do
   end
 
   describe '.provider_display_names' do
-    it 'returns the PROVIDER_DISPLAY_NAMES constant' do
-      expect(described_class.provider_display_names).to eq(described_class::PROVIDER_DISPLAY_NAMES)
+    it 'names an endpoint of the operator in the reader\'s language, a product the same in both' do
+      german = I18n.with_locale(:de) { described_class.provider_display_names }
+      english = I18n.with_locale(:en) { described_class.provider_display_names }
+
+      expect(german['openai_compatible']).to eq('OpenAI-kompatibel (eigener Endpunkt)')
+      expect(english['openai_compatible']).to eq('OpenAI-compatible (own endpoint)')
+      expect(german['anthropic']).to eq(english['anthropic'])
     end
   end
 
@@ -1180,7 +1186,7 @@ RSpec.describe AiCredential, type: :model do
         credential = create(:ai_credential, active: false, region: 'eu')
         package = create(:ai_package)
         create(:ai_package_tier, ai_package: package, chat_credential: credential,
-                                 key: 'thorough', label: AiPackageTier::DEFAULT_LABELS.fetch('thorough'))
+                                 key: 'thorough', label: AiPackageTier.default_label('thorough'))
 
         expect(credential.destroy).to be(false)
         expect(credential.errors.full_messages.to_sentence).to include(package.name)
@@ -1191,7 +1197,7 @@ RSpec.describe AiCredential, type: :model do
         credential = create(:ai_credential, active: false, region: 'eu')
         embedding_package = create(:ai_package, embedding_credential: credential)
         create(:ai_package_tier, ai_package: embedding_package, chat_credential: credential,
-                                 key: 'fast', label: AiPackageTier::DEFAULT_LABELS.fetch('fast'))
+                                 key: 'fast', label: AiPackageTier.default_label('fast'))
 
         expect(credential.destroy).to be(false)
         expect(credential.errors[:base]).to contain_exactly(
@@ -1314,7 +1320,7 @@ RSpec.describe AiCredential, 'disable protection for referenced credentials' do
     credential = create(:ai_credential, active: false, region: 'eu')
     package = create(:ai_package)
     create(:ai_package_tier, ai_package: package, chat_credential: credential,
-                             key: 'thorough', label: AiPackageTier::DEFAULT_LABELS.fetch('thorough'))
+                             key: 'thorough', label: AiPackageTier.default_label('thorough'))
 
     expect(credential.update(enabled: false)).to be(false)
     expect(credential.errors[:base].join).to include(package.name)

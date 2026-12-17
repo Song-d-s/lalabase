@@ -134,10 +134,10 @@ module Organisations
       render turbo_stream: turbo_stream.replace(component.dom_id, component)
     end
 
-    def redirect_back_with_notice(message = 'Subscription updated')
+    def redirect_back_with_notice
       redirect_back(
         fallback_location: organisation_root_path(@current_organisation),
-        notice: message
+        notice: t('flash.notifications.subscription_updated')
       )
     end
   end

@@ -45,7 +45,7 @@ RSpec.describe Overview::WeekChartComponent, type: :component do
 
     expect(page).to have_text('Mo')
     expect(page).to have_text(I18n.t('dashboard.briefing.period.today')) # current bucket marked by label
-    expect(page).to have_css("[title*='Di: 6.0']")                       # weekday still in the bar tooltip
+    expect(page).to have_css("[title*='Di: 6,0']")                       # weekday still in the bar tooltip
     # "today" is a state, not money/interactive: it must NOT use the reserved cobalt accent.
     expect(page).to have_no_css('.bg-cobalt-500')
     expect(page).to have_no_css('.text-cobalt-700')
@@ -64,7 +64,7 @@ RSpec.describe Overview::WeekChartComponent, type: :component do
     component = build_component
     expect(component.send(:max_hours)).to eq(6.5)
     render_inline(component)
-    expect(page).to have_text(I18n.t('dashboard.briefing.period.peak', hours: 6.5))
+    expect(page).to have_text(I18n.t('dashboard.briefing.period.peak', hours: '6,5'))
   end
 
   it 'thins labels for a many-bucket month but always keeps first + last' do

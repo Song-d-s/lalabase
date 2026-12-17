@@ -26,30 +26,13 @@ class PromptBuildingService
     context = hits.map { |hit| hit.record.plain_text_content }.join("\n\n")
 
     # Build the prompt for ChatGPT
-    <<~PROMPT
-      Du bist ein hilfreicher Assistent. Berücksichtige die folgenden Informationen, um die Frage des Benutzers zu beantworten:
-
-      Kontext:
-      #{context}
-
-      Frage:
-      #{@question}
-
-      Antwort:
-    PROMPT
+    Lalabase::Llm::Prompts.text('knowledge_question.with_context', context: context, question: @question)
   rescue StandardError => e
     # Any embedding/provider failure (auth, rate limit, missing credential, …)
     # degrades gracefully to a context-free prompt instead of failing the chat.
     Rails.logger.warn "Could not generate embeddings, falling back to simple prompt: #{e.message}"
 
     # Fallback: simple prompt without context
-    <<~PROMPT
-      Du bist ein hilfreicher Assistent. Beantworte die folgende Frage so gut wie möglich:
-
-      Frage:
-      #{@question}
-
-      Antwort:
-    PROMPT
+    Lalabase::Llm::Prompts.text('knowledge_question.without_context', question: @question)
   end
 end

@@ -235,7 +235,7 @@ class Activity < ApplicationRecord
              actor: actor_display_name,
              assignee: assignee_display_name,
              trackable: trackable_display_name,
-             role: params['user_role'] || 'Mitglied',
+             role: params['user_role'] || I18n.t('activities.default_role'),
              display_name: params['display_name'] || trackable_display_name)
     when 'unassigned'
       I18n.t('activities.messages.ticket.unassigned',

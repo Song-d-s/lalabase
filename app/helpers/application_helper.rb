@@ -392,7 +392,7 @@ module ApplicationHelper
 
     css_class = badge_colors[access] || 'bg-gray-100 text-gray-800 border-gray-800'
 
-    content_tag(:span, access.humanize,
+    content_tag(:span, t("views.organisations.project_permissions.shared.#{access}"),
                 class: "inline-flex items-center gap-x-1.5 py-1 px-2 rounded-full text-xs font-medium border #{css_class}")
   end
 
@@ -436,8 +436,7 @@ module ApplicationHelper
         timestamp.strftime(format)
       rescue StandardError => e
         Rails.logger.error "Invalid date format: #{format} - #{e.message}"
-        # Fallback to German format
-        timestamp.strftime('%d.%m.%Y %H:%M')
+        l(timestamp, format: :stamp)
       end
     end
   end
@@ -461,7 +460,7 @@ module ApplicationHelper
         timestamp.strftime(format)
       rescue StandardError => e
         Rails.logger.error "Invalid date format: #{format} - #{e.message}"
-        timestamp.strftime('%d.%m.%Y')
+        l(timestamp.to_date)
       end
     end
   end
@@ -483,7 +482,7 @@ module ApplicationHelper
       date.strftime(format.sub(/ ?%H:%M(:%S)?/, '').strip)
     rescue StandardError => e
       Rails.logger.error "Invalid date format: #{format} - #{e.message}"
-      date.strftime('%d.%m.%Y')
+      I18n.l(date.to_date)
     end
   end
 

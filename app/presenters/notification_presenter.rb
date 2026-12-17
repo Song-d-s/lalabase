@@ -49,6 +49,14 @@ class NotificationPresenter
     fallback_message
   end
 
+  # The event in a few words ("Ticket moved"), as the activity feed names it, or nil
+  # where it has no name there.
+  def action_label
+    action = (payload || {})['action'].presence or return
+
+    I18n.t("activities.#{notification.notifiable_type.to_s.underscore}.#{action}", default: nil)
+  end
+
   def icon
     EVENT_TYPE_ICONS.fetch(event_type, DEFAULT_ICON)
   end

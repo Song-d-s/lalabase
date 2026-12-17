@@ -3,7 +3,7 @@
      data-action="keydown@window->admin-user-delete-modal#closeOnEscape">
 <div class="container mx-auto px-4 py-8">
   <!-- Breadcrumb -->
-  <nav class="mb-4" aria-label="Breadcrumb">
+  <nav class="mb-4" aria-label="<%= t('navigation.section_crumb') %>">
     <div class="flex items-center text-sm">
       <%= link_to admin_users_path, class: "text-blue-600 hover:text-blue-800 font-medium" do %>
         &larr; <%= t('views.admin.users.show.breadcrumb_users') %>
@@ -102,7 +102,7 @@
       <div class="flex items-center justify-between">
         <div>
           <p class="text-sm text-gray-600"><%= t('views.admin.users.show.member_since') %></p>
-          <p class="text-lg font-bold"><%= @user.created_at.strftime("%d.%m.%Y") %></p>
+          <p class="text-lg font-bold"><%= l(@user.created_at.to_date) %></p>
         </div>
         <i class="bi bi-calendar-fill text-3xl text-yellow-500"></i>
       </div>
@@ -242,7 +242,7 @@
               <div class="flex-1 min-w-0">
                 <div class="flex items-center justify-between">
                   <p class="text-sm font-bold text-gray-900">
-                    <%= activity.action.humanize %>
+                    <%= activity.action_label %>
                     <% if activity.status == 'failed' %>
                       <span class="ml-2 inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-red-100 text-red-800 border border-red-300">
                         <%= t('views.admin.users.show.failed') %>
@@ -250,7 +250,7 @@
                     <% end %>
                   </p>
                   <span class="text-xs text-gray-500">
-                    <%= time_ago_in_words(activity.created_at) %> <%= t('views.common.ago_suffix') %>
+                    <%= t('views.common.relative_time_ago', time: time_ago_in_words(activity.created_at)) %>
                   </span>
                 </div>
                 <p class="text-sm text-gray-600 mt-1">
@@ -351,20 +351,20 @@
         <div class="bg-gray-50 rounded-lg p-3">
           <div class="text-sm font-medium text-gray-500"><%= t('views.admin.users.show.account_created') %></div>
           <div class="mt-1 text-sm font-bold text-gray-900">
-            <%= @user.created_at.strftime("%d.%m.%Y %H:%M") %>
+            <%= l(@user.created_at, format: :stamp) %>
           </div>
         </div>
         <div class="bg-gray-50 rounded-lg p-3">
           <div class="text-sm font-medium text-gray-500"><%= t('views.common.updated_at') %></div>
           <div class="mt-1 text-sm font-bold text-gray-900">
-            <%= @user.updated_at.strftime("%d.%m.%Y %H:%M") %>
+            <%= l(@user.updated_at, format: :stamp) %>
           </div>
         </div>
         <% if @user.deletion_scheduled? %>
           <div class="bg-yellow-50 rounded-lg p-3 sm:col-span-2 border-2 border-yellow-300">
             <div class="text-sm font-medium text-yellow-800"><%= t('views.admin.users.show.deletion_scheduled') %></div>
             <div class="mt-1 text-sm font-bold text-yellow-900">
-              <%= @user.scheduled_deletion_at.strftime("%d.%m.%Y %H:%M") %>
+              <%= l(@user.scheduled_deletion_at, format: :stamp) %>
               (<%= t('views.admin.users.show.days_remaining', count: @user.days_until_deletion) %>)
             </div>
           </div>

@@ -82,7 +82,7 @@
                   <span class="h-1.5 w-24 shrink-0 overflow-hidden rounded-full bg-cream-200" aria-hidden="true">
                     <span class="block h-full bg-cream-700" style="width: <%= percentage %>%"></span>
                   </span>
-                  <span class="font-mono text-[13px] tabular-nums text-muted"><%= percentage %>%</span>
+                  <span class="font-mono text-[13px] tabular-nums text-muted"><%= number_to_percentage(percentage, precision: 0) %></span>
                 </div>
               </td>
               <td class="px-4 py-3 text-end font-mono text-[13px] tabular-nums text-body"><%= number_with_delimiter(totals[:pending_embeddings]) %></td>

@@ -16,7 +16,7 @@ module Neo
           variant: :edit,
           size: @size,
           icon: 'pencil',
-          title: @options[:title] || 'Bearbeiten',
+          title: @options[:title] || I18n.t('components.neo_buttons.edit'),
           tag: :a,
           href: @href,
           **@options.except(:title)

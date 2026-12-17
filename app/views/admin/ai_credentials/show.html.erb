@@ -25,7 +25,7 @@
             </h1>
             <p class="mt-2 text-sm text-gray-600">
               <%= @ai_credential.provider_display_name %> •
-              <%= t('views.admin.ai_credentials.show.created_at', date: @ai_credential.created_at.strftime("%d.%m.%Y")) %>
+              <%= t('views.admin.ai_credentials.show.created_at', date: l(@ai_credential.created_at.to_date)) %>
               <% if @ai_credential.description.present? %>
                 • <%= @ai_credential.description %>
               <% end %>
@@ -112,7 +112,7 @@
               <dl>
                 <dt class="text-sm font-medium text-gray-500 truncate"><%= t('views.admin.ai_credentials.show.stat_cost_30d') %></dt>
                 <dd class="text-lg font-medium text-gray-900">
-                  &euro;<%= sprintf('%.2f', (@ai_credential.ai_usages.recent(30).sum(:cost_cents) / 100.0)) %>
+                  <%= format_price_cents(@ai_credential.ai_usages.recent(30).sum(:cost_cents)) %>
                 </dd>
               </dl>
             </div>
@@ -131,7 +131,7 @@
                 <dt class="text-sm font-medium text-gray-500 truncate"><%= t('views.admin.ai_credentials.show.stat_last_usage') %></dt>
                 <dd class="text-lg font-medium text-gray-900">
                   <% if @ai_credential.ai_usages.any? %>
-                    <%= t('views.admin.ai_credentials.show.stat_last_usage_ago', time: time_ago_in_words(@ai_credential.ai_usages.maximum(:used_at))) %>
+                    <%= t('views.common.relative_time_ago', time: time_ago_in_words(@ai_credential.ai_usages.maximum(:used_at))) %>
                   <% else %>
                     <%= t('views.admin.ai_credentials.show.stat_never') %>
                   <% end %>
@@ -375,7 +375,7 @@
                 <% @recent_usages.each do |usage| %>
                   <tr class="hover:bg-gray-50">
                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      <%= usage.used_at.strftime("%d.%m.%Y %H:%M") %>
+                      <%= l(usage.used_at, format: :stamp) %>
                     </td>
                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                       <%= usage.organisation.name %>

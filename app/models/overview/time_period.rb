@@ -35,7 +35,7 @@ module Overview
       when 'this_month'
         start_at = now.beginning_of_month
         end_at   = now.end_of_month
-        subtitle = I18n.l(now.to_date, format: '%B %Y')
+        subtitle = I18n.l(now.to_date, format: :month_year)
       when 'this_quarter'
         start_at = now.beginning_of_quarter
         end_at   = now.end_of_quarter
@@ -44,7 +44,7 @@ module Overview
       when 'last_10_days'
         start_at = now - (LAST_N_DAYS - 1).days
         end_at   = now
-        subtitle = "#{I18n.l(start_at.to_date, format: '%d.%m.')}–#{I18n.l(end_at.to_date, format: '%d.%m.')}"
+        subtitle = "#{I18n.l(start_at.to_date, format: :short)}–#{I18n.l(end_at.to_date, format: :short)}"
       end
 
       Resolved.new(

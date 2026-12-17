@@ -22,7 +22,7 @@ class NeoActivityTimelineComponent < ViewComponent::Base
   end
 
   def formatted_date(date)
-    I18n.l(date, format: '%d.%m.%Y')
+    I18n.l(date.to_date)
   end
 
   def activity_count(items)

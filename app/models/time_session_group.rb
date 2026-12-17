@@ -135,7 +135,7 @@ class TimeSessionGroup < ApplicationRecord
   def activity_parameters_for_update
     {
       display_name: name,
-      billed_status: billed? ? 'abgerechnet' : 'nicht abgerechnet'
+      billed_status: billed? ? 'billed' : 'unbilled'
     }
   end
 

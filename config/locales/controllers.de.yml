@@ -121,6 +121,8 @@ de:
         date_range_limited: "Datumsbereich auf %{days} Tage begrenzt"
         resend_queued: "E-Mail zum erneuten Senden eingereiht"
         resend_failed: "E-Mail kann nicht erneut gesendet werden"
+        export_timeout: Der Export hat zu lange gedauert. Bitte grenze die Filter ein und versuche es erneut.
+        export_failed: Der Export ist fehlgeschlagen. Bitte versuche es mit engeren Filtern erneut.
       users:
         created_with_new_org: "Benutzer %{email} und Organisation '%{org_name}' wurden erfolgreich erstellt. Temporäres Passwort: %{password}"
         created_with_existing_org: "Benutzer %{email} wurde der Organisation '%{org_name}' mit Rolle '%{role}' hinzugefügt. Temporäres Passwort: %{password}"
@@ -231,6 +233,7 @@ de:
       no_edit_permission: "Sie haben keine Berechtigung, diese Notiz zu bearbeiten."
       no_delete_permission: "Sie haben keine Berechtigung, diese Notiz zu löschen."
       save_error: "Die Notiz konnte nicht gespeichert werden: %{errors}"
+      not_found: Die angeforderte Notiz konnte nicht gefunden werden.
     meetings:
       created: "Meeting wurde erfolgreich erstellt."
       created_hidden_by_filter: "Meeting wurde erstellt. Der aktive Filter blendet es in dieser Liste aus."
@@ -414,6 +417,11 @@ de:
       wrong_user: "Dieser Link aus einer Mitteilung wurde an einen anderen Benutzer gesendet, aber Sie haben Zugriff, um dieses Ticket anzuzeigen."
       wrong_user_redirect: "Dieser Link aus einer Mitteilung gehört einem anderen Benutzer. Sie wurden zu Ihren Mitteilungen weitergeleitet."
       not_found_deleted: "Diese Mitteilung konnte nicht gefunden werden. Sie wurde möglicherweise gelöscht."
+      archived:
+        one: Eine Mitteilung archiviert.
+        other: "%{count} Mitteilungen archiviert."
+      archive_failed: Die Mitteilungen konnten nicht archiviert werden
+      subscription_updated: Einstellung gespeichert
     organisation_settings:
       saved: "Einstellungen gespeichert."
     ai_settings:

@@ -141,29 +141,21 @@ class TicketSummaryService
     )
   end
 
-  # Was kept word-for-word identical to the previous inline version (including its
-  # spelling) when this service was extracted, so the extraction alone could not
-  # change the AI behaviour.
+  # The wording lives in config/locales/prompts.*.yml; its language is decided in Prompts.
   #
-  # S2 adds ONE sentence on purpose (below): it carries what presence_penalty: 0.6
-  # used to do — see #request_summary. That knob only ever reached OpenAI; as a
-  # sentence the instruction survives a provider switch AND reaches the other
-  # providers for the first time. Pinned in the spec's prompt example, because an
-  # unguarded string would make the whole trade deletable without a red test.
+  # ONE sentence there ("Avoid duplicate information ...") carries what
+  # presence_penalty: 0.6 used to do — see #request_summary. That knob only ever reached
+  # OpenAI; as a sentence the instruction survives a provider switch AND reaches the
+  # other providers. Pinned in the spec's prompt example, because an unguarded string
+  # would make the whole trade deletable without a red test.
   def build_prompt
-    prompt = +'Wir haben folgende Ausgangsaussage: '
-    prompt << ticket.content.to_plain_text
-    prompt << 'Darauf folgt folgende Konversation: '
+    prompt = [Lalabase::Llm::Prompts.text('ticket_summary.opening'), ticket.content.to_plain_text, "\n",
+              Lalabase::Llm::Prompts.text('ticket_summary.conversation'), "\n"]
     # Every reader of the ticket sees the summary: public comments only
     ticket.posts.public_posts.each do |post|
       prompt << "#{post.user.full_name}: #{post.content.to_plain_text}\n"
     end
-    prompt << 'Schreibe eine Zusammenfassung der neuen Ausgangslage.'
-    prompt << 'Benenne auch kurz die wichtigsten Punkte, in denen sich die neue Ausgangslage von der alten unterscheidet. Die Bescheibung soll kurz sein und ohne Einleitung.'
-    # Carries what presence_penalty: 0.6 used to do (see #request_summary): as a
-    # prompt sentence it works on every provider, not just OpenAI.
-    prompt << 'Vermeide doppelte Informationen und wiederhole dich nicht.'
-    prompt << "Leite den Abschnitt über die unterschiedlichen Punkt mit einem Absatz und der Überschrift 'Modifikation' ein."
-    prompt
+    prompt << Lalabase::Llm::Prompts.text('ticket_summary.instructions')
+    prompt.join
   end
 end

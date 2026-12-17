@@ -203,6 +203,11 @@ class TicketAttributeDefinition < ApplicationRecord
     persisted? && project.tickets.where('custom_attributes ? :key', key: name).exists?
   end
 
+  # One text as the label in every language: what a person typed once, or an import brought.
+  def self.same_label(text)
+    I18n.available_locales.to_h { |locale| [locale.to_s, text] }
+  end
+
   # Get label for current locale with fallback
   def label_for(locale = I18n.locale)
     labels[locale.to_s] ||
@@ -480,7 +485,7 @@ class TicketAttributeDefinition < ApplicationRecord
   end
 
   def validate_label_presence
-    return if labels&.dig('de').present? || labels&.dig('en').present?
+    return if I18n.available_locales.any? { |locale| labels&.dig(locale.to_s).present? }
 
     errors.add(:labels, :at_least_one_required)
   end
@@ -545,7 +550,7 @@ class TicketAttributeDefinition < ApplicationRecord
     rescue StandardError
       nil
     end
-    errors << I18n.t('activerecord.errors.models.ticket_attribute_definition.invalid_date', default: 'is not a valid date') if parsed.nil?
+    errors << I18n.t('activerecord.errors.models.ticket_attribute_definition.invalid_date') if parsed.nil?
   end
 
   # Coerce the deadline marker to a real boolean before persisting (HTML checkboxes post

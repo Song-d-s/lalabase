@@ -46,7 +46,7 @@ RSpec.describe 'Organisations::AiSettings switch progress and own-package card (
                                  embedding_model: 'text-embedding-3-small', embedding_dims: 1536)
     AiPackageTier::KEYS.each_with_index do |key, index|
       package.tiers << build(:ai_package_tier, ai_package: package, key: key,
-                                               label: AiPackageTier::DEFAULT_LABELS.fetch(key),
+                                               label: AiPackageTier.default_label(key),
                                                chat_credential: credential, position: index)
     end
     package.save!

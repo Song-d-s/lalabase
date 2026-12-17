@@ -443,7 +443,7 @@ module Organisations
     end
 
     # The rung's operator-maintained label, falling back to its key: the column
-    # is free text per row (AiPackageTier::DEFAULT_LABELS is only a prefill), so
+    # is free text per row (AiPackageTier.default_label is only a prefill), so
     # a rung the customer just picked must never leave the flash empty.
     def current_tier_label(package)
       key = @organisation.ai_package_tier_key

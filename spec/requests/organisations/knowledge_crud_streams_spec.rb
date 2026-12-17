@@ -75,6 +75,18 @@ RSpec.describe 'Knowledge CRUD Streams', type: :request do
     end
   end
 
+  # Without Turbo a refused save draws a page of its own. It said "notes/edit hier ist was
+  # falsch gelaufen" and nothing else until 17.12.2026, and what was typed was gone.
+  describe 'notes#update (without Turbo)' do
+    it 'draws the form again with what was typed when the save is refused' do
+      patch organisation_project_note_path(organisation, project, note), params: { note: { title: '', content: 'Getippter Text' } }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body.at_css('form [name="note[title]"]')).to be_present
+      expect(response.body).to include('Getippter Text')
+    end
+  end
+
   describe 'notes#destroy (Turbo Stream)' do
     it 'removes the knowledge row and clears the detail frame' do
       delete organisation_project_note_path(organisation, project, note),

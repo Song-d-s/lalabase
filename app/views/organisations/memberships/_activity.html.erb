@@ -8,9 +8,9 @@
     </div>
     <p class="mt-0.5 text-xs text-muted">
       <span class="<%= 'members-danger' if activity.status == 'failed' %>"><%= t("organisations.memberships.activity_lane.status.#{activity.status}") %></span>
-      <% if activity.ip_address.present? %><span aria-hidden="true"> · </span><span class="font-mono">IP <%= activity.ip_address %></span><% end %>
+      <% if activity.ip_address.present? %><span aria-hidden="true"> · </span><span class="font-mono"><%= t("member_management.ip_address", address: activity.ip_address) %></span><% end %>
     </p>
-    <% if activity.failure_reason.present? %><p class="members-danger mt-1 text-xs"><%= activity.failure_reason %></p><% end %>
+    <% if activity.failure_reason.present? %><p class="members-danger mt-1 text-xs"><%= activity.failure_reason_label %></p><% end %>
     <% if (browser = activity.user_agent.to_s[/\((.*?)\)/, 1]).present? %>
       <p class="mt-0.5 text-xs text-muted"><%= browser %></p>
     <% end %>

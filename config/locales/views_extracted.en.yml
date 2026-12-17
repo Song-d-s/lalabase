@@ -27,6 +27,11 @@ en:
           more_activities_in_session: More activities in this session
           previous_activity: Previous activity
           next_activity: Next activity
+          title: Activity details
+          activity_id: Activity ID
+          session_id: Session ID
+          user_agent: User agent
+          metadata: Metadata
         user_activities:
           breadcrumb_admin: Admin
           breadcrumb_users: Users
@@ -378,8 +383,6 @@ en:
       ticket_attribute_definitions:
         form:
           errors_prevent_save: "%{count} error(s) prevent saving:"
-          label_de_placeholder: e.g. Customer type
-          label_en_placeholder: e.g. Customer Type
           required_label: Required field
           min_length_label: Min. length
           max_length_label: Max. length
@@ -427,6 +430,10 @@ en:
             priority_high: High
             time_verbose: 2.50 hours (total)
             subscriber_you: You
+            time_compact: 2.50h
+            tag_bug: Bug
+            tag_frontend: Frontend
+            sample_text: Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod tempor invidunt ut labore et dolore magna aliquyam erat, sed diam voluptua. At vero eos et accusam et justo duo dolores et ea rebum. Stet clita kasd gubergren, no sea takimata sanctus est Lorem ipsum dolor sit amet.
   components:
     neo_activity_filter:
       add_filter: Filter
@@ -544,3 +551,8 @@ en:
           text_inactive: 'Off'
           title_deactivate: Disable notifications
           title_activate: Enable notifications
+    neo_buttons:
+      edit: Edit
+      show_details: Show details
+    neo_time_session:
+      description_quoted: "“%{text}”"

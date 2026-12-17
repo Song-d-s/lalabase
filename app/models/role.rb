@@ -123,7 +123,7 @@ class Role < ApplicationRecord
   def self.find_or_create_account_admin(organisation)
     role = organisation.roles.find_or_initialize_by(title: ACCOUNT_ADMIN_TITLE)
     if role.new_record?
-      role.description = 'Administrator mit vollen Zugriffsrechten'
+      role.description = I18n.t('models.organisation.account_admin_role.description')
       role.save!
     end
     role

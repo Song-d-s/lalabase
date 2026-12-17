@@ -14,6 +14,29 @@ RSpec.describe NotificationPresenter do
   before { ActsAsTenant.current_tenant = organisation }
   after { ActsAsTenant.current_tenant = nil }
 
+  describe '#action_label' do
+    def label(payload, type: 'Ticket')
+      described_class.new(Notification.new(notifiable_type: type, payload: payload)).action_label
+    end
+
+    it "names the event as the activity feed does, in the reader's language" do
+      expect(label({ 'action' => 'moved' })).to eq(I18n.t('activities.ticket.moved', locale: :de))
+      expect(I18n.with_locale(:en) { label({ 'action' => 'moved' }) }).to eq(I18n.t('activities.ticket.moved', locale: :en))
+      expect(I18n.t('activities.ticket.moved', locale: :de)).not_to eq(I18n.t('activities.ticket.moved', locale: :en))
+    end
+
+    it 'reads the name under the type of the row' do
+      expect(label({ 'action' => 'tickets_bulk_moved' }, type: 'Project'))
+        .to eq(I18n.t('activities.project.tickets_bulk_moved', locale: :de))
+      expect(label({ 'action' => 'tickets_bulk_moved' })).to be_nil
+    end
+
+    it 'is nil where the feed has no name for the event' do
+      expect(label({ 'action' => 'no_such_event' })).to be_nil
+      expect(label({})).to be_nil
+    end
+  end
+
   describe 'a row about a conversation' do
     it 'has texts that take no subject in either language' do
       keys = %w[notifications.titles.conversation_posted notifications.messages.conversation_posted

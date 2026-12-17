@@ -36,18 +36,17 @@ class SystemSetting < ApplicationRecord
   SETTINGS = {
     allow_registration: {
       default: true,
-      data_type: 'boolean',
-      description: 'Erlaubt oder verhindert neue Registrierungen'
+      data_type: 'boolean'
     },
     registration_disabled_message: {
-      default: I18n.t('models.system_setting.registration_disabled_message'),
-      data_type: 'string',
-      description: 'Nachricht, die angezeigt wird, wenn Registrierungen deaktiviert sind'
+      # Empty: the text comes from the locale files, in the reader's language
+      # (.registration_disabled_message).
+      default: nil,
+      data_type: 'string'
     },
     account_deletion_grace_period_days: {
       default: 30,
       data_type: 'integer',
-      description: 'Wartezeit in Tagen bevor ein Account endgültig gelöscht wird (0-365)',
       min: 0,
       max: 365
     },
@@ -57,18 +56,14 @@ class SystemSetting < ApplicationRecord
     ai_quota_monthly_credits: {
       default: 200,
       data_type: 'integer',
-      description: 'Monatliches KI-Inklusiv-Kontingent pro Organisation (Credits)',
       min: 0
     },
     ai_quota_grace_buffer_credits: {
       default: 200,
       data_type: 'integer',
-      description: 'Kulanz-Puffer über dem Monatskontingent (Credits), bevor das harte Gate greift',
       min: 0
     },
-    **ASSISTANT_INSTRUCTION_KEYS.to_h do |locale, key|
-      [key, { default: '', data_type: 'string', description: "Zusätzliche Hinweise für den Assistenten (#{locale.upcase})" }]
-    end,
+    **ASSISTANT_INSTRUCTION_KEYS.values.index_with { { default: '', data_type: 'string' } },
     # Founder application (§ 12.3.4): who is notified when an application
     # comes in. Configurable instead of hardcoded, because the recipient changes before
     # the code does -- a stand-in, a second person, a separate collective address. Empty
@@ -76,8 +71,7 @@ class SystemSetting < ApplicationRecord
     # alone, instead of the mail going to a guessed address.
     founder_signup_notification_email: {
       default: nil,
-      data_type: 'string',
-      description: 'E-Mail-Adresse für die Benachrichtigung bei neuen Neugründer-Anträgen (leer = keine Mail)'
+      data_type: 'string'
     },
     # Where the link in this mail points (doc/oss_core_split_plan.md 5.2). The
     # account page belongs to the operator console, and that runs in its own
@@ -87,8 +81,7 @@ class SystemSetting < ApplicationRecord
     # mail carries no link.
     founder_signup_console_url_template: {
       default: nil,
-      data_type: 'string',
-      description: 'Adress-Vorlage der Betreiber-Konsole für den Link in der Neugründer-Mail, mit Platzhalter für die Konto-ID (leer = kein Link)'
+      data_type: 'string'
     },
     # M0b/M0c (doc/abrechnungsmodell_plan.md §3): from when on the seat event stream
     # is complete. Set by the opening backfill, read by
@@ -101,8 +94,7 @@ class SystemSetting < ApplicationRecord
     # place.
     seat_stream_opened_at: {
       default: nil,
-      data_type: 'string',
-      description: 'Zeitpunkt, ab dem der Seat-Ereignisstrom vollständig ist (ISO 8601, leer = Eröffnung noch nicht gelaufen)'
+      data_type: 'string'
     },
     # Operator identity (LegalIdentity): the name in the footer of the login and
     # sessionless pages and the external legal pages linked there, in the invitation
@@ -112,41 +104,34 @@ class SystemSetting < ApplicationRecord
     # LegalIdentity only, which checks that every URL is absolute.
     legal_operator_name: {
       default: nil,
-      data_type: 'string',
-      description: 'Name des Betreibers in der Fußzeile (leer = "powered by Lalabase")'
+      data_type: 'string'
     },
     legal_imprint_page_url: {
       default: nil,
-      data_type: 'string',
-      description: 'Adresse des Impressums (absolut, leer = kein Link)'
+      data_type: 'string'
     },
     legal_privacy_page_url: {
       default: nil,
-      data_type: 'string',
-      description: 'Adresse der Datenschutzerklärung (absolut, leer = kein Link)'
+      data_type: 'string'
     },
     legal_terms_page_url: {
       default: nil,
-      data_type: 'string',
-      description: 'Adresse der AGB (absolut, leer = kein Link)'
+      data_type: 'string'
     },
     # The text of the page, in case the operator does NOT host it elsewhere. A
     # stored address wins: whoever has their own website links it.
     # Markdown, rendered through the existing markdown helper (sanitised).
     legal_imprint_body: {
       default: nil,
-      data_type: 'string',
-      description: 'Impressum als Text (leer = keine Seite in dieser Instanz)'
+      data_type: 'string'
     },
     legal_privacy_body: {
       default: nil,
-      data_type: 'string',
-      description: 'Datenschutzerklaerung als Text (leer = keine Seite in dieser Instanz)'
+      data_type: 'string'
     },
     legal_terms_body: {
       default: nil,
-      data_type: 'string',
-      description: 'AGB als Text (leer = keine Seite in dieser Instanz)'
+      data_type: 'string'
     },
     # Product knowledge (doc/product_knowledge_plan.md, D4): the newest change time (pages and
     # folders) of the help texts last synced into product_knowledge_entries. Written and read by
@@ -155,8 +140,7 @@ class SystemSetting < ApplicationRecord
     # No control in the admin area on purpose: there is nothing here for a person to set.
     product_knowledge_generation: {
       default: 0,
-      data_type: 'integer',
-      description: 'Dateistand der zuletzt abgeglichenen Hilfetexte (intern, 0 = noch nie abgeglichen)'
+      data_type: 'integer'
     },
     # Push notifications to clients (Web Push to a host of LALABASE_PUSH_HOSTS).
     # On by default, on every instance; the backend switches it off. Off, the
@@ -164,8 +148,7 @@ class SystemSetting < ApplicationRecord
     # .push_delivery_enabled?.
     push_delivery_enabled: {
       default: true,
-      data_type: 'boolean',
-      description: 'Push-Mitteilungen an Clients senden (aus = kein Abo, kein Versand)'
+      data_type: 'boolean'
     }
   }.freeze
 
@@ -214,13 +197,21 @@ class SystemSetting < ApplicationRecord
       nil
     end
 
+    # What a setting is for, as stored beside its value. One row for every reader, so it is
+    # written in the instance's default language.
+    def description_of(key)
+      locale = ASSISTANT_INSTRUCTION_KEYS.key(key.to_sym)
+      name = locale ? 'assistant_additional_instructions' : key
+      I18n.t("models.system_setting.descriptions.#{name}", locale: I18n.default_locale, language: locale&.upcase)
+    end
+
     def set(key, value)
       setting = find_or_initialize_by(key: key.to_s)
 
       # Set data_type from configuration if present
       if SETTINGS[key.to_sym]
         setting.data_type = SETTINGS[key.to_sym][:data_type]
-        setting.description = SETTINGS[key.to_sym][:description]
+        setting.description = description_of(key)
       end
 
       setting.typed_value = value
@@ -238,7 +229,7 @@ class SystemSetting < ApplicationRecord
     end
 
     def registration_disabled_message
-      get(:registration_disabled_message) || I18n.t('models.system_setting.registration_disabled_message')
+      get(:registration_disabled_message).presence || I18n.t('models.system_setting.registration_disabled_message')
     end
 
     # Read just this chat's language on every answer. A blank English setting
@@ -258,7 +249,8 @@ class SystemSetting < ApplicationRecord
       rows = ASSISTANT_INSTRUCTION_KEYS.filter_map do |locale, key|
         next unless texts.key?(locale)
 
-        SETTINGS.fetch(key).slice(:data_type, :description).merge(key: key.to_s, value: texts[locale].to_s.strip)
+        { key: key.to_s, data_type: SETTINGS.fetch(key)[:data_type], description: description_of(key),
+          value: texts[locale].to_s.strip }
       end
       return if rows.empty?
 
@@ -354,7 +346,7 @@ class SystemSetting < ApplicationRecord
 
       config = SETTINGS[:seat_stream_opened_at]
       setting.data_type = config[:data_type]
-      setting.description = config[:description]
+      setting.description = description_of(:seat_stream_opened_at)
       setting.typed_value = moment.utc.iso8601
       setting.save!
       moment
@@ -369,7 +361,7 @@ class SystemSetting < ApplicationRecord
           key: key.to_s,
           value: config[:default].to_s,
           data_type: config[:data_type],
-          description: config[:description]
+          description: description_of(key)
         )
       end
     end

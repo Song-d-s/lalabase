@@ -6,6 +6,7 @@ en:
       stamp: "%Y-%m-%d %H:%M"
       # The clock alone (the line after sending a message in a conversation).
       clock: "%H:%M"
+      compact: "%d %b %y %H:%M"
   views:
     # Object chips in rich text (ObjectLinks::Chips): the type is read out before the
     # label, the icon alone says nothing to a screen reader.
@@ -177,7 +178,6 @@ en:
       remove: Remove
       protected: Protected
       you: You
-      ago_suffix: ago
       relative_time_ago: "%{time} ago"
       password: Password
       password_confirm: Confirm password
@@ -239,6 +239,12 @@ en:
       delete_admin_user: Are you sure you want to delete this admin user?
       split_merged_person: "Undo the merge of %{name}? The entries will stand on their own in your list again. Nothing changes in the organisations."
     admin:
+      shared:
+        placeholders:
+          firstname: Jane
+          lastname: Doe
+          email: jane.doe@example.com
+          company: Example Ltd
       sessions:
         new:
           title: Backend Login
@@ -400,7 +406,6 @@ en:
           stat_usage_30d: Usage (30d)
           stat_cost_30d: Cost (30d)
           stat_last_usage: Last usage
-          stat_last_usage_ago: "%{time} ago"
           stat_never: Never
           config_title: Configuration
           config_provider: Provider
@@ -697,9 +702,6 @@ en:
           filter_category: Category
           filter_all: All
           filter_status: Status
-          filter_status_success: Successful
-          filter_status_failed: Failed
-          filter_status_pending: Pending
           filter_action: Action
           filter_date_from: From
           filter_date_to: To
@@ -741,6 +743,21 @@ en:
           showing_count: Showing %{count} of max 100 security events
           btn_back: Back to all activities
           btn_export: Export security report
+          severity:
+            info: Info
+            low: Low
+            medium: Medium
+            high: High
+        csv:
+          id: ID
+          user: User
+          action: Action
+          category: Category
+          status: Status
+          ip_address: IP address
+          organisation: Organisation
+          created_at: Created at
+          failure_reason: Failure reason
       users:
         show:
           breadcrumb_users: Users
@@ -1028,6 +1045,7 @@ en:
       decline: Decline
       search_open: Open search
       save_filter_type_widened_hint: "More than one type, or a type without a filter kind of its own: the filter is saved for all types."
+      quoted_value: "“%{value}”"
     overflow_menu:
       label: More actions
     # The translate button of a field somebody writes to others in

@@ -40,9 +40,9 @@ RSpec.describe Overview::WeekStatsComponent, type: :component do
     stub_period(tracked: 8.0, unbilled: 3.0)
     render_inline(build_component)
 
-    expect(page).to have_text('8.0')
+    expect(page).to have_text('8,0')
     expect(page).to have_text(I18n.t('dashboard.briefing.week.tracked_label'))
-    expect(page).to have_text('38%') # 3.0 / 8.0
+    expect(page).to have_text('38 %') # 3.0 / 8.0
   end
 
   it 'renders a tab for every period, the active one marked' do

@@ -329,19 +329,13 @@ class EmailLog < ApplicationRecord
 
     private
 
+    # The name of the event, in the language the mail is written in. The operator reads it
+    # in the list of mails.
     def derive_subject_from_notification(notification)
-      # Extract a meaningful subject from the notification
-      # This is a simplified version - in production, this would use I18n
-      case notification.event_type
-      when 'ticket_assigned'
-        'Ticket assigned'
-      when 'ticket_commented'
-        'New comment'
-      when 'ticket_status_changed'
-        'Status changed'
-      else
-        notification.event_type.to_s.humanize
-      end
+      event_type = notification.event_type.to_s
+      I18n.t("notifications.titles.#{event_type}",
+             locale: notification.recipient&.language_preference.presence || I18n.default_locale,
+             default: event_type.humanize)
     end
 
     def derive_template(notification)

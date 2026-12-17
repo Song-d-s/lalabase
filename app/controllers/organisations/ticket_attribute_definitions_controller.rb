@@ -175,7 +175,7 @@ module Organisations
 
                                     entry = {
                                       'value' => value,
-                                      'labels' => { 'de' => value, 'en' => value },
+                                      'labels' => TicketAttributeDefinition.same_label(value),
                                       'color' => normalized_option_color(colors_array[index])
                                     }
                                     entry['system_functions'] = functions if functions.any?

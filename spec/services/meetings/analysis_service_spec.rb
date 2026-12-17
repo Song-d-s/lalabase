@@ -97,7 +97,7 @@ RSpec.describe Meetings::AnalysisService do
       it 'caps the source and marks the truncation' do
         text = prompt_sent
         expect(text.length).to be < Meetings::BaseLlmService::SOURCE_CHAR_LIMIT + 1_000
-        expect(text).to include('gekürzt')
+        expect(text).to include(Lalabase::Llm::Prompts.text('meetings.source_truncated'))
       end
     end
   end

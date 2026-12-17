@@ -7,6 +7,7 @@ de:
       stamp: "%d.%m.%Y %H:%M"
       # The clock alone (the line after sending a message in a conversation).
       clock: "%H:%M"
+      compact: "%d.%m.%y %H:%M"
   views:
     # Object chips in rich text (ObjectLinks::Chips): the type is read out before the
     # label, the icon alone says nothing to a screen reader.
@@ -178,7 +179,6 @@ de:
       remove: Entfernen
       protected: Geschützt
       you: Sie
-      ago_suffix: her
       relative_time_ago: vor %{time}
       password: Passwort
       password_confirm: Passwort bestätigen
@@ -240,6 +240,12 @@ de:
       delete_admin_user: Sind Sie sicher, dass Sie diesen Admin-Benutzer löschen möchten?
       split_merged_person: "Zusammenführung von %{name} aufheben? Die Einträge stehen danach wieder einzeln in deiner Liste. In den Organisationen ändert sich nichts."
     admin:
+      shared:
+        placeholders:
+          firstname: Max
+          lastname: Mustermann
+          email: max.mustermann@example.com
+          company: Muster GmbH
       sessions:
         new:
           title: Backend Login
@@ -401,7 +407,6 @@ de:
           stat_usage_30d: Usage (30d)
           stat_cost_30d: Kosten (30d)
           stat_last_usage: Letzte Nutzung
-          stat_last_usage_ago: "%{time} her"
           stat_never: Nie
           config_title: Konfiguration
           config_provider: Provider
@@ -698,9 +703,6 @@ de:
           filter_category: Kategorie
           filter_all: Alle
           filter_status: Status
-          filter_status_success: Erfolgreich
-          filter_status_failed: Fehlgeschlagen
-          filter_status_pending: Ausstehend
           filter_action: Aktion
           filter_date_from: Von
           filter_date_to: Bis
@@ -742,6 +744,21 @@ de:
           showing_count: Zeige %{count} von maximal 100 Security Events
           btn_back: Zurück zu allen Activities
           btn_export: Security Report exportieren
+          severity:
+            info: Info
+            low: Niedrig
+            medium: Mittel
+            high: Hoch
+        csv:
+          id: ID
+          user: Benutzer
+          action: Aktion
+          category: Kategorie
+          status: Status
+          ip_address: IP-Adresse
+          organisation: Organisation
+          created_at: Erstellt am
+          failure_reason: Fehlergrund
       users:
         show:
           breadcrumb_users: Benutzer
@@ -1030,6 +1047,7 @@ de:
       decline: Ablehnen
       search_open: Suche öffnen
       save_filter_type_widened_hint: "Mehr als ein Typ, oder ein Typ ohne eigene Filterart: der Filter wird für alle Typen gesichert."
+      quoted_value: "„%{value}“"
     overflow_menu:
       label: Weitere Aktionen
     # The translate button of a field somebody writes to others in

@@ -113,7 +113,7 @@ module Admin
     # =========================================================================
     ACCESS_AREAS.each do |area|
       define_method(:"#{area}_access_text") do
-        public_send(:"#{area}_access").humanize
+        I18n.t("views.organisations.project_permissions.shared.#{public_send(:"#{area}_access")}")
       end
 
       define_method(:"#{area}_access_css_class") do

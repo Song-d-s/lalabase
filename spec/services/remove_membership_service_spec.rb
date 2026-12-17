@@ -164,7 +164,7 @@ RSpec.describe RemoveMembershipService, type: :service do
 
         it 'fails with permission error' do
           expect(service.call).to be false
-          expect(service.errors).to include('You do not have permission to remove memberships from this organisation')
+          expect(service.errors).to include('Du hast keine Berechtigung, Mitgliedschaften dieser Organisation zu entfernen')
         end
 
         it 'does not remove the membership' do
@@ -185,7 +185,7 @@ RSpec.describe RemoveMembershipService, type: :service do
 
         it 'fails with self-removal error' do
           expect(service.call).to be false
-          expect(service.errors).to include('You cannot remove your own membership')
+          expect(service.errors).to include('Du kannst deine eigene Mitgliedschaft nicht entfernen')
         end
 
         it 'does not remove the membership' do
@@ -214,7 +214,7 @@ RSpec.describe RemoveMembershipService, type: :service do
 
       it 'fails with existence error' do
         expect(service.call).to be false
-        expect(service.errors).to include('Membership does not exist')
+        expect(service.errors).to include(I18n.t('services.remove_membership.missing'))
       end
     end
 

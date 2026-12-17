@@ -312,6 +312,7 @@ en:
           cancel_button: Cancel
           no_customer_description: No customer description
           no_sessions_in_group: No time sessions in this billing.
+          filename: customer_descriptions
         shared:
           sum_all: Total of all times in this billing
         billing_status:

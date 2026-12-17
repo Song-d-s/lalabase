@@ -154,7 +154,7 @@ module CodebaseImport
         imported_count += 1
       rescue StandardError => e
         error_count += 1
-        error_message = "Ticket #{ticket_data[:number]}: #{e.message}"
+        error_message = I18n.t('services.codebase_import.ticket_importer.ticket_failed', number: ticket_data[:number], error: e.message)
         errors << error_message
         Rails.logger.error "TicketImporter error: #{error_message}"
         Rails.logger.error "TicketImporter error backtrace: #{e.backtrace.first(3).join("\n")}"
@@ -215,7 +215,7 @@ module CodebaseImport
           update_progress_with_tags(index + 1, tickets_data.count, tag_result) if (index + 1) % 50 == 0
         rescue StandardError => e
           error_count += 1
-          error_message = "Ticket #{ticket_data[:number]}: #{e.message}"
+          error_message = I18n.t('services.codebase_import.ticket_importer.ticket_failed', number: ticket_data[:number], error: e.message)
           errors << error_message
           Rails.logger.error "TicketImporter error: #{error_message}"
           Rails.logger.error "TicketImporter error backtrace: #{e.backtrace.first(3).join("\n")}"
@@ -226,7 +226,7 @@ module CodebaseImport
         tag_result = final_tag_result if final_tag_result
       rescue StandardError => e
         Rails.logger.error "TicketImporter: Two-phase import failed: #{e.message}"
-        errors << "Tag import failed: #{e.message}"
+        errors << I18n.t('services.codebase_import.ticket_importer.tags_failed', error: e.message)
       end
 
       Rails.logger.info "TicketImporter: Completed processing. Imported: #{imported_count}, Skipped: #{skipped_count}, Errors: #{error_count}"

@@ -76,7 +76,7 @@ class Organisations::SmartFoldersController < Organisations::BaseController
   def new
     @smart_folder = SmartFolder.new(organisation: @current_organisation)
     @smart_folder.project = requested_form_project
-    @smart_folder.target_object_type = params[:context_type] if params[:context_type].present? && SmartFolder::SUPPORTED_OBJECT_TYPES.keys.include?(params[:context_type])
+    @smart_folder.target_object_type = params[:context_type] if params[:context_type].present? && SmartFolder::SUPPORTED_OBJECT_TYPES.include?(params[:context_type])
 
     rule_group = @smart_folder.smart_folder_rule_groups.build(position: 1)
     rule_group.smart_folder_rules.build(position: 1)
@@ -208,7 +208,7 @@ class Organisations::SmartFoldersController < Organisations::BaseController
     # The bar offers "Als neue Ansicht" for that case, where the type becomes
     # the new folder's target.
     if (project.nil? && !meeting_folder_context?) || invalid_filter_update?(filter_params) || filter_carries_type_condition?
-      error = t('flash.smart_folders.update_from_filters_error', default: 'Fehler beim Speichern des Filters.')
+      error = t('flash.smart_folders.update_from_filters_error')
       return respond_to do |format|
         format.json { render json: { success: false, error: error }, status: :unprocessable_content }
         format.html { redirect_back fallback_location: organisation_smart_folders_path(organisation_id: @current_organisation.id), alert: error }
@@ -229,7 +229,7 @@ class Organisations::SmartFoldersController < Organisations::BaseController
       respond_to do |format|
         format.json { render json: { success: true }, status: :ok }
         format.html do
-          redirect_to filter_save_return_path(project&.id, smart_folder_id: @smart_folder.id), notice: t('flash.smart_folders.updated_from_filters', default: 'Filter wurde gespeichert.')
+          redirect_to filter_save_return_path(project&.id, smart_folder_id: @smart_folder.id), notice: t('flash.smart_folders.updated_from_filters')
         end
       end
     else
@@ -237,7 +237,7 @@ class Organisations::SmartFoldersController < Organisations::BaseController
         format.json { render json: { success: false, error: result.errors.to_sentence }, status: :unprocessable_entity }
         format.html do
           redirect_back fallback_location: organisation_smart_folders_path(organisation_id: @current_organisation.id),
-                        alert: t('flash.smart_folders.update_from_filters_error', default: 'Fehler beim Speichern des Filters.')
+                        alert: t('flash.smart_folders.update_from_filters_error')
         end
       end
     end
@@ -614,7 +614,7 @@ class Organisations::SmartFoldersController < Organisations::BaseController
   # for knowledge, a ticket folder for tickets.
   def filter_save_target_object_type
     requested = (params[:target_object_type].presence || params[:context_type]).to_s
-    return requested if SmartFolder::SUPPORTED_OBJECT_TYPES.keys.include?(requested)
+    return requested if SmartFolder::SUPPORTED_OBJECT_TYPES.include?(requested)
 
     return 'Meeting' if params[:return_to] == 'meetings'
 

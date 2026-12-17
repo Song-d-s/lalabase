@@ -73,7 +73,7 @@ RSpec.describe 'AI gates vs. the routing they predict', type: :model do
       pkg = create(:ai_package, embedding_credential: embedding_credential,
                                 embedding_model: 'mistral-embed', embedding_dims: 1024)
       AiPackageTier::KEYS.each_with_index do |key, index|
-        pkg.tiers.create!(key: key, label: AiPackageTier::DEFAULT_LABELS.fetch(key),
+        pkg.tiers.create!(key: key, label: AiPackageTier.default_label(key),
                           position: index, chat_credential: chat_credential)
       end
       pkg

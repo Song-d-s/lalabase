@@ -13,7 +13,8 @@
 
   <div class="width-capped"
        data-controller="neo-personal-access-token-form"
-       data-neo-personal-access-token-form-organisations-value="<%= @user_organisations.to_json(only: %i[id name]) %>">
+       data-neo-personal-access-token-form-organisations-value="<%= @user_organisations.to_json(only: %i[id name]) %>"
+       data-neo-personal-access-token-form-placeholder-value="<%= t('views.users.personal_access_tokens.new.summary_pick_org') %>">
 
     <%= form_with model: @token,
                   url: users_personal_access_tokens_path,
@@ -190,15 +191,15 @@
           </p>
           <ul class="mt-2 list-inside list-disc space-y-1 text-sm font-medium text-body"
               data-neo-personal-access-token-form-target="summaryList">
-            <li class="italic text-faint"
-                data-neo-personal-access-token-form-target="summaryPlaceholder">
+            <li class="italic text-faint">
               <%= t('views.users.personal_access_tokens.new.summary_pick_org') %>
             </li>
           </ul>
 
           <p class="mt-3 text-sm text-body"
-             data-neo-personal-access-token-form-target="summaryExpiry">
-            <%= t('views.users.personal_access_tokens.new.summary_valid_until', date: l(30.days.from_now.to_date, format: :short)) %>
+             data-neo-personal-access-token-form-target="summaryExpiry"
+             data-template="<%= t('views.users.personal_access_tokens.new.summary_valid_until', date: '%{date}') %>">
+            <%= t('views.users.personal_access_tokens.new.summary_valid_until', date: l(30.days.from_now.to_date)) %>
           </p>
         </div>
 

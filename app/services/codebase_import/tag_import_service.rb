@@ -55,7 +55,7 @@ module CodebaseImport
       end
     rescue StandardError => e
       logger.error "TagImportService: Error during tag preparation: #{e.message}"
-      @errors << "Tag preparation failed: #{e.message}"
+      @errors << I18n.t('services.codebase_import.tag_import_service.preparation_failed', error: e.message)
 
       TagImportResult.new(
         total_tags_found: @all_tag_names.size,
@@ -103,10 +103,9 @@ module CodebaseImport
           logger.warn "TagImportService: No tags found in cache for ticket ##{ticket.number} (searched for: #{tag_names.join(', ')})"
         end
       rescue StandardError => e
-        error_msg = "Failed to assign tags to ticket ##{ticket.number}: #{e.message}"
-        logger.error "TagImportService: #{error_msg}"
+        logger.error "TagImportService: Failed to assign tags to ticket ##{ticket.number}: #{e.message}"
         logger.error "TagImportService: Backtrace: #{e.backtrace.first(5).join("\n")}"
-        @errors << error_msg
+        @errors << I18n.t('services.codebase_import.tag_import_service.assignment_failed', number: ticket.number, error: e.message)
       end
     end
 
@@ -136,9 +135,8 @@ module CodebaseImport
         logger.info "TagImportService: Finalization completed - #{final_result.summary_message}"
         final_result
       rescue StandardError => e
-        error_msg = "Tag tracking finalization failed: #{e.message}"
-        logger.error "TagImportService: #{error_msg}"
-        @errors << error_msg
+        logger.error "TagImportService: Tag tracking finalization failed: #{e.message}"
+        @errors << I18n.t('services.codebase_import.tag_import_service.finalization_failed', error: e.message)
 
         TagImportResult.new(
           total_tags_found: @all_tag_names.size,
@@ -225,7 +223,7 @@ module CodebaseImport
     rescue StandardError => e
       logger.error "TagImportService: Bulk tag creation failed: #{e.message}"
       logger.error "TagImportService: Backtrace: #{e.backtrace.first(5).join("\n")}"
-      @errors << "Bulk tag creation failed: #{e.message}"
+      @errors << I18n.t('services.codebase_import.tag_import_service.creation_failed', error: e.message)
       raise
     end
 
@@ -283,7 +281,7 @@ module CodebaseImport
       logger.info "TagImportService: Successfully tracked #{imported_objects_data.size} imported tags"
     rescue StandardError => e
       logger.error "TagImportService: Tag tracking failed: #{e.message}"
-      @errors << "Tag tracking failed: #{e.message}"
+      @errors << I18n.t('services.codebase_import.tag_import_service.tracking_failed', error: e.message)
       raise
     end
 

@@ -615,9 +615,9 @@ export default class extends Controller {
           if (selectedOperator === 'between') {
             valueInput = `
               <div class="flex items-center space-x-2">
-                <input type="number" class="block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-cobalt-500 focus:border-cobalt-500 sm:text-sm" placeholder="Min" data-smart-folder-form-target="rangeStartInput" data-field-type="number" data-action="blur->smart-folder-form#updateCombinedValue">
+                <input type="number" class="block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-cobalt-500 focus:border-cobalt-500 sm:text-sm" placeholder="${I18n.t('stimulus.smart_folder.range_min_placeholder')}" data-smart-folder-form-target="rangeStartInput" data-field-type="number" data-action="blur->smart-folder-form#updateCombinedValue">
                 <span class="px-2 text-gray-500">-</span>
-                <input type="number" class="block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-cobalt-500 focus:border-cobalt-500 sm:text-sm" placeholder="Max" data-smart-folder-form-target="rangeEndInput" data-field-type="number" data-action="blur->smart-folder-form#updateCombinedValue">
+                <input type="number" class="block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-cobalt-500 focus:border-cobalt-500 sm:text-sm" placeholder="${I18n.t('stimulus.smart_folder.range_max_placeholder')}" data-smart-folder-form-target="rangeEndInput" data-field-type="number" data-action="blur->smart-folder-form#updateCombinedValue">
                 <input type="hidden" name="${namePrefix}[value]" data-smart-folder-form-target="hiddenValueField">
               </div>
             `;
@@ -646,7 +646,7 @@ export default class extends Controller {
             valueInput = `
               <div class="flex items-center">
                 <input type="number" name="${namePrefix}[value]" class="block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-cobalt-500 focus:border-cobalt-500 sm:text-sm" min="1">
-                <span class="pl-2 text-gray-700 dark:text-gray-300">Tage</span>
+                <span class="pl-2 text-gray-700 dark:text-gray-300">${I18n.t('stimulus.smart_folder.days')}</span>
               </div>
             `;
           } else {
@@ -657,8 +657,8 @@ export default class extends Controller {
           valueInput = `
             <select name="${namePrefix}[value]" class="block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-cobalt-500 focus:border-cobalt-500 sm:text-sm">
               <option value="">${I18n.t('stimulus.smart_folder.please_select')}</option>
-              <option value="true">Ja</option>
-              <option value="false">Nein</option>
+              <option value="true">${I18n.t('stimulus.smart_folder.yes')}</option>
+              <option value="false">${I18n.t('stimulus.smart_folder.no')}</option>
             </select>
           `;
           break;

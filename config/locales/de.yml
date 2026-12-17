@@ -288,7 +288,6 @@ de:
         created: Ticket erstellt (%{actor}) – %{display_name}
         custom_attributes_changed: Eigenschaften geändert (%{actor})
         deleted: Gelöscht (%{actor})
-        description_changed: Beschreibung geändert (%{actor})
         post_added: Kommentar hinzugefügt (%{actor})
         priority_changed: Priorität von '%{from_priority}' auf '%{to_priority}' (%{actor})
         status_changed: Status von '%{from_status}' auf '%{to_status}' (%{actor})
@@ -302,7 +301,6 @@ de:
       created: Ticket erstellt
       custom_attributes_changed: Eigenschaften geändert
       deleted: Ticket gelöscht
-      description_changed: Beschreibung geändert
       post_added: Kommentar hinzugefügt
       priority_changed: Priorität geändert
       status_changed: Status geändert
@@ -328,6 +326,7 @@ de:
       weeks_ago:
         one: Vor einer Woche
         other: Vor %{count} Wochen
+    default_role: Mitglied
   admin:
     deletion_registers:
       show:
@@ -706,7 +705,6 @@ de:
       view_all: Alle anzeigen
       all: Alle
       notification: Mitteilung
-      ago: her
       no_notifications: Keine ungelesenen Mitteilungen
     smart_folder_tickets:
       view_all: Alle anzeigen
@@ -978,6 +976,7 @@ de:
       # Ein eigenes Format statt short: short traegt KEIN Jahr, und ein
       # Abrechnungszeitraum ohne Jahreszahl ist im Januar sofort mehrdeutig.
       month_year: "%B %Y"
+      compact: "%d.%m.%y"
     month_names:
     -
     - Januar
@@ -1905,6 +1904,9 @@ de:
       ticket_status_changed: Status geändert
       ticket_unassigned: Zuweisung entfernt
       conversation_posted: Neue Nachricht
+      tickets_bulk_changed: Mehrere Tickets geändert
+      tickets_bulk_moved: Mehrere Tickets verschoben
+      tickets_bulk_deleted: Mehrere Tickets gelöscht
     user_activities:
       index:
         active_member: Aktives Mitglied
@@ -2058,9 +2060,6 @@ de:
           member_since: Mitglied seit
           name: Name
           role: Rolle
-        status:
-          active: Aktiv
-          inactive: Inaktiv
         role_labels:
           account_admin: Account-Admin
           guest: Gast
@@ -2783,7 +2782,7 @@ de:
       choose_color: Farbe wählen
       move_down: Nach unten
       move_up: Nach oben
-      option_placeholder: Option eingeben
+      option_placeholder: "Option %{number}"
     contextual_help_drawer:
       closed: Hilfe geschlossen
       load_error: Die Hilfe konnte nicht geladen werden. Bitte erneut versuchen oder die ganze Seite öffnen.
@@ -2817,6 +2816,7 @@ de:
       edit_time_session: Zeit-Session bearbeiten
       form_load_error: 'Fehler beim Laden des Formulars: %{error}'
       new_ticket: Neues Ticket
+      new_time_session: Neue Zeit-Session
     navigation:
       confirm_leave: Möchten Sie diese Seite wirklich verlassen?
     notification_bulk:
@@ -2843,6 +2843,11 @@ de:
       tag_input_hint: Trenne mehrere Tags durch Kommas, nutze Pfeiltasten ↑↓ und Enter zur Auswahl
       tags_placeholder: Tags eingeben (mindestens 2 Zeichen für Vorschläge)
       value_placeholder: Wert eingeben
+      range_min_placeholder: Min.
+      range_max_placeholder: Max.
+      days: Tage
+      'yes': Ja
+      'no': Nein
     tag_input:
       add_tag_placeholder: Tag hinzufügen...
     ticket:
@@ -2930,6 +2935,8 @@ de:
       import_successful: Import erfolgreich
       invalid_format: Ungültiges Dateiformat
       processing_file: Datei wird verarbeitet...
+      progress: "%{completed} von %{total} User konfiguriert"
+      will_be_mapped: Wird zugeordnet
     user_preferences:
       confirm_reset: Möchten Sie wirklich zurücksetzen?
       confirm_reset_defaults: Möchten Sie wirklich alle Einstellungen auf die Standardwerte
@@ -2939,6 +2946,9 @@ de:
       format_invalid_chars: Format enthält ungültige Zeichen
       invalid_format: Ungültiges Format
       unknown_format_codes: Unbekannte Format-Codes verwendet
+    notification:
+      archived: Mitteilung archiviert
+      undo: Rückgängig
   tickets:
     new: Neues Ticket
     sections:
@@ -3111,6 +3121,7 @@ de:
         Einstellungen.
       regional_settings: Regionale Einstellungen
       title: Spracheinstellungen
+      flag: "\U0001F1E9\U0001F1EA"
     language_update_failed: Sprache konnte nicht geändert werden
     language_updated: Sprache wurde erfolgreich geändert
     posts:
@@ -3129,3 +3140,13 @@ de:
       notifications: Mitteilungen
     settings_update_failed: Fehler beim Speichern der Einstellungen
     settings_updated: Einstellungen wurden erfolgreich gespeichert
+  layouts:
+    staging:
+      badge: staging
+      title: STAGING-UMGEBUNG
+      branch: 'Branch: %{branch}'
+      deployed: 'Ausgeliefert: %{time}'
+      revision: 'Rev: %{revision}'
+  http_refusals:
+    too_many_requests: Zu viele Anfragen. Bitte versuchen Sie es später erneut.
+    demo_body_too_large: Die Anfrage ist zu groß für die Demo.

@@ -226,6 +226,9 @@ de:
           no_files_title: Keine Dateien vorhanden
           no_files_description: Laden Sie Ihre erste CodebaseHQ XML-Datei hoch, um mit dem Import zu beginnen.
           upload_first_file: Erste Datei hochladen
+          imports_count:
+            one: "%{count} Import"
+            other: "%{count} Importe"
         import_files_table:
           th_filename: Dateiname
           th_type: Typ
@@ -331,6 +334,11 @@ de:
           no_matches: Keine Matches
           users_ready: "%{count} User zum Import bereit"
           start_import: Import starten
+          confidence:
+            high: Hoch
+            medium: Mittel
+            low: Niedrig
+          not_given: k. A.
         preview_tickets:
           title: Ticket-Import Preview
           subtitle: "%{count} Tickets werden in ein neues Projekt importiert"
@@ -364,6 +372,7 @@ de:
           stat_ticket_updates: Ticket-Updates
           ready_for_import_html: "<strong>Bereit für Import:</strong> Neues Projekt mit automatischen Attributen wird erstellt"
           start_ticket_import: Ticket-Import starten
+          suggested_project_name: Import %{timestamp}
         preview_time_sessions:
           title: Zeit-Einträge Import Preview
           project_label: 'Projekt:'
@@ -502,6 +511,7 @@ de:
           no_archive_file: Keine Archivdatei vorhanden. Bitte laden Sie eine ZIP-Datei mit den Anhängen hoch.
           parse_error_title: Fehler beim Parsen
           parse_error_desc: Die XML-Datei konnte nicht korrekt verarbeitet werden. Bitte überprüfen Sie das Dateiformat.
+          administrator_badge: Admin
         rollback:
           page_title: Import Rollback bestätigen
           title: Import Rollback bestätigen

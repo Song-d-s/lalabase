@@ -210,7 +210,7 @@ export default class extends Controller {
     } else if (this.selectedValue === '' || !this.selectedValue) {
       // Find blank option text or use default
       const blankOption = this.optionTargets.find(option => option.dataset.value === '')
-      this.inputTarget.value = blankOption ? blankOption.dataset.text : 'Alle'
+      this.inputTarget.value = blankOption ? blankOption.dataset.text : ''
     }
   }
 

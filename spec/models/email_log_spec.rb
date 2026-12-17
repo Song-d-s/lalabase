@@ -407,33 +407,24 @@ RSpec.describe EmailLog, type: :model do
       end
     end
 
+    # The operator reads this subject in the list of mails.
     context 'derive_subject_from_notification' do
-      it 'maps ticket_assigned to "Ticket assigned"' do
+      def subject_of(*traits, **attributes)
         with_tenant(organisation) do
-          assigned_notification = create(:notification, :ticket_assigned,
-                                         recipient: user, organisation: organisation, channel: 'email')
-          log = described_class.create_for_notification!(assigned_notification)
-          expect(log.metadata['subject']).to eq('Ticket assigned')
+          notification = create(:notification, *traits, recipient: user, organisation: organisation,
+                                                        channel: 'email', **attributes)
+          described_class.create_for_notification!(notification).metadata['subject']
         end
       end
 
-      it 'maps ticket_commented to "New comment"' do
-        with_tenant(organisation) do
-          commented_notification = create(:notification, :ticket_commented,
-                                          recipient: user, organisation: organisation, channel: 'email')
-          log = described_class.create_for_notification!(commented_notification)
-          expect(log.metadata['subject']).to eq('New comment')
-        end
-      end
+      it 'names the event in the language of the recipient' do
+        user.update!(language_preference: 'de')
+        expect(subject_of(:ticket_assigned)).to eq('Ticket zugewiesen')
+        expect(subject_of(:ticket_commented)).to eq('Kommentar hinzugefügt')
 
-      it 'humanizes unknown event types' do
-        with_tenant(organisation) do
-          system_notification = create(:notification,
-                                       recipient: user, organisation: organisation,
-                                       channel: 'email', event_type: 'system_message')
-          log = described_class.create_for_notification!(system_notification)
-          expect(log.metadata['subject']).to eq('System message')
-        end
+        user.update!(language_preference: 'en')
+        expect(subject_of(:ticket_assigned)).to eq('Ticket Assigned')
+        expect(subject_of(event_type: 'system_message')).to eq('System Message')
       end
     end
 

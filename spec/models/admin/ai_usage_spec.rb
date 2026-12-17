@@ -128,14 +128,15 @@ RSpec.describe Admin::AiUsage, type: :model do
   end
 
   describe '#cost_formatted' do
-    it 'formats cost in euros with symbol' do
+    it "formats cost in euros in the reader's language" do
       usage = create_ai_usage(cost_cents: 1234)
-      expect(usage.cost_formatted).to eq('€ 12.34')
+      expect(usage.cost_formatted).to eq('12,34 €')
+      expect(I18n.with_locale(:en) { usage.cost_formatted }).to eq('€12.34')
     end
 
     it 'formats zero cost' do
       usage = create_ai_usage(cost_cents: 0)
-      expect(usage.cost_formatted).to eq('€ 0.00')
+      expect(usage.cost_formatted).to eq('0,00 €')
     end
   end
 end

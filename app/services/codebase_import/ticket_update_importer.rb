@@ -162,7 +162,7 @@ module CodebaseImport
             key: 'ticket.unassigned',
             parameters: {
               assignee_name: old_assignee_name,
-              user_role: old_user ? determine_user_role(old_user) : 'Mitglied'
+              user_role: (determine_user_role(old_user) if old_user)
             },
             created_at: timestamp,
             updated_at: timestamp
@@ -184,7 +184,7 @@ module CodebaseImport
             key: 'ticket.assigned',
             parameters: {
               assignee_name: new_assignee_name,
-              user_role: new_user ? determine_user_role(new_user) : 'Mitglied'
+              user_role: (determine_user_role(new_user) if new_user)
             },
             created_at: timestamp,
             updated_at: timestamp
@@ -209,7 +209,7 @@ module CodebaseImport
             key: 'ticket.assigned',
             parameters: {
               assignee_name: assignee_name,
-              user_role: assignee_user ? determine_user_role(assignee_user) : 'Mitglied'
+              user_role: (determine_user_role(assignee_user) if assignee_user)
             },
             created_at: timestamp,
             updated_at: timestamp
@@ -238,7 +238,7 @@ module CodebaseImport
             key: 'ticket.unassigned',
             parameters: {
               assignee_name: old_assignee,
-              user_role: assignee_user ? determine_user_role(assignee_user) : 'Mitglied'
+              user_role: (determine_user_role(assignee_user) if assignee_user)
             },
             created_at: timestamp,
             updated_at: timestamp
@@ -256,7 +256,7 @@ module CodebaseImport
             key: 'ticket.assigned',
             parameters: {
               assignee_name: new_assignee,
-              user_role: assignee_user ? determine_user_role(assignee_user) : 'Mitglied'
+              user_role: (determine_user_role(assignee_user) if assignee_user)
             },
             created_at: timestamp,
             updated_at: timestamp
@@ -277,7 +277,7 @@ module CodebaseImport
             key: 'ticket.unassigned',
             parameters: {
               assignee_name: old_assignee,
-              user_role: old_user ? determine_user_role(old_user) : 'Mitglied'
+              user_role: (determine_user_role(old_user) if old_user)
             },
             created_at: timestamp,
             updated_at: timestamp
@@ -294,7 +294,7 @@ module CodebaseImport
             key: 'ticket.assigned',
             parameters: {
               assignee_name: new_assignee,
-              user_role: new_user ? determine_user_role(new_user) : 'Mitglied'
+              user_role: (determine_user_role(new_user) if new_user)
             },
             created_at: timestamp,
             updated_at: timestamp
@@ -397,9 +397,10 @@ module CodebaseImport
     end
 
     def determine_user_role(user)
-      # Determine the user's role within the organisation
+      # The user's role within the organisation; without one, Activity names them a member
+      # in the reader's language
       membership = user.memberships.find_by(organisation: organisation)
-      membership&.role&.title || 'Mitglied'
+      membership&.role&.title
     end
 
     def track_imported_activity(activity, metadata = {})

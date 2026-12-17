@@ -61,11 +61,11 @@ export default class extends Controller {
   }
   
   formatBytes(bytes) {
-    if (bytes === 0) return '0 Bytes'
     const k = 1024
     const sizes = [I18n.t('stimulus.upload.bytes'), I18n.t('stimulus.upload.kb'), I18n.t('stimulus.upload.mb'), I18n.t('stimulus.upload.gb')]
-    const i = Math.floor(Math.log(bytes) / Math.log(k))
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i]
+    const i = bytes === 0 ? 0 : Math.floor(Math.log(bytes) / Math.log(k))
+    const number = new Intl.NumberFormat(document.documentElement.lang || undefined, { maximumFractionDigits: 2 })
+    return `${number.format(bytes / Math.pow(k, i))} ${sizes[i]}`
   }
   
   createHiddenInput(signedId) {

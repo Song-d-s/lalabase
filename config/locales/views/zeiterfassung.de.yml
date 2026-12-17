@@ -315,6 +315,7 @@ de:
           cancel_button: Abbrechen
           no_customer_description: Keine Kundenbeschreibung
           no_sessions_in_group: Keine Zeit-Sessions in dieser Abrechnung.
+          filename: kundenbeschreibungen
         shared:
           sum_all: Summe aller Zeiten in dieser Abrechnung
         billing_status:

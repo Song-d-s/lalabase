@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class DeleteAccountService
+  MAX_REASON_LENGTH = 500
+
   attr_reader :target_user, :requester, :source, :reason, :errors
 
   def initialize(target_user:, requester:, source:, reason: nil)
@@ -38,37 +40,37 @@ class DeleteAccountService
   def valid?
     # Basic input validation first
     if target_user.nil?
-      errors << 'Target user is required'
+      errors << I18n.t('services.delete_account.target_user_required')
       return false
     end
 
     if requester.nil?
-      errors << 'Requester is required'
+      errors << I18n.t('services.delete_account.requester_required')
       return false
     end
 
     if source.nil?
-      errors << 'Source is required'
+      errors << I18n.t('services.delete_account.source_required')
       return false
     end
 
     unless %w[selfservice backend].include?(source)
-      errors << 'Invalid source: must be selfservice or backend'
+      errors << I18n.t('services.delete_account.invalid_source')
       return false
     end
 
-    if reason && reason.length > 500
-      errors << 'Reason is too long (maximum 500 characters)'
+    if reason && reason.length > MAX_REASON_LENGTH
+      errors << I18n.t('services.delete_account.reason_too_long', count: MAX_REASON_LENGTH)
       return false
     end
 
     unless target_user.can_be_deleted_by?(requester, source)
-      errors << 'You do not have permission to delete this account'
+      errors << I18n.t('services.delete_account.not_permitted')
       return false
     end
 
     if target_user.deleted?
-      errors << 'User is already deleted'
+      errors << I18n.t('services.delete_account.already_deleted')
       return false
     end
 

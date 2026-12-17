@@ -684,8 +684,6 @@ de:
           key_help_text: Interner Name (nur Kleinbuchstaben, Ziffern und Unterstriche). Kann nachträglich nicht geändert werden.
           field_type_label: Feldtyp
           field_type_prompt: Feldtyp wählen...
-          label_de: Bezeichnung (Deutsch)
-          label_en: Bezeichnung (Englisch)
           options_heading: Optionen
           name_hint: Interner Name (nur Kleinbuchstaben, Ziffern und Unterstriche)
           name_locked_hint: Der Name kann nicht mehr geändert werden, da bereits Tickets dieses Feld verwenden.
@@ -715,6 +713,9 @@ de:
           cancel: Abbrechen
           create: Attribut erstellen
           update: Änderungen speichern
+          label_in: Bezeichnung (%{language})
+          label_placeholder: z. B. %{example}
+          label_example: Kundentyp
       assistant_artefacts:
         shell:
           close: Panel schließen

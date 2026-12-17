@@ -40,7 +40,7 @@
             <%= sortable "smart_folders.updated_at", t('activerecord.attributes.smart_folder.updated_at') %>
           </th>
           <th scope="col" class="column-head w-24 px-6 py-4 text-start">
-            <%= t('generic.actions', default: 'Aktionen') %>
+            <%= t('generic.actions') %>
           </th>
         </tr>
       </thead>
@@ -77,7 +77,7 @@
                 </span>
               <% else %>
                 <span class="inline-flex items-center gap-x-1.5 py-1.5 px-3 rounded-full text-xs font-medium border border-stroke bg-cobalt-200 text-cream-900">
-                  <%= t('smart_folders.organisation_wide', default: 'Organisationsweit') %>
+                  <%= t('smart_folders.organisation_wide') %>
                 </span>
               <% end %>
             </td>
@@ -142,7 +142,7 @@
         <%= link_to new_organisation_smart_folder_path(@current_organisation, project_id: params[:project_id], modal: true),
                   class: "text-cobalt-600 hover:text-cobalt-800",
                   data: { turbo_frame: "modal" } do %>
-          <i class="bi bi-plus-circle me-1"></i> <%= t('smart_folders.create_first', default: 'Erstellen Sie Ihren ersten Intelligenten Ordner') %>
+          <i class="bi bi-plus-circle me-1"></i> <%= t('smart_folders.create_first') %>
         <% end %>
       </p>
     </div>

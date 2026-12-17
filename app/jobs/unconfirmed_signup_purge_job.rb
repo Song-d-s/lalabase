@@ -22,7 +22,7 @@
 # Account, whose seat stream is the billing record. What is left behind is
 # inert: erasing the user destroys their memberships, so the organisation has no
 # members and nobody can enter it. Its NAME, though, is derived from the signup
-# email ("<local-part>'s Organisation") and AccountAutoAssignable copies that
+# email ("Organisation von <local-part>") and AccountAutoAssignable copies that
 # name onto the account, so the erase step overwrites BOTH organisations.name and
 # accounts.name with a neutral placeholder -- otherwise a fragment of the
 # never-confirmed address would sit on a live record forever. Residual

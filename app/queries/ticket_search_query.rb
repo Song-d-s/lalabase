@@ -80,7 +80,7 @@ class TicketSearchQuery
 
       SmartFolderQueryBuilder.new(smart_folder, @current_user).filter_relation(query)
     rescue ActiveRecord::RecordNotFound
-      raise SmartFolderNotFoundError, "Smart Folder #{smart_folder_id} wurde nicht gefunden"
+      raise SmartFolderNotFoundError, I18n.t('services.ticket_search.smart_folder_not_found')
     end
   end
 

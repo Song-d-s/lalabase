@@ -326,8 +326,8 @@ class Organisation < ApplicationRecord
     default_role = roles.default_roles.first
 
     default_role ||= roles.create!(
-      title: 'Standard-Benutzer',
-      description: 'Standardrolle für neue Benutzer',
+      title: I18n.t('models.organisation.default_role.title'),
+      description: I18n.t('models.organisation.default_role.description'),
       is_default: true
     )
 
@@ -340,7 +340,7 @@ class Organisation < ApplicationRecord
 
     admin_role ||= roles.create!(
       title: 'account_admin',
-      description: 'Administrator mit vollen Zugriffsrechten',
+      description: I18n.t('models.organisation.account_admin_role.description'),
       is_default: false
     )
 
@@ -622,7 +622,8 @@ class Organisation < ApplicationRecord
   #
   # @return [String] Display name for the configured AI provider
   def ai_provider_display_name
-    AiCredential.provider_display_names[ai_provider] || ai_provider&.capitalize || 'Standard'
+    AiCredential.provider_display_names[ai_provider] || ai_provider&.capitalize ||
+      I18n.t('models.organisation.ai_provider_standard')
   end
 
   # Can the org's OWN chat token (BYOK) plausibly be used for `provider`?

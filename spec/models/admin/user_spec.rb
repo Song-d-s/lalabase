@@ -607,6 +607,13 @@ RSpec.describe Admin::User, type: :model do
         expect(user.last_name).to eq('Anonym')
       end
 
+      # The operator's console may run in English; the stored placeholder is the instance's.
+      it 'writes the placeholder in the instance language, whatever the language of the erasure' do
+        I18n.with_locale(:en) { user.anonymize! }
+
+        expect(user.reload).to have_attributes(first_name: 'Anonym', last_name: 'Anonym')
+      end
+
       it 'generates anonymized email with UUID' do
         user.anonymize!
         user.reload

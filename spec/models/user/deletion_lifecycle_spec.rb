@@ -78,6 +78,15 @@ RSpec.describe User, type: :model do
       expect(user.email).to match(/anonym_\w+@deleted\.local/)
     end
 
+    # The placeholder is stored and every reader sees it: it stands in the instance's
+    # language, not in the language of whoever erased the account.
+    it 'writes the placeholder in the instance language, whatever the language of the erasure' do
+      I18n.with_locale(:en) { user.anonymize! }
+
+      expect(user.reload).to have_attributes(first_name: 'Anonym', last_name: 'Anonym')
+      expect(I18n.t('models.user.anonymized_name', locale: :en)).not_to eq('Anonym')
+    end
+
     it 'preserves non-personal data' do
       original_id = user.id
       original_created_at = user.created_at
