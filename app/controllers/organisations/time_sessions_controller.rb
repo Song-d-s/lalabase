@@ -1361,8 +1361,25 @@ class Organisations::TimeSessionsController < Organisations::BaseController
       redirect_to organisation_project_meetings_path(@current_organisation, @project, meeting_id: @time_session.meeting_id),
                   notice: t('flash.time_sessions.created'), status: status
     else
-      redirect_to helpers.time_list_path(@current_organisation, project: @project),
+      redirect_to helpers.time_list_path(@current_organisation, project: @project, **list_period_params),
                   notice: t('flash.time_sessions.created'), status: status
+    end
+  end
+
+  # The period the capture modal was opened under, carried back to the list.
+  # Typed bounds win over a preset key, exactly as in #index; a preset travels
+  # without bounds or the list would read it as custom. Absent, unknown or
+  # default carries nothing, so other surfaces keep today's address.
+  def list_period_params
+    if params[:start_date].present? || params[:end_date].present?
+      { date_range: TimeSessions::ListPeriod::CUSTOM,
+        start_date: TimeSessions::DateBound.call(value: params[:start_date])&.to_s,
+        end_date: TimeSessions::DateBound.call(value: params[:end_date])&.to_s }.compact_blank
+    elsif TimeSessions::ListPeriod::LIST_KEYS.include?(params[:date_range].to_s) &&
+          params[:date_range].to_s != TimeSessions::ListPeriod::LIST_DEFAULT
+      { date_range: params[:date_range].to_s }
+    else
+      {}
     end
   end
 
