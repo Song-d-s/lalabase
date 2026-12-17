@@ -36,7 +36,7 @@ RSpec.describe Overview::OrgStatsCardsComponent, type: :component do
   it 'shows the figures from PortfolioStats and the briefing' do
     render_inline(component)
     expect(page).to have_text('12')  # open tickets (PortfolioStats)
-    expect(page).to have_text('4.5') # unbilled hours (PortfolioStats)
+    expect(page).to have_text('4,5') # unbilled hours (PortfolioStats)
     expect(page).to have_text('7')   # new activity (briefing, not PortfolioStats)
   end
 

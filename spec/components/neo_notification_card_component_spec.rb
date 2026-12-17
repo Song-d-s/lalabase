@@ -59,7 +59,7 @@ RSpec.describe NeoNotificationCardComponent, type: :component do
     end
 
     it 'includes time information' do
-      expect(subject.to_html).to include('ago') # from distance_of_time_in_words
+      expect(subject.to_html).to include('vor ') # from distance_of_time_in_words
     end
 
     it 'includes actor name' do
@@ -478,8 +478,8 @@ RSpec.describe NeoNotificationCardComponent, type: :component do
 
       html = render_inline(described_class.new(notification: row.reload)).to_html
 
-      expect(html).to include('2 minutes ago')
-      expect(html).not_to include('3 days ago')
+      expect(html).to include('vor 2 Minuten')
+      expect(html).not_to include('3 Tagen')
     end
 
     it 'names the event and not the conversation in the fallback sentence' do

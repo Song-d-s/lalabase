@@ -191,51 +191,9 @@ class CodebaseImportFile < ApplicationRecord
     base_stats
   end
 
-  # User-friendly status description
-  def status_description
-    case status
-    when 'uploaded'
-      'Bereit für Import'
-    when 'processing'
-      if import_progress_total > 0
-        case file_type
-        when 'tickets'
-          "Importiere #{import_progress_current}/#{import_progress_total} Tickets (#{import_progress_percentage.round(1)}%)"
-        when 'time_tracking'
-          "Importiere #{import_progress_current}/#{import_progress_total} Zeit-Einträge (#{import_progress_percentage.round(1)}%)"
-        else
-          "Importiere #{import_progress_current}/#{import_progress_total} Einträge (#{import_progress_percentage.round(1)}%)"
-        end
-      else
-        'Import läuft...'
-      end
-    when 'processed'
-      summary = processing_summary
-
-      case file_type
-      when 'tickets'
-        message_parts = ["#{summary[:tickets_imported]} Tickets importiert"]
-
-        message_parts << "#{summary[:tags_created]} Tags erstellt" if summary[:tags_created] && summary[:tags_created] > 0
-
-        message_parts << "#{summary[:tickets_failed]} #{I18n.t('models.codebase_import_file.errors_label')}" if summary[:tickets_failed] && summary[:tickets_failed] > 0
-      when 'time_tracking'
-        message_parts = ["#{summary[:time_sessions_imported]} Zeit-Einträge importiert"]
-
-        message_parts << "#{summary[:time_sessions_failed]} #{I18n.t('models.codebase_import_file.errors_label')}" if summary[:time_sessions_failed] && summary[:time_sessions_failed] > 0
-      else
-        return 'Import abgeschlossen'
-      end
-
-      "Abgeschlossen: #{message_parts.join(', ')}"
-    when 'failed'
-      'Import fehlgeschlagen'
-    when 'rolled_back'
-      'Import rückgängig gemacht'
-    else
-      status.humanize
-    end
-  end
+  # The names of the kind of file and of the state of its import
+  def file_type_label = I18n.t("models.codebase_import_file.file_types.#{file_type}")
+  def status_label = I18n.t("models.codebase_import_file.statuses.#{status}", default: status)
 
   # Checks whether tag import was enabled
   def includes_tags?

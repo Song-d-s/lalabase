@@ -146,12 +146,12 @@
                 <span class="inline-flex items-center gap-1 <%= 'hidden' unless header_cols_for_preview.include?('created_at') %>"
                       data-preview-field="created_at">
                   <i class="bi bi-calendar" style="font-size: 10px;"></i>
-                  01.03.2026
+                  <%= l(Date.new(2026, 3, 1)) %>
                 </span>
                 <span class="inline-flex items-center gap-1 <%= 'hidden' unless header_cols_for_preview.include?('updated_at') %>"
                       data-preview-field="updated_at">
                   <i class="bi bi-pencil" style="font-size: 10px;"></i>
-                  03.03.2026
+                  <%= l(Date.new(2026, 3, 3)) %>
                 </span>
 
                 <%# Time: compact %>
@@ -160,7 +160,7 @@
                         data-detail-settings-modal-target="previewTime"
                         data-preview-mode="compact">
                     <i class="bi bi-clock" style="font-size: 12px;"></i>
-                    2,50h
+                    <%= t('views.organisations.tickets.detail_settings_modal.preview.time_compact') %>
                   </span>
 
                   <%# Time: verbose %>
@@ -183,8 +183,8 @@
                 <span class="<%= 'hidden' unless header_cols_for_preview.include?('tags') %>"
                       data-preview-field="tags">
                   <span class="inline-flex flex-wrap gap-1">
-                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800 border border-yellow-300">Bug</span>
-                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800 border border-yellow-300">Frontend</span>
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800 border border-yellow-300"><%= t('views.organisations.tickets.detail_settings_modal.preview.tag_bug') %></span>
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800 border border-yellow-300"><%= t('views.organisations.tickets.detail_settings_modal.preview.tag_frontend') %></span>
                   </span>
                 </span>
               </div>
@@ -194,7 +194,7 @@
 
               <%# Content %>
               <div class="text-cream-800 text-xs leading-relaxed">
-                Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod tempor invidunt ut labore et dolore magna aliquyam erat, sed diam voluptua. At vero eos et accusam et justo duo dolores et ea rebum. Stet clita kasd gubergren, no sea takimata sanctus est Lorem ipsum dolor sit amet.
+                <%= t('views.organisations.tickets.detail_settings_modal.preview.sample_text') %>
               </div>
 
               <%# Separator %>
@@ -209,10 +209,10 @@
                     <i class="bi bi-bell-fill" style="font-size: 10px;"></i> <%= t('views.organisations.tickets.detail_settings_modal.preview.subscriber_you') %>
                   </span>
                   <span class="inline-flex items-center gap-1 px-2 py-1 bg-cream-100 border border-cream-300 rounded-full text-cream-700">
-                    <i class="bi bi-bell" style="font-size: 10px;"></i> Anna Müller
+                    <i class="bi bi-bell" style="font-size: 10px;"></i> <%= viewer_display_name(demo_assignees.first) %>
                   </span>
                   <span class="inline-flex items-center gap-1 px-2 py-1 bg-cream-100 border border-cream-300 rounded-full text-cream-700">
-                    <i class="bi bi-bell" style="font-size: 10px;"></i> Ben Schmidt
+                    <i class="bi bi-bell" style="font-size: 10px;"></i> <%= viewer_display_name(demo_assignees.last) %>
                   </span>
                 </div>
               </div>

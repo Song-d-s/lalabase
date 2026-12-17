@@ -30,7 +30,7 @@ const HEAD_BACK = 'h-8 w-8 -ml-1 flex-none inline-flex items-center justify-cent
 export function buildLayerHead({ title, back = false, extra = '', labels = {} }) {
   const backButton = back
     ? `<button type="button" data-action="click->filter-bar#backToFilterMenu" data-fb-back
-               class="${HEAD_BACK}" aria-label="${escapeAttr(labels.back || 'Zurück')}">
+               class="${HEAD_BACK}" aria-label="${escapeAttr(labels.back)}">
         <i class="bi bi-arrow-left text-sm" aria-hidden="true"></i>
       </button>`
     : ''
@@ -40,7 +40,7 @@ export function buildLayerHead({ title, back = false, extra = '', labels = {} })
       <span class="${HEAD_TITLE}">${escapeHtml(title)}</span>
       ${extra}
       <button type="button" data-action="click->filter-bar#closeAllMenus" data-fb-close
-              class="${HEAD_CLOSE}" aria-label="${escapeAttr(labels.close_menu || 'Schließen')}">
+              class="${HEAD_CLOSE}" aria-label="${escapeAttr(labels.close_menu)}">
         <i class="bi bi-x-lg text-[11px]" aria-hidden="true"></i>
       </button>
     </div>`
@@ -74,7 +74,7 @@ export function buildCategoryListHtml({ categories, activeFilters = {}, labels =
             </button>`
   })
 
-  return buildLayerHead({ title: labels.add_filter || 'Filter', labels }) +
+  return buildLayerHead({ title: labels.add_filter, labels }) +
     `<div role="menu" data-fb-body class="p-1">${items}</div>`
 }
 
@@ -95,7 +95,7 @@ export function buildValueMenuHtml({ category, categories, activeFilters, active
 
   let operatorDropdown = ''
   if (allowedOperators.length > 1) {
-    const displayOpMap = { or: opLabels.or || 'is', and: opLabels.and || 'is all', not: opLabels.not || 'is not' }
+    const displayOpMap = { or: opLabels.or, and: opLabels.and, not: opLabels.not }
     const displayOp = displayOpMap[currentOp] || displayOpMap.or
 
     let items = ''
@@ -134,7 +134,7 @@ export function buildValueMenuHtml({ category, categories, activeFilters, active
   // A category that knows why it is empty says so (empty_hint); "no options"
   // alone leaves the reader guessing what is missing.
   if (options.length === 0) {
-    const emptyText = (cat && cat.empty_hint) || labels.no_filter_options || 'No options available'
+    const emptyText = (cat && cat.empty_hint) || labels.no_filter_options
     html += `<div class="px-3 py-3 text-xs text-muted">${escapeHtml(emptyText)}</div>`
   } else {
     html += '<div data-fb-body class="p-1 max-h-64 overflow-y-auto">'

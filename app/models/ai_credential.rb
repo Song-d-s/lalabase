@@ -79,13 +79,13 @@ class AiCredential < ApplicationRecord
   # the Factory registry via AiCredentialProviderRules.
   PROVIDERS = [PROVIDER_OPENAI, PROVIDER_ANTHROPIC, PROVIDER_GOOGLE, PROVIDER_OPENAI_COMPATIBLE].freeze
 
-  PROVIDER_DISPLAY_NAMES = {
+  # Product names, the same in every language. What an OpenAI-compatible endpoint
+  # (Azure / LiteLLM / self-hosted, its base URL in additional_config['uri_base']) is
+  # called is a phrase, and .provider_display_names adds it in the reader's language.
+  PROVIDER_PRODUCT_NAMES = {
     PROVIDER_OPENAI => 'OpenAI (GPT)',
     PROVIDER_ANTHROPIC => 'Anthropic (Claude)',
-    PROVIDER_GOOGLE => 'Google (Gemini)',
-    # OpenAI-compatible embedding/chat endpoint (Azure / LiteLLM / self-hosted).
-    # The endpoint base URL is stored in additional_config['uri_base'].
-    PROVIDER_OPENAI_COMPATIBLE => 'OpenAI-kompatibel (eigener Endpunkt)'
+    PROVIDER_GOOGLE => 'Google (Gemini)'
   }.freeze
 
   MASKED_TOKEN_PREFIXES = {
@@ -235,7 +235,7 @@ class AiCredential < ApplicationRecord
     # 'google') — used to LABEL existing rows/settings. For select boxes use
     # provider_options_for_select, which filters to implemented providers.
     def provider_display_names
-      PROVIDER_DISPLAY_NAMES
+      PROVIDER_PRODUCT_NAMES.merge(PROVIDER_OPENAI_COMPATIBLE => I18n.t('models.ai_credential.provider_openai_compatible'))
     end
 
     # Label/value pairs for the provider select boxes (admin forms + org
@@ -246,7 +246,8 @@ class AiCredential < ApplicationRecord
     def provider_options_for_select(current: nil)
       selectable = implemented_providers
       selectable |= [current] if current.present?
-      selectable.map { |provider| [PROVIDER_DISPLAY_NAMES.fetch(provider, provider.capitalize), provider] }
+      names = provider_display_names
+      selectable.map { |provider| [names.fetch(provider, provider.capitalize), provider] }
     end
   end
 

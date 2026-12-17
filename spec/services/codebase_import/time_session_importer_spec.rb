@@ -233,7 +233,7 @@ RSpec.describe CodebaseImport::TimeSessionImporter, type: :service do
         expect { importer.call }.to change(TimeSessionGroup, :count).by(1)
 
         group = TimeSessionGroup.last
-        expect(group.name).to eq('Import Group 77')
+        expect(group.name).to eq('Import-Gruppe 77')
         expect(group.organisation).to eq(organisation)
       end
 
@@ -467,7 +467,7 @@ RSpec.describe CodebaseImport::TimeSessionImporter, type: :service do
         importer.call
         ts = TimeSession.last
 
-        expect(ts.description).to eq('Imported from CodebaseHQ')
+        expect(ts.description).to eq('Aus CodebaseHQ importiert')
       end
     end
 

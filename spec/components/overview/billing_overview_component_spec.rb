@@ -41,8 +41,8 @@ RSpec.describe Overview::BillingOverviewComponent, type: :component do
       expect(page).to have_text(I18n.t('views.time_sessions.billing_status.without_billing'))
       expect(page).to have_text(I18n.t('views.time_sessions.billing_status.in_billing'))
       expect(page).to have_text(I18n.t('views.time_sessions.billing_status.billed'))
-      expect(page).to have_text('5.0')
-      expect(page).to have_text('8.0')
+      expect(page).to have_text('5,0')
+      expect(page).to have_text('8,0')
     end
 
     it 'shows the empty state when every stage is zero' do

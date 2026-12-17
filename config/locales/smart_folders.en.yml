@@ -13,6 +13,8 @@ en:
     save: Save
     'true': 'Yes'
     update: Update
+    enabled: enabled
+    disabled: disabled
   helpers:
     select:
       prompt: Please select...
@@ -63,6 +65,7 @@ en:
       updated_at: Updated at
       version_count: Number of versions
       waiting: Waiting on an open ticket
+      number: Ticket number
     items:
       document: Document
       note: Note
@@ -88,6 +91,7 @@ en:
       Note: Notes
       Ticket: Tickets
       TimeSession: Time Entries
+      Meeting: Meetings
     operators:
       after: is after
       before: is before
@@ -169,6 +173,13 @@ en:
     all_time_sessions: All Time Sessions
     display:
       date_between: between %{start} and %{end}
+      date_before: before %{date}
+      date_after: after %{date}
+      date_equals: on %{date}
+      date_not_equals: not on %{date}
+      date_within_days: within the last %{days} days
+      date_in_the_last_days: within the last %{days} days
+      rule_in_days: "%{field} %{operator} %{days} days"
     general_settings: General Settings
     is_public: Public
     no_document_folders: "No saved filters for documents"
@@ -178,3 +189,4 @@ en:
     public_access: Public access
     remove_group: Remove group
     remove_rule: Remove rule
+    empty_rule_group: Empty rule group

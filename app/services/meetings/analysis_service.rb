@@ -89,15 +89,11 @@ module Meetings
     # System frame (squished) + the frozen prompt_snapshot (RAW — it is the user's
     # instruction) + the source appended RAW below. Only the frame is squished.
     def build_prompt(source)
-      instructions = <<~PROMPT.squish
-        Du analysierst die Mitschrift bzw. die Notizen eines Gesprächs anhand der
-        folgenden Arbeitsanweisung. Antworte auf Deutsch, sachlich und strukturiert;
-        nutze ausschließlich Informationen aus dem Gespräch und erfinde nichts hinzu.
-      PROMPT
-      prompt = "#{instructions}\n\nArbeitsanweisung:\n#{@analysis.prompt_snapshot}"
+      prompt = [Lalabase::Llm::Prompts.text('meetings.analysis.instructions'), '',
+                Lalabase::Llm::Prompts.text('meetings.analysis.task_heading'), @analysis.prompt_snapshot].join("\n")
 
       capped, truncated = cap_source(source)
-      prompt += "\n\n(Hinweis: Die Quelle wurde aus Platzgründen gekürzt.)" if truncated
+      prompt += "\n\n#{Lalabase::Llm::Prompts.text('meetings.source_truncated')}" if truncated
       "#{prompt}\n\n#{capped}"
     end
   end

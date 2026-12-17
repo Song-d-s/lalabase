@@ -111,7 +111,7 @@ module Inbox
 
     def actor_name
       actor = @notification.actor
-      return I18n.t('views.organisations.notifications.item.system_actor', default: 'System') unless actor
+      return I18n.t('views.organisations.notifications.item.system_actor') unless actor
 
       # The one name rule (User#display_name): a member without a name is named
       # by the email they show to others, never by a hidden login address.

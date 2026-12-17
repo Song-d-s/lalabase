@@ -168,7 +168,7 @@ module Admin
     end
 
     def status_text
-      active? ? 'Aktiv' : 'Inaktiv'
+      I18n.t("models.admin.membership.status.#{active? ? 'active' : 'inactive'}")
     end
 
     def should_be_recommended_for_deletion?
@@ -270,8 +270,8 @@ module Admin
     # Placeholder name and domain come from the one owner of those values.
     def anonymization_attributes
       {
-        first_name: ::User::DeletionLifecycle::ANONYMIZED_NAME,
-        last_name: ::User::DeletionLifecycle::ANONYMIZED_NAME,
+        first_name: ::User::DeletionLifecycle.anonymized_name,
+        last_name: ::User::DeletionLifecycle.anonymized_name,
         email: "deleted_user_#{SecureRandom.uuid}@#{::User::DeletionLifecycle::ANONYMIZED_EMAIL_DOMAIN}",
         encrypted_password: '',
         reset_password_token: nil,

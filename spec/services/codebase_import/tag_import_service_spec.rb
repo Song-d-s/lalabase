@@ -303,7 +303,7 @@ RSpec.describe CodebaseImport::TagImportService, type: :service do
 
         result = service.finalize_tag_tracking
         expect(result.has_errors?).to be true
-        expect(result.errors).to include(/Tag tracking finalization failed/)
+        expect(result.errors).to include(/Abschluss des Tag-Imports fehlgeschlagen/)
       end
     end
   end

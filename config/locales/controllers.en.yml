@@ -117,6 +117,8 @@ en:
         date_range_limited: "Date range limited to %{days} days"
         resend_queued: "Email queued for resending"
         resend_failed: "Email cannot be resent"
+        export_timeout: Export timed out. Please narrow your filters and try again.
+        export_failed: Export failed. Please try again with narrower filters.
       users:
         created_with_new_org: "User %{email} and organisation '%{org_name}' were successfully created. Temporary password: %{password}"
         created_with_existing_org: "User %{email} was added to organisation '%{org_name}' with role '%{role}'. Temporary password: %{password}"
@@ -227,6 +229,7 @@ en:
       no_edit_permission: "You do not have permission to edit this note."
       no_delete_permission: "You do not have permission to delete this note."
       save_error: "The note could not be saved: %{errors}"
+      not_found: The requested note could not be found.
     meetings:
       created: "Meeting was successfully created."
       created_hidden_by_filter: "Meeting created. The active filter hides it from this list."
@@ -410,6 +413,11 @@ en:
       wrong_user: "This notification link was sent to a different user, but you have access to view this ticket."
       wrong_user_redirect: "This notification link belongs to a different user. You've been redirected to your notifications."
       not_found_deleted: "This notification could not be found. It may have been deleted."
+      archived:
+        one: One notification archived.
+        other: "%{count} notifications archived."
+      archive_failed: The notifications could not be archived
+      subscription_updated: Subscription updated
     organisation_settings:
       saved: "Settings saved."
     ai_settings:

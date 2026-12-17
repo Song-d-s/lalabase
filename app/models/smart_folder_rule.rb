@@ -59,7 +59,8 @@ class SmartFolderRule < ApplicationRecord
   delegate :smart_folder, to: :smart_folder_rule_group # Delegates to the group
 
   # Centralized field configuration as a class method
-  # (As provided in the last version, including description and icon)
+  # The name of a field comes from the locale files (.field_label); only a custom
+  # attribute brings its own (description:, the label its project gave it).
   def self.field_config
     @field_config ||= {
       'tag' => {
@@ -68,7 +69,6 @@ class SmartFolderRule < ApplicationRecord
         filter_class: 'TagFilter',
         value_type: :text,
         value_required: true,
-        description: 'Tag',
         icon: 'tag'
       },
       'participant' => {
@@ -77,7 +77,6 @@ class SmartFolderRule < ApplicationRecord
         filter_class: 'MeetingParticipantFilter',
         value_type: :reference_set,
         value_required: true,
-        description: 'Teilnehmer',
         icon: 'people'
       },
       # The organisation-wide meetings list ("Alle Meetings") narrows by project.
@@ -93,7 +92,6 @@ class SmartFolderRule < ApplicationRecord
         value_required: true,
         reference_model: 'Project',
         without_project_only: true,
-        description: 'Projekt',
         icon: 'folder'
       },
       'occurred_at' => {
@@ -102,7 +100,6 @@ class SmartFolderRule < ApplicationRecord
         filter_class: 'DateFilter',
         value_type: :date,
         value_required: true,
-        description: 'Meetingdatum',
         icon: 'calendar-event'
       },
       'number' => {
@@ -112,7 +109,6 @@ class SmartFolderRule < ApplicationRecord
         field_map: { 'Ticket' => 'number' },
         value_type: :number,
         value_required: true,
-        description: 'Ticket-Nummer',
         icon: 'hash'
       },
       'title' => {
@@ -122,7 +118,6 @@ class SmartFolderRule < ApplicationRecord
         field_map: { 'Meeting' => 'title', 'Note' => 'title', 'Ticket' => 'title', 'Document' => 'title' }, # Assumption: Document.title exists or is fetched from the version
         value_type: :text,
         value_required: true,
-        description: 'Titel',
         icon: 'type'
       },
       'content' => {
@@ -132,7 +127,6 @@ class SmartFolderRule < ApplicationRecord
         field_map: { 'Meeting' => 'content', 'Note' => 'content', 'Ticket' => 'content' }, # Both use ActionText content
         value_type: :text,
         value_required: true,
-        description: 'Inhalt',
         icon: 'file-text'
       },
       # The date presets (today, this_week, ...) are valueless operators, the same keys the
@@ -144,7 +138,6 @@ class SmartFolderRule < ApplicationRecord
         filter_class: 'DateFilter',
         value_type: :date,
         value_required: true,
-        description: 'Erstellungsdatum',
         icon: 'calendar-plus'
       },
       'updated_at' => {
@@ -153,7 +146,6 @@ class SmartFolderRule < ApplicationRecord
         filter_class: 'DateFilter',
         value_type: :date,
         value_required: true,
-        description: 'Änderungsdatum',
         icon: 'calendar-check'
       },
       # Status and Priority are now handled as custom attributes
@@ -172,7 +164,6 @@ class SmartFolderRule < ApplicationRecord
         value_type: :reference,
         value_required: true,
         reference_model: 'User',
-        description: 'Erstellt von',
         icon: 'person-badge'
       },
       'assignee' => {
@@ -182,7 +173,6 @@ class SmartFolderRule < ApplicationRecord
         value_type: :reference,
         value_required: true,
         reference_model: 'User',
-        description: 'Zugewiesen an',
         icon: 'person'
       },
       'has_time_sessions' => {
@@ -191,7 +181,6 @@ class SmartFolderRule < ApplicationRecord
         filter_class: 'HasTimeSessionsFilter',
         value_type: :boolean,
         value_required: true,
-        description: 'Hat Zeitsitzungen',
         icon: 'clock'
       },
       # The waiting states (Tickets::WaitingStateFilter, doc/ticket_relations_plan.md §9).
@@ -201,7 +190,6 @@ class SmartFolderRule < ApplicationRecord
         filter_class: 'WaitingFilter',
         value_type: :boolean,
         value_required: true,
-        description: 'Wartet auf offenes Ticket',
         icon: 'hourglass-split'
       },
       'blocking' => {
@@ -210,7 +198,6 @@ class SmartFolderRule < ApplicationRecord
         filter_class: 'BlockingFilter',
         value_type: :boolean,
         value_required: true,
-        description: 'Hält andere auf',
         icon: 'hourglass-split'
       },
       'time_session_duration' => {
@@ -219,7 +206,6 @@ class SmartFolderRule < ApplicationRecord
         filter_class: 'TimeSessionFilter',
         value_type: :number,
         value_required: true,
-        description: 'Gesamtdauer der Zeitsitzungen (Min)',
         icon: 'hourglass'
       },
       'time_session_count' => {
@@ -228,7 +214,6 @@ class SmartFolderRule < ApplicationRecord
         filter_class: 'TimeSessionFilter',
         value_type: :number,
         value_required: true,
-        description: 'Anzahl der Zeitsitzungen',
         icon: 'hash'
       },
       'time_session_billed' => {
@@ -237,7 +222,6 @@ class SmartFolderRule < ApplicationRecord
         filter_class: 'TimeSessionFilter',
         value_type: :boolean,
         value_required: true,
-        description: 'Zeitsitzungen abgerechnet',
         icon: 'receipt'
       },
       'duration' => {
@@ -247,7 +231,6 @@ class SmartFolderRule < ApplicationRecord
         field_map: { 'TimeSession' => 'duration' }, # Duration in minutes/seconds?
         value_type: :number,
         value_required: true,
-        description: 'Dauer (Minuten)', # Add unit
         icon: 'hourglass'
       },
       'billed' => {
@@ -258,7 +241,6 @@ class SmartFolderRule < ApplicationRecord
         # Value type depends on the implementation: boolean or date_presence
         value_type: :boolean, # Assumption: there is a boolean field or logic for it
         value_required: true,
-        description: 'Abgerechnet',
         icon: 'receipt'
       },
       'version_count' => {
@@ -267,12 +249,16 @@ class SmartFolderRule < ApplicationRecord
         filter_class: 'VersionCountFilter', # Dedicated filter class for the aggregation
         value_type: :number,
         value_required: true,
-        description: 'Anzahl Versionen',
         icon: 'layers'
       }
       # TODO: add a field for "Has attachments" if needed
       # 'has_attachments' => { ... }
     }
+  end
+
+  # The name of a field in the reader's language.
+  def self.field_label(field, config)
+    I18n.t("smart_folders.fields.#{field}", default: config[:description] || field.humanize)
   end
 
   def self.operator_label(field, operator)
@@ -463,14 +449,14 @@ class SmartFolderRule < ApplicationRecord
   # Returns a human-readable description of the rule (uses I18n)
   def description
     config = field_config
-    field_desc = I18n.t("smart_folders.fields.#{field}", default: config[:description] || field.humanize)
+    field_desc = self.class.field_label(field, config)
     operator_desc = I18n.t("smart_folders.operators.#{operator}", default: operator.humanize)
     value_desc = display_value.presence || value # Fallback to the raw value
 
     # Special display for certain operators/types
     case operator
     when *RELATIVE_DATE
-      "#{field_desc} #{operator_desc} #{value_desc} Tagen"
+      I18n.t('smart_folders.display.rule_in_days', field: field_desc, operator: operator_desc, days: value_desc)
     when IS, IS_NOT
       # For boolean values (display value 'Ja'/'Nein' is set by the factory)
       if field_config[:value_type] == :boolean
@@ -591,7 +577,7 @@ class SmartFolderRule < ApplicationRecord
         self.display_value = value
       end
     when :boolean
-      self.display_value = value.to_s == 'true' ? I18n.t('generic.yes', default: 'Ja') : I18n.t('generic.no', default: 'Nein')
+      self.display_value = value.to_s == 'true' ? I18n.t('generic.yes') : I18n.t('generic.no')
     else
       self.display_value = value
     end

@@ -111,16 +111,7 @@ class SummaryProcessingService
   end
 
   def build_prompt
-    <<~PROMPT.squish
-      Wir haben ein Dokument, das folgende Inhalte enthält: #{@text}
-      Erstelle mir eine inhaltliche Kurzfassung des Dokuments. Fasse Dich kurz.
-      Nutze nicht mehr als 150 Worte. Hebe die Kernaussagen hervor.
-      Nutze keine allgemeinen Aussagen, sei spezifisch.
-      Ermittle abschließend die Seitenanzahl und teile mit, ob das Dokument Bilder oder Tabellen enthält.
-      Versuche doppelte Informationen in deiner Antwort zu vermeiden.
-      Wiederhole keine Informationen.
-      Lasse die Anrede weg und setze direkt mit dem Text an.
-    PROMPT
+    Lalabase::Llm::Prompts.text('document_summary', text: @text).squish
   end
 
   # Logs the real (English, internal) provider message for ops and persists the

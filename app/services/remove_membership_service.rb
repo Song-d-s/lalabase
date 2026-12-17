@@ -46,7 +46,7 @@ class RemoveMembershipService
     return false unless operator? || acting_member_allowed?
 
     unless membership.persisted?
-      errors << 'Membership does not exist'
+      errors << I18n.t('services.remove_membership.missing')
       return false
     end
 
@@ -64,12 +64,12 @@ class RemoveMembershipService
 
   def acting_member_allowed?
     unless admin.account_admin_in?(organisation)
-      errors << 'You do not have permission to remove memberships from this organisation'
+      errors << I18n.t('services.remove_membership.not_permitted')
       return false
     end
 
     if target_user == admin
-      errors << 'You cannot remove your own membership'
+      errors << I18n.t('services.remove_membership.own_membership')
       return false
     end
 

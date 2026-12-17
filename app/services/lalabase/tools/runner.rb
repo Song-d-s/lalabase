@@ -474,10 +474,7 @@ module Lalabase
       # whatever locale the caller happens to be in.
       def limit_notice_text
         I18n.with_locale(@chat.language.presence || I18n.locale) do
-          I18n.t(
-            'jobs.ai_chat.tool_limit_reached',
-            default: 'Tool-call limit reached — answer now using the information gathered so far.'
-          )
+          I18n.t('jobs.ai_chat.tool_limit_reached')
         end
       end
     end

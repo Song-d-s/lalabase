@@ -32,7 +32,7 @@ import { Controller } from "@hotwired/stimulus"
 export default class extends Controller {
   static targets = ["source", "button", "buttonLabel", "icon"]
   static values = {
-    successText: { type: String, default: "Copied!" },
+    successText: String,
     successIcon: { type: String, default: "bi-check-lg" },
     resetMs: { type: Number, default: 2000 },
   }

@@ -99,22 +99,15 @@ module Meetings
         max_tokens: MAX_TOKENS, temperature: TEMPERATURE }
     end
 
-    # Plain German meeting-summary prompt — the single Slice 4 default (Slice 7a
+    # Plain meeting-summary prompt (config/locales/prompts.*.yml) — the single Slice 4 default (Slice 7a
     # makes prompts selectable via Meetings::AnalysisService; here one good default
     # is enough). Only the instruction text is squished; the source is appended RAW
     # below it — squishing the interpolated source used to collapse the transcript's
     # speaker-turn newlines into one line, degrading attribution (review #235).
     def build_prompt(source)
-      instructions = <<~PROMPT.squish
-        Das Folgende sind die Mitschrift bzw. die Notizen eines Gesprächs.
-        Erstelle eine kurze, sachliche Zusammenfassung des Gesprächs auf Deutsch.
-        Nenne die besprochenen Themen, getroffene Entscheidungen und offene Punkte,
-        soweit erkennbar. Fasse Dich kurz und nutze nicht mehr als 150 Worte.
-        Lasse eine Anrede weg und setze direkt mit dem Inhalt an.
-      PROMPT
-
+      instructions = Lalabase::Llm::Prompts.text('meetings.summary.instructions')
       capped, truncated = cap_source(source)
-      instructions += ' (Hinweis: Die Quelle wurde aus Platzgründen gekürzt.)' if truncated
+      instructions += " #{Lalabase::Llm::Prompts.text('meetings.source_truncated')}" if truncated
       "#{instructions}\n\n#{capped}"
     end
   end

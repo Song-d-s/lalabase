@@ -59,7 +59,7 @@ RSpec.describe 'Organisations::AiSettings package switch dialog (P4b)', type: :r
                                  embedding_model: model, embedding_dims: dims)
     AiPackageTier::KEYS.each_with_index do |key, index|
       package.tiers << build(:ai_package_tier, ai_package: package, key: key,
-                                               label: AiPackageTier::DEFAULT_LABELS.fetch(key),
+                                               label: AiPackageTier.default_label(key),
                                                chat_credential: credential, position: index)
     end
     package.save!

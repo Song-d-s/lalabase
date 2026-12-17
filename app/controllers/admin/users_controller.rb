@@ -237,7 +237,7 @@ module Admin
       @user.update!(active: !@user.active)
 
       # Determine appropriate status message for user feedback
-      status = @user.active? ? t('generic.enabled', default: 'aktiviert') : t('generic.disabled', default: 'deaktiviert')
+      status = @user.active? ? t('generic.enabled') : t('generic.disabled')
 
       # Log the change for audit trail
       Rails.logger.info "User #{@user.email} status changed from #{old_status} to #{@user.active}"

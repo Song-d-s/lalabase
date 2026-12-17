@@ -674,7 +674,7 @@ RSpec.describe 'AI feature availability follows the package (KI-Pakete P2, E7)' 
     package = create(:ai_package, embedding_credential: eu_embedding, embedding_model: 'mistral-embed',
                                   embedding_dims: 1024)
     AiPackageTier::KEYS.each_with_index do |key, index|
-      package.tiers.create!(key: key, label: AiPackageTier::DEFAULT_LABELS.fetch(key),
+      package.tiers.create!(key: key, label: AiPackageTier.default_label(key),
                             position: index, chat_credential: eu_chat)
     end
     package.update!(active: true)

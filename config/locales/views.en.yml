@@ -6,6 +6,7 @@ en:
       stamp: "%Y-%m-%d %H:%M"
       # The clock alone (the line after sending a message in a conversation).
       clock: "%H:%M"
+      compact: "%d %b %y %H:%M"
   views:
     # Object chips in rich text (ObjectLinks::Chips): the type is read out before the
     # label, the icon alone says nothing to a screen reader.
@@ -177,7 +178,6 @@ en:
       remove: Remove
       protected: Protected
       you: You
-      ago_suffix: ago
       relative_time_ago: "%{time} ago"
       password: Password
       password_confirm: Confirm password
@@ -240,6 +240,12 @@ en:
       split_merged_person: "Undo the merge of %{name}? The entries will stand on their own in your list again. Nothing changes in the organisations."
       delete_user_account: "Delete the account %{email} for good?"
     admin:
+      shared:
+        placeholders:
+          firstname: Jane
+          lastname: Doe
+          email: jane.doe@example.com
+          company: Example Ltd
       sessions:
         new:
           title: Backend Login
@@ -648,6 +654,17 @@ en:
           recipient: Do not enter confidential information. Lalabase sends the text to each organisation’s configured AI provider or its own endpoint.
           de: Chats in German
           en: Chats in English
+      user_activities:
+        csv:
+          id: ID
+          user: User
+          action: Action
+          category: Category
+          status: Status
+          ip_address: IP address
+          organisation: Organisation
+          created_at: Created at
+          failure_reason: Failure reason
       users:
         show:
           deactivate: Deactivate
@@ -921,6 +938,7 @@ en:
       decline: Decline
       search_open: Open search
       save_filter_type_widened_hint: "More than one type, or a type without a filter kind of its own: the filter is saved for all types."
+      quoted_value: "“%{value}”"
     overflow_menu:
       label: More actions
     # The translate button of a field somebody writes to others in

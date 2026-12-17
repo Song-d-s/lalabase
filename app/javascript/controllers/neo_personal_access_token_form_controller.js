@@ -19,12 +19,14 @@ export default class extends Controller {
     "projectScopeWrapper",
     "projectList",
     "summaryList",
-    "summaryPlaceholder",
     "summaryExpiry",
   ]
 
   static values = {
     organisations: Array, // [{ id, name }, ...]
+    // The line of an empty summary. Not read from the list: the list is cleared before
+    // every drawing, its first line too.
+    placeholder: String,
   }
 
   connect() {
@@ -131,7 +133,7 @@ export default class extends Controller {
     if (items.length === 0) {
       const li = document.createElement("li")
       li.className = "italic text-faint"
-      li.textContent = this.summaryPlaceholderTarget.textContent
+      li.textContent = this.placeholderValue
       this.summaryListTarget.appendChild(li)
     } else {
       items.forEach((text) => {
@@ -147,12 +149,6 @@ export default class extends Controller {
   updateSummaryExpiry() {
     const preset = this.expiryPresetSelectTarget.value
     const target = this.summaryExpiryTarget
-    const template = target.dataset.template
-    if (!template) {
-      // Cache the template once so we can re-render with new dates.
-      target.dataset.template = target.textContent
-    }
-
     let validUntil
     if (preset === "custom" && this.customExpiryInputTarget.value) {
       validUntil = new Date(this.customExpiryInputTarget.value)
@@ -162,13 +158,9 @@ export default class extends Controller {
       validUntil.setDate(validUntil.getDate() + days)
     }
 
-    const formatted = validUntil.toLocaleDateString(
-      document.documentElement.lang || "de-DE",
-      { year: "numeric", month: "2-digit", day: "2-digit" }
-    )
+    const formatted = new Intl.DateTimeFormat(document.documentElement.lang || undefined, { dateStyle: "medium" })
+      .format(validUntil)
 
-    // Replace the date in the cached template; if pattern not found, leave it.
-    const cached = target.dataset.template
-    target.textContent = cached.replace(/\d{2}[./]\d{2}[./]\d{2,4}/, formatted)
+    target.textContent = target.dataset.template.replace("%{date}", formatted)
   }
 }

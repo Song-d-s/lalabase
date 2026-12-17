@@ -589,6 +589,46 @@ en:
         invitation_action_declined: "declined"
         location_info: " from IP %{ip}"
         lock_reason: " (Reason: %{reason})"
+      actions:
+        login: Login
+        logout: Logout
+        login_failed: Login failed
+        registered: Registered
+        password_reset_requested: Password reset requested
+        password_reset_completed: Password reset completed
+        email_changed: Email changed
+        profile_updated: Profile updated
+        account_locked: Account locked
+        account_unlocked: Account unlocked
+        role_assigned: Role assigned
+        role_removed: Role removed
+        permissions_changed: Permissions changed
+        project_access_granted: Project access granted
+        project_access_revoked: Project access revoked
+        invitation_sent: Invitation sent
+        invitation_accepted: Invitation accepted
+        invitation_declined: Invitation declined
+        api_token_created: API token created
+        api_token_deleted: API token deleted
+        suspicious_activity: Suspicious activity
+        data_export_requested: Data export requested
+        data_export_downloaded: Data export downloaded
+      categories:
+        auth: Authentication
+        profile: Profile
+        permissions: Permissions
+        security: Security
+        invitations: Invitations
+      statuses:
+        success: Successful
+        failed: Failed
+        pending: Pending
+      failure_reasons:
+        invalid_password: Invalid password
+        invalid_credentials: Invalid credentials
+        email_unconfirmed: Email unconfirmed
+        account_deactivated: Account deactivated
+        wrong_password: Wrong password
     time_session_permission:
       labels:
         create_own: "Create own"
@@ -603,8 +643,38 @@ en:
         no_token: "No token"
     system_setting:
       registration_disabled_message: "New registrations are currently not possible."
+      descriptions:
+        allow_registration: Allows or prevents new registrations
+        registration_disabled_message: Message shown when registrations are disabled
+        account_deletion_grace_period_days: Waiting time in days before an account is deleted for good (0-365)
+        ai_quota_monthly_credits: Monthly AI allowance included per organisation (credits)
+        ai_quota_grace_buffer_credits: Goodwill buffer above the monthly allowance (credits) before the hard limit applies
+        assistant_additional_instructions: Additional instructions for the assistant (%{language})
+        founder_signup_notification_email: Email address notified of new founder applications (empty = no mail)
+        founder_signup_console_url_template: Address template of the operator console for the link in the founder mail, with a placeholder for the account ID (empty = no link)
+        seat_stream_opened_at: Moment from which the seat event stream is complete (ISO 8601, empty = opening has not run yet)
+        legal_operator_name: Name of the operator in the footer (empty = "powered by Lalabase")
+        legal_imprint_page_url: Address of the legal notice (absolute, empty = no link)
+        legal_privacy_page_url: Address of the privacy policy (absolute, empty = no link)
+        legal_terms_page_url: Address of the terms (absolute, empty = no link)
+        legal_imprint_body: Legal notice as text (empty = no page in this instance)
+        legal_privacy_body: Privacy policy as text (empty = no page in this instance)
+        legal_terms_body: Terms as text (empty = no page in this instance)
+        product_knowledge_generation: File state of the help texts last synced (internal, 0 = never synced)
+        push_delivery_enabled: Send push notifications to clients (off = no subscription, nothing sent)
     codebase_import_file:
-      errors_label: "errors"
+      file_types:
+        users: Users
+        tickets: Tickets
+        time_tracking: Time tracking
+        uploads: Uploads
+      statuses:
+        uploaded: Uploaded
+        processing: Processing
+        processed: Processed
+        failed: Failed
+        error: Error
+        rolled_back: Rollback
     smart_folders:
       filters:
         date_filter:
@@ -619,6 +689,7 @@ en:
           id_blank: "ID must not be empty."
     chat:
       no_messages: "No messages"
+      untitled: New chat
     admin:
       role:
         default_suffix: "Default"
@@ -627,6 +698,39 @@ en:
         status:
           active: "Active"
           inactive: "Inactive"
+      organisation:
+        display_name: Organisation %{id}
+      project:
+        display_name: Project %{id}
+    ai_credential:
+      provider_openai_compatible: OpenAI-compatible (own endpoint)
+    ai_package_tier:
+      default_labels:
+        fast: Fast & affordable
+        thorough: Thorough
+    organisation:
+      ai_provider_standard: Default
+      default_role:
+        title: Standard user
+        description: Default role for new users
+      account_admin_role:
+        description: Administrator with full access
+    user:
+      anonymized_name: Anonymous
   users:
     # A member with neither a name nor a shown email (User::NameDisplay).
     unnamed: "Member without a name"
+  system_functions:
+    categories:
+      status: Status
+      priority: Priority
+      display: Display
+    functions:
+      is_backlog: Backlog
+      is_new: New
+      is_open: Open
+      is_in_progress: In Progress
+      is_completed: Completed
+      is_closed: Closed
+      high_priority: High Priority
+      highlight_container: Highlight Container

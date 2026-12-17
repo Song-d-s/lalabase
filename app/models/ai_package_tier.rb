@@ -5,7 +5,7 @@
 # the utility tier for helper tasks (§2.1), 'thorough' ("Gründlich") is the
 # deliberate-quality choice. Key and label are a PRODUCT decision (E2), not
 # per-package operator freedom: the admin form renders them read-only and
-# prefills from DEFAULT_LABELS (§7b.1 option C).
+# prefills from default_label (§7b.1 option C).
 #
 # chat_model optionally overrides chat_credential.default_model — that
 # precedence is §6.1 Detailkonflikt 1 and gets wired in P2, not here.
@@ -39,12 +39,11 @@ class AiPackageTier < ApplicationRecord
   # tasks always take (§2.1, the utility tier). Named rather than read off
   # KEYS.first: "the cheapest one" is a product decision, not a list position.
   DEFAULT_KEY = 'fast'
-  # Operator-facing data values (German product copy, E2) — stored per row so a
-  # future rename is data maintenance, not a deploy.
-  DEFAULT_LABELS = {
-    'fast' => 'Schnell & günstig',
-    'thorough' => 'Gründlich'
-  }.freeze
+  # Operator-facing data values (product copy, E2) — stored per row so a
+  # future rename is data maintenance, not a deploy. This is the prefill.
+  def self.default_label(key)
+    I18n.t("models.ai_package_tier.default_labels.#{key}") if KEYS.include?(key.to_s)
+  end
 
   belongs_to :ai_package, inverse_of: :tiers
   belongs_to :chat_credential, class_name: 'AiCredential', optional: true

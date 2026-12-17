@@ -44,15 +44,20 @@ class User < ApplicationRecord
       include PersonalDataErasure
     end
 
-    # Placeholder written over first/last name on anonymisation.
-    ANONYMIZED_NAME = 'Anonym'
+    # Placeholder written over first/last name on anonymisation. It is stored and everybody
+    # reads it, so it stands in the instance's default language, not in the language of
+    # whoever erased the account.
+    def self.anonymized_name
+      I18n.t('models.user.anonymized_name', locale: I18n.default_locale)
+    end
+
     # Non-routable sentinel domain for the scrambled placeholder email. It marks
     # the address as belonging to a deleted account and can never receive mail.
     ANONYMIZED_EMAIL_DOMAIN = 'deleted.local'
 
     # GDPR anonymisation: overwrite every identifying field on the row in place.
     # The values are deliberate "tombstones":
-    #   - the name becomes a fixed placeholder (ANONYMIZED_NAME);
+    #   - the name becomes a fixed placeholder (.anonymized_name);
     #   - the email becomes a unique, non-routable address so it can neither
     #     collide with the partial unique index on active emails nor receive mail;
     #   - all credential/recovery fields are blanked so the dead account can
@@ -77,8 +82,8 @@ class User < ApplicationRecord
     # real, identifying address on the erased row — which is exactly what the
     # first line of this comment promises never happens.
     def anonymize!
-      self.first_name = ANONYMIZED_NAME
-      self.last_name = ANONYMIZED_NAME
+      self.first_name = User::DeletionLifecycle.anonymized_name
+      self.last_name = User::DeletionLifecycle.anonymized_name
       self.email = "anonym_#{SecureRandom.hex(8)}@#{ANONYMIZED_EMAIL_DOMAIN}"
       self.encrypted_password = ''
       self.reset_password_token = nil

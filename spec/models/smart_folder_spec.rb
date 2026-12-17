@@ -92,7 +92,7 @@ RSpec.describe SmartFolder, type: :model do
   describe 'constants' do
     describe 'SUPPORTED_OBJECT_TYPES' do
       it 'includes all expected object types' do
-        expect(described_class::SUPPORTED_OBJECT_TYPES.keys).to contain_exactly(
+        expect(described_class::SUPPORTED_OBJECT_TYPES).to contain_exactly(
           'Note', 'Ticket', 'Document', 'TimeSession', 'Meeting', 'All'
         )
       end
@@ -200,7 +200,7 @@ RSpec.describe SmartFolder, type: :model do
     describe 'target_object_type' do
       it { is_expected.to validate_presence_of(:target_object_type) }
 
-      described_class::SUPPORTED_OBJECT_TYPES.each_key do |type|
+      described_class::SUPPORTED_OBJECT_TYPES.each do |type|
         it "accepts '#{type}'" do
           smart_folder.target_object_type = type
           smart_folder.valid?

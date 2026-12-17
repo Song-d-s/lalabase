@@ -132,6 +132,13 @@ RSpec.describe FilterSentenceService do
         .to eq('Nur Aufgaben, deren Kundennummer 4711 ist.')
     end
 
+    it 'negates inside the genitive clause, in the language of the sentence' do
+      negated = [cond('kundennummer', '4711', label: 'Kundennummer', operator: 'not')]
+
+      expect(sentence(negated)).to eq('Nur Aufgaben, deren Kundennummer nicht 4711 ist.')
+      expect(sentence(negated, subject: 'tasks', locale: :en)).to eq('Only tasks whose Kundennummer is not 4711.')
+    end
+
     it 'keeps its own clause next to a known field' do
       expect(sentence([cond('status', 'offen'), cond('kundennummer', '4711', label: 'Kundennummer')]))
         .to eq('Nur Aufgaben, die offen sind und deren Kundennummer 4711 ist.')
@@ -250,5 +257,27 @@ RSpec.describe FilterSentenceService do
       expect(sentence([cond('status', %w[open done], operator: 'not'), flag('waiting')], subject: 'tickets', locale: :en))
         .to eq('Only tickets that are neither open nor done and that are waiting on an open ticket.')
     end
+  end
+
+  # The words live in the locale files: a field of the table without its fragment would say
+  # "Translation missing" in the sentence, and a verb group outside GROUP_ORDER would drop
+  # its clause without a word.
+  describe 'the words of every field of the table' do
+    described_class::VERB_GROUPS.each_key do |field|
+      %i[de en].each do |locale|
+        it "says #{field} in #{locale}, as it is and negated" do
+          %w[or not].each do |operator|
+            said = described_class.call(subject: 'Aufgaben', conditions: [cond(field, %w[A B], operator: operator)], locale: locale)
+
+            expect(said.to_s).not_to match(/translation missing/i)
+            expect(said.segments.select { |segment| segment.kind == :value }.map(&:category)).to eq([field])
+          end
+        end
+      end
+    end
+  end
+
+  it 'speaks the default language for a locale the application does not offer' do
+    expect(sentence([cond('status', 'offen')], locale: :fr)).to eq('Nur Aufgaben, die offen sind.')
   end
 end

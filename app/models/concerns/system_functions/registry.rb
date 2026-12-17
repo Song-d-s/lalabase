@@ -37,32 +37,27 @@ module SystemFunctions
     # --- Display functions ---
     HIGHLIGHT_CONTAINER = 'highlight_container'
 
-    # Grouping by category for the form UI
+    # Grouping by category for the form UI. The names of categories and functions are in the
+    # locale files (system_functions.categories, system_functions.functions).
     FUNCTION_CATEGORIES = {
       'status' => {
-        label_de: 'Status',
-        label_en: 'Status',
         functions: [
-          { key: IS_BACKLOG, label_de: 'Backlog', label_en: 'Backlog', icon: 'inbox-fill' },
-          { key: IS_NEW, label_de: 'Neu', label_en: 'New', icon: 'star' },
-          { key: IS_OPEN, label_de: 'Offen', label_en: 'Open', icon: 'inbox' },
-          { key: IS_IN_PROGRESS, label_de: 'In Bearbeitung', label_en: 'In Progress', icon: 'arrow-repeat' },
-          { key: IS_COMPLETED, label_de: 'Erledigt', label_en: 'Completed', icon: 'check-circle' },
-          { key: IS_CLOSED, label_de: 'Geschlossen', label_en: 'Closed', icon: 'x-circle' }
+          { key: IS_BACKLOG, icon: 'inbox-fill' },
+          { key: IS_NEW, icon: 'star' },
+          { key: IS_OPEN, icon: 'inbox' },
+          { key: IS_IN_PROGRESS, icon: 'arrow-repeat' },
+          { key: IS_COMPLETED, icon: 'check-circle' },
+          { key: IS_CLOSED, icon: 'x-circle' }
         ]
       },
       'priority' => {
-        label_de: 'Priorität',
-        label_en: 'Priority',
         functions: [
-          { key: HIGH_PRIORITY, label_de: 'Hohe Priorität', label_en: 'High Priority', icon: 'exclamation-triangle' }
+          { key: HIGH_PRIORITY, icon: 'exclamation-triangle' }
         ]
       },
       'display' => {
-        label_de: 'Anzeige',
-        label_en: 'Display',
         functions: [
-          { key: HIGHLIGHT_CONTAINER, label_de: 'Container hervorheben', label_en: 'Highlight Container', icon: 'eye' }
+          { key: HIGHLIGHT_CONTAINER, icon: 'eye' }
         ]
       }
     }.freeze
@@ -79,17 +74,14 @@ module SystemFunctions
       ALL_FUNCTIONS.include?(key.to_s)
     end
 
-    # Label for a key in a locale
+    # Label for a key in a locale, nil for a key the registry does not know
     def self.label_for(key, locale = I18n.locale)
-      key_str = key.to_s
-      label_key = locale.to_s.start_with?('de') ? :label_de : :label_en
+      I18n.t("system_functions.functions.#{key}", locale: locale) if valid?(key)
+    end
 
-      FUNCTION_CATEGORIES.each_value do |category|
-        func = category[:functions].find { |f| f[:key] == key_str }
-        return func[label_key] if func
-      end
-
-      nil
+    # Label for a category key in a locale
+    def self.category_label(key, locale = I18n.locale)
+      I18n.t("system_functions.categories.#{key}", locale: locale)
     end
 
     # Icon for a key

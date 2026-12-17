@@ -13,6 +13,8 @@ de:
     save: Speichern
     'true': Ja
     update: Aktualisieren
+    enabled: aktiviert
+    disabled: deaktiviert
   helpers:
     select:
       prompt: Bitte wählen...
@@ -63,6 +65,7 @@ de:
       updated_at: Geändert am
       version_count: Anzahl Versionen
       waiting: Wartet auf offenes Ticket
+      number: Ticket-Nummer
     items:
       document: Dokument
       note: Notiz
@@ -88,6 +91,7 @@ de:
       Note: Notizen
       Ticket: Tickets
       TimeSession: Zeitsitzungen
+      Meeting: Meetings
     operators:
       after: ist nach
       before: ist vor
@@ -164,3 +168,12 @@ de:
     title: "Gespeicherte Filter"
     try_editing: "Ändere die Regeln, um andere Ergebnisse zu bekommen."
     value_placeholder: Wert eingeben...
+    empty_rule_group: Leere Regelgruppe
+    display:
+      date_before: vor dem %{date}
+      date_after: nach dem %{date}
+      date_equals: am %{date}
+      date_not_equals: nicht am %{date}
+      date_within_days: innerhalb der letzten %{days} Tage
+      date_in_the_last_days: innerhalb der letzten %{days} Tage
+      rule_in_days: "%{field} %{operator} %{days} Tagen"

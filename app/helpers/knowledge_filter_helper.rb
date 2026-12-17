@@ -116,7 +116,7 @@ module KnowledgeFilterHelper
   def knowledge_type_targets
     Knowledge::TypeRegistry.keys.to_h do |key|
       target = Knowledge::TypeRegistry.saved_view_target(key)
-      [key, SmartFolder::SUPPORTED_OBJECT_TYPES.key?(target) ? target : nil]
+      [key, SmartFolder::SUPPORTED_OBJECT_TYPES.include?(target) ? target : nil]
     end
   end
 

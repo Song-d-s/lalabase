@@ -55,9 +55,9 @@ class SmartFolderRuleGroup < ApplicationRecord
 
     if has_rules?
       # Uses the description method of the rules
-      smart_folder_rules.map(&:description).join(' UND ')
+      smart_folder_rules.map(&:description).join(" #{I18n.t('smart_folders.and')} ")
     else
-      'Leere Regelgruppe'
+      I18n.t('smart_folders.empty_rule_group')
     end
   end
 

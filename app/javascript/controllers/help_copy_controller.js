@@ -18,8 +18,8 @@ import { Controller } from "@hotwired/stimulus"
 //   </div>
 export default class extends Controller {
   static values = {
-    copyLabel: { type: String, default: "Copy" },
-    copiedLabel: { type: String, default: "Copied" },
+    copyLabel: String,
+    copiedLabel: String,
     resetMs: { type: Number, default: 1500 },
   }
 

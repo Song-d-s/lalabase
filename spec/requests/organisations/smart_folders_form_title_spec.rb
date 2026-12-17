@@ -74,7 +74,7 @@ RSpec.describe 'Organisations::SmartFolders Formular-Titel', type: :request do
     it 'call every type a filter, in both languages' do
       titles = %i[de en].flat_map do |locale|
         %w[new edit].flat_map do |mode|
-          SmartFolder::SUPPORTED_OBJECT_TYPES.keys.filter_map do |type|
+          SmartFolder::SUPPORTED_OBJECT_TYPES.filter_map do |type|
             I18n.t("smart_folders.#{mode}_title_by_type.#{type}", locale: locale, default: nil)
           end
         end

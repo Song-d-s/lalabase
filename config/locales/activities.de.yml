@@ -19,6 +19,7 @@ de:
         moved: "Ticket verschoben von '%{from_project_name}' nach '%{to_project_name}' (%{actor})"
         subscriber_added: "%{actor} hat %{subscriber} zu den Benachrichtigten hinzugefügt – %{display_name}"
         subscriber_removed: "%{actor} hat %{subscriber} aus den Benachrichtigten entfernt – %{display_name}"
+        description_changed: Beschreibung geändert (%{actor})
       # Project-scoped activities (trackable = Projekt). Fallback for generic render
       # paths that call Activity#message; the timeline component formats these itself.
       project:
@@ -80,6 +81,7 @@ de:
       unassigned: Zuweisung entfernt
       updated: Ticket aktualisiert
       moved: Ticket verschoben
+      description_changed: Beschreibung geändert
     time:
       days_ago:
         one: Gestern

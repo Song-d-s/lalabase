@@ -269,7 +269,7 @@ export default class extends Controller {
     // Reset title
     const modalTitle = this.modalElement.querySelector('h3');
     if (modalTitle) {
-      modalTitle.textContent = 'Neue Zeitsession';
+      modalTitle.textContent = I18n.t('stimulus.modal.new_time_session');
     }
 
     // Remove row highlights
@@ -288,7 +288,7 @@ export default class extends Controller {
     // Reset title
     const modalTitle = this.modalElement.querySelector('h3');
     if (modalTitle) {
-      modalTitle.textContent = 'Neues Ticket';
+      modalTitle.textContent = I18n.t('stimulus.modal.new_ticket');
     }
 
     // Restore original form

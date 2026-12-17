@@ -179,20 +179,6 @@ class AiUsage < ApplicationRecord
     end
   end
 
-  # Get cost in euros/dollars as a decimal
-  #
-  # @return [Float] Cost as decimal value (e.g., 1.23 for 123 cents)
-  def cost_in_euros
-    cost_cents / 100.0
-  end
-
-  # Get formatted cost string for display
-  #
-  # @return [String] Formatted cost string (e.g., "€1.23")
-  def cost_formatted
-    "€#{format('%.2f', cost_in_euros)}"
-  end
-
   private
 
   def set_used_at

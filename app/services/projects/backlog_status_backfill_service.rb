@@ -38,7 +38,7 @@ module Projects
           end
 
           options = definition.options || {}
-          allowed = (options['allowed_values'] || []) + [DefaultAttributeService::BACKLOG_STATUS_OPTION.deep_dup]
+          allowed = (options['allowed_values'] || []) + [DefaultAttributeService.backlog_status_option]
           definition.update!(options: options.merge('allowed_values' => allowed))
           added += 1
         end

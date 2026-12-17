@@ -165,7 +165,7 @@ RSpec.describe Dashboard::StatsCardsComponent, type: :component do
         component = described_class.new(project: project, user: user,
                                         card_settings: [{ 'key' => 'open_hours' }])
         card = component.visible_cards.first
-        expect(card[:data][:value]).to eq('2.0h')
+        expect(card[:data][:value]).to eq('2,0 h')
       end
 
       it 'filters to own sessions with scope mine' do
@@ -179,7 +179,7 @@ RSpec.describe Dashboard::StatsCardsComponent, type: :component do
         component = described_class.new(project: project, user: user,
                                         card_settings: [{ 'key' => 'open_hours', 'scope' => 'mine' }])
         card = component.visible_cards.first
-        expect(card[:data][:value]).to eq('0.5h')
+        expect(card[:data][:value]).to eq('0,5 h')
       end
     end
 
@@ -191,7 +191,7 @@ RSpec.describe Dashboard::StatsCardsComponent, type: :component do
         component = described_class.new(project: project, user: user,
                                         card_settings: [{ 'key' => 'my_hours' }])
         card = component.visible_cards.first
-        expect(card[:data][:value]).to eq('1.5h')
+        expect(card[:data][:value]).to eq('1,5 h')
       end
     end
 
@@ -203,7 +203,7 @@ RSpec.describe Dashboard::StatsCardsComponent, type: :component do
         component = described_class.new(project: project, user: user,
                                         card_settings: [{ 'key' => 'billed_time' }])
         card = component.visible_cards.first
-        expect(card[:data][:value]).to eq('3.0h')
+        expect(card[:data][:value]).to eq('3,0 h')
         expect(card[:data][:subtitle]).to include('1')
       end
     end

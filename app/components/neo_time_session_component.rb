@@ -63,7 +63,7 @@ class NeoTimeSessionComponent < ViewComponent::Base
     if time_session.respond_to?(:occurred_on)
       I18n.l(time_session.occurred_on.to_date, format: :long)
     else
-      time_session.created_at.strftime('%d. %B %Y, %H:%M')
+      I18n.l(time_session.created_at, format: :long)
     end
   end
 

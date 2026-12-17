@@ -151,7 +151,7 @@ class Organisations::NotificationsController < Organisations::BaseController
     else
       respond_to do |format|
         format.turbo_stream { render turbo_stream: turbo_stream.replace('flash_messages', partial: 'shared/flash', locals: { flash: { alert: t('flash.notifications.invalid_action') } }) }
-        format.json { render json: { error: 'Invalid action' }, status: :unprocessable_entity }
+        format.json { render json: { error: t('flash.notifications.invalid_action') }, status: :unprocessable_entity }
       end
     end
   end
@@ -295,10 +295,10 @@ class Organisations::NotificationsController < Organisations::BaseController
                        .recent
                        .limit(10)
 
-      flash_message = "#{archived_count} notifications archived"
+      flash_message = t('flash.notifications.archived', count: archived_count)
     rescue StandardError => e
       Rails.logger.error "Failed to archive notifications: #{e.message}"
-      flash_message = 'Failed to archive notifications'
+      flash_message = t('flash.notifications.archive_failed')
 
       respond_to do |format|
         format.html do

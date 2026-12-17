@@ -7,6 +7,7 @@ de:
       stamp: "%d.%m.%Y %H:%M"
       # The clock alone (the line after sending a message in a conversation).
       clock: "%H:%M"
+      compact: "%d.%m.%y %H:%M"
   views:
     # Object chips in rich text (ObjectLinks::Chips): the type is read out before the
     # label, the icon alone says nothing to a screen reader.
@@ -178,7 +179,6 @@ de:
       remove: Entfernen
       protected: Geschützt
       you: Sie
-      ago_suffix: her
       relative_time_ago: vor %{time}
       password: Passwort
       password_confirm: Passwort bestätigen
@@ -241,6 +241,12 @@ de:
       split_merged_person: "Zusammenführung von %{name} aufheben? Die Einträge stehen danach wieder einzeln in deiner Liste. In den Organisationen ändert sich nichts."
       delete_user_account: "Konto %{email} endgültig löschen?"
     admin:
+      shared:
+        placeholders:
+          firstname: Max
+          lastname: Mustermann
+          email: max.mustermann@example.com
+          company: Muster GmbH
       sessions:
         new:
           title: Backend Login
@@ -649,6 +655,17 @@ de:
           recipient: Geben Sie keine vertraulichen Daten ein. Lalabase sendet den Text an den KI-Anbieter oder den eigenen Endpunkt der jeweiligen Organisation.
           de: Chats auf Deutsch
           en: Chats auf Englisch
+      user_activities:
+        csv:
+          id: ID
+          user: Benutzer
+          action: Aktion
+          category: Kategorie
+          status: Status
+          ip_address: IP-Adresse
+          organisation: Organisation
+          created_at: Erstellt am
+          failure_reason: Fehlergrund
       users:
         show:
           deactivate: Deaktivieren
@@ -923,6 +940,7 @@ de:
       decline: Ablehnen
       search_open: Suche öffnen
       save_filter_type_widened_hint: "Mehr als ein Typ, oder ein Typ ohne eigene Filterart: der Filter wird für alle Typen gesichert."
+      quoted_value: "„%{value}“"
     overflow_menu:
       label: Weitere Aktionen
     # The translate button of a field somebody writes to others in

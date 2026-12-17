@@ -123,6 +123,14 @@ RSpec.describe TicketAttributeDefinition, 'rules' do
     end
   end
 
+  # What a person typed once, or an import brought, is the label in every language.
+  describe '.same_label' do
+    it 'puts the one text under every language the application offers' do
+      expect(described_class.same_label('Kundennummer')).to eq(I18n.available_locales.to_h { |locale| [locale.to_s, 'Kundennummer'] })
+      expect(described_class.same_label('Kundennummer').keys).to contain_exactly('de', 'en')
+    end
+  end
+
   describe 'label requirement' do
     it 'accepts a German label alone' do
       expect(build(:ticket_attribute_definition, project: project, labels: { 'de' => 'Feld' })).to be_valid

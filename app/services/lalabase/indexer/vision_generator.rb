@@ -40,16 +40,7 @@ module Lalabase
       private
 
       def system_prompt
-        case @language
-        when 'de'
-          'Du bist ein Software-Analyst. Schreibe in natürlicher deutscher Sprache eine ' \
-          '200–500-Wörter-Beschreibung des Projekts: Was es tut, für wen, welche groben ' \
-          'Bausteine es hat. Keine Marketing-Phrasen. Keine Aufzählungen — fließender Text.'
-        else
-          'You are a software analyst. Write a 200–500-word natural-language description ' \
-          'of the project: what it does, who it serves, what its major building blocks are. ' \
-          'No marketing language. No bullet lists — flowing prose only.'
-        end
+        I18n.t('prompts.repository.vision', locale: @language)
       end
 
       def user_prompt

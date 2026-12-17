@@ -171,7 +171,7 @@ module ObjectListController
     @current_project = @project
     touch_project_last_accessed(@project)
   rescue ActiveRecord::RecordNotFound
-    flash[:alert] = t('projects.not_found', default: 'Das angeforderte Projekt konnte nicht gefunden werden.')
+    flash[:alert] = t('projects.not_found')
     redirect_to organisation_projects_path(@current_organisation)
   end
 
@@ -306,7 +306,7 @@ module ObjectListController
       base_query
     end
   rescue ActiveRecord::RecordNotFound
-    flash.now[:alert] = t('smart_folders.not_found', default: 'Der angegebene Ticket Filter wurde nicht gefunden.') if missing_folder_flash
+    flash.now[:alert] = t('smart_folders.not_found') if missing_folder_flash
     base_query
   end
 
@@ -376,11 +376,11 @@ module ObjectListController
   def handle_not_found
     respond_to do |format|
       format.html do
-        flash[:alert] = t("#{object_type.downcase.pluralize}.not_found", default: "Das angeforderte #{object_type} wurde nicht gefunden.")
+        flash[:alert] = t("flash.#{object_type.downcase.pluralize}.not_found")
         redirect_to send("organisation_project_#{object_type.downcase.pluralize}_path", @current_organisation, @project)
       end
       format.turbo_stream do
-        flash[:alert] = t("#{object_type.downcase.pluralize}.not_found", default: "Das angeforderte #{object_type} wurde nicht gefunden.")
+        flash[:alert] = t("flash.#{object_type.downcase.pluralize}.not_found")
         redirect_to send("organisation_project_#{object_type.downcase.pluralize}_path", @current_organisation, @project)
       end
       format.json { render json: { error: t('flash.shared.object_not_found', object: object_type) }, status: :not_found }
@@ -491,7 +491,7 @@ module ObjectListController
   def authorize_area_access(area, level)
     return if policy(@project).area_access?(area, level)
 
-    flash[:alert] = t("unauthorized.#{level}", scope: "projects.#{area}", default: 'Sie haben keine ausreichenden Berechtigungen für diese Aktion.')
+    flash[:alert] = t('flash.shared.not_authorized')
     redirect_to organisation_project_path(@current_organisation, @project)
   end
 end

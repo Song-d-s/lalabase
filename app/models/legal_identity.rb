@@ -69,7 +69,7 @@ class LegalIdentity
         key = self.class.setting_key(attribute)
         config = SystemSetting::SETTINGS.fetch(key.to_sym)
         row = rows[key] || SystemSetting.new(key: key)
-        row.update!(data_type: config[:data_type], description: config[:description], value: public_send(attribute).to_s)
+        row.update!(data_type: config[:data_type], description: SystemSetting.description_of(key), value: public_send(attribute).to_s)
       end
     end
     Current.legal_identity = nil

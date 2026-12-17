@@ -28,7 +28,7 @@ FactoryBot.define do
   factory :ai_package_tier do
     ai_package
     key { 'fast' }
-    label { AiPackageTier::DEFAULT_LABELS.fetch('fast') }
+    label { AiPackageTier.default_label('fast') }
     # See spec/factories/ai_packages.rb: the default package claims 'eu_native',
     # and that claim is judged against EVERY referenced credential — a tier with
     # an unstated region would make the parent invalid.

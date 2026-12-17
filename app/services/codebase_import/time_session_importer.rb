@@ -152,8 +152,8 @@ module CodebaseImport
         else
           # Create new group
           group = TimeSessionGroup.create!(
-            name: "Import Group #{codebase_group_id}",
-            description: "Imported from CodebaseHQ (ID: #{codebase_group_id})",
+            name: I18n.t('services.codebase_import.time_session_importer.group_name', id: codebase_group_id),
+            description: I18n.t('services.codebase_import.time_session_importer.group_description', id: codebase_group_id),
             billed: false,
             organisation: organisation,
             creator: user
@@ -219,7 +219,7 @@ module CodebaseImport
         update_progress(index + 1, time_sessions_data.count) if (index + 1) % 50 == 0
       rescue StandardError => e
         error_count += 1
-        error_message = "Time Session #{time_session_data[:id]}: #{e.message}"
+        error_message = I18n.t('services.codebase_import.time_session_importer.entry_failed', id: time_session_data[:id], error: e.message)
         errors << error_message
         Rails.logger.error "TimeSessionImporter error: #{error_message}"
         Rails.logger.error "TimeSessionImporter error backtrace: #{e.backtrace.first(3).join("\n")}"
@@ -264,7 +264,7 @@ module CodebaseImport
       time_session = TimeSession.create!(
         occurred_on: parse_date(time_session_data[:occurred_on]),
         duration: time_session_data[:minutes].to_i,
-        description: time_session_data[:summary] || 'Imported from CodebaseHQ',
+        description: time_session_data[:summary] || I18n.t('services.codebase_import.time_session_importer.default_description'),
         project: project,
         ticket_id: ticket_id,
         creator: creator,

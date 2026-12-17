@@ -736,13 +736,16 @@ class Rack::Attack
   # so there is no reliable request locale here, and the app serves an English
   # audience too. A single German line would be the only untranslated response
   # a throttled visitor ever sees.
-  TOO_MANY_REQUESTS_BODY = "Zu viele Anfragen. Bitte versuchen Sie es später erneut. / Too many requests. Please try again later.\n"
+  def self.too_many_requests_body
+    sentences = I18n.available_locales.map { |locale| I18n.t('http_refusals.too_many_requests', locale: locale) }
+    "#{sentences.join(' / ')}\n"
+  end
 
   ### Response on a closed door (signup_taken/ip) ###
   # 429 like a throttle, not Rack::Attack's 403: the door opens again by itself.
   # No RateLimit headers: they would say when, and how many answers are left.
   self.blocklisted_responder = lambda do |_req|
-    [429, { 'Content-Type' => 'text/plain' }, [TOO_MANY_REQUESTS_BODY]]
+    [429, { 'Content-Type' => 'text/plain' }, [too_many_requests_body]]
   end
 
   ### Response on rate limit ###
@@ -757,7 +760,7 @@ class Rack::Attack
       'Content-Type' => 'text/plain'
     }
 
-    [429, headers, [TOO_MANY_REQUESTS_BODY]]
+    [429, headers, [too_many_requests_body]]
   end
 end
 

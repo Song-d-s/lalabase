@@ -16,7 +16,7 @@ namespace :system_settings do
         key: 'account_deletion_grace_period_days',
         value: '30',
         data_type: 'integer',
-        description: 'Wartezeit in Tagen bevor ein Account endgültig gelöscht wird (0-365)'
+        description: SystemSetting.description_of(:account_deletion_grace_period_days)
       )
       puts '✓ Created account_deletion_grace_period_days setting (30 days)'
     end

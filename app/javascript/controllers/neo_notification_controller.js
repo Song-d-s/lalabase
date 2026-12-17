@@ -1,5 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 import Swipeable from "mixins/swipeable"
+import I18n from "i18n"
 
 // Neo Notification Controller
 //
@@ -257,7 +258,7 @@ export default class extends Controller {
     })
     
     // Show undo toast
-    this.showUndoToast((window.I18n && I18n.t('notifications.item.archived')) || 'Notification archived')
+    this.showUndoToast(I18n.t('stimulus.notification.archived'))
   }
 
   handleArchiveError() {
@@ -302,7 +303,7 @@ export default class extends Controller {
         message: message,
         type: 'success',
         action: {
-          label: (window.I18n && I18n.t('common.undo')) || 'Undo',
+          label: I18n.t('stimulus.notification.undo'),
           handler: () => this.undoLastAction()
         },
         duration: 5000

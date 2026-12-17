@@ -55,23 +55,7 @@ class NeoNotificationCardComponent < ViewComponent::Base
   # into it or brings it back (the one row of a conversation), and the card of
   # a new message would say "3 days ago".
   def time_ago
-    happened = @notification.happened_at || Time.current
-    seconds = (Time.current - happened).to_i
-    minutes = seconds / 60
-    hours = minutes / 60
-    days = hours / 24
-    if days >= 1
-      plural = days == 1 ? 'day' : 'days'
-      "#{days} #{plural} ago"
-    elsif hours >= 1
-      plural = hours == 1 ? 'hour' : 'hours'
-      "#{hours} #{plural} ago"
-    elsif minutes >= 1
-      plural = minutes == 1 ? 'minute' : 'minutes'
-      "#{minutes} #{plural} ago"
-    else
-      'just now'
-    end
+    t('views.common.relative_time_ago', time: helpers.time_ago_in_words(@notification.happened_at || Time.current))
   end
 
   # The project the card names, or nil: the row's own (Notification#label_project),
@@ -285,12 +269,12 @@ class NeoNotificationCardComponent < ViewComponent::Base
   # render pipeline), and an error fallback in the default name mode is fine.
   def fallback_message
     I18n.t('components.neo_notification_card.fallback_message',
-           actor: @notification.actor&.display_name || 'System',
+           actor: @notification.actor&.display_name || I18n.t('views.organisations.notifications.item.system_actor'),
            notifiable: notifiable_display_name)
   end
 
   def actor_display_name
-    @notification.actor ? helpers.viewer_display_name(@notification.actor) : 'System'
+    @notification.actor ? helpers.viewer_display_name(@notification.actor) : I18n.t('views.organisations.notifications.item.system_actor')
   end
 
   def notifiable_display_name

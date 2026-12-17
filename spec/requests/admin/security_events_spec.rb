@@ -228,8 +228,8 @@ RSpec.describe 'Admin security events', :ci_guard, type: :request do
 
       expect(response.media_type).to eq('text/csv')
       expect(response.headers['Content-Disposition']).to include("user_activities_#{Date.current}.csv")
-      expect(CSV.parse(response.body, headers: true).map { |row| row.to_h.slice('User', 'Action', 'IP Address') })
-        .to eq([{ 'User' => 'nora@example.com', 'Action' => 'login_failed', 'IP Address' => '10.0.0.1' }])
+      expect(CSV.parse(response.body, headers: true).map { |row| row.to_h.slice('Benutzer', 'Aktion', 'IP-Adresse') })
+        .to eq([{ 'Benutzer' => 'nora@example.com', 'Aktion' => 'login_failed', 'IP-Adresse' => '10.0.0.1' }])
     end
 
     it 'leaves the address of a deleted account empty' do
@@ -239,7 +239,9 @@ RSpec.describe 'Admin security events', :ci_guard, type: :request do
       post export_admin_user_activities_path(format: :csv), params: { events: 'security' }
 
       expect(response).to have_http_status(:ok)
-      expect(CSV.parse(response.body, headers: true).map { |row| row['User'] }).to eq([nil])
+      rows = CSV.parse(response.body, headers: true)
+      expect(rows.headers).to include('Benutzer')
+      expect(rows.map { |row| row['Benutzer'] }).to eq([nil])
     end
   end
 end

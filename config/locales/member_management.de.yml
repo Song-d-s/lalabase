@@ -87,3 +87,4 @@ de:
       blocked: "Zugang gesperrt."
       failed: "Nicht gespeichert. %{reason}"
       unconfirmed: "Speichern nicht bestätigt. Bitte lade die Seite neu."
+    ip_address: IP %{address}

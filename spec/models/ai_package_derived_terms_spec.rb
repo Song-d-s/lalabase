@@ -27,7 +27,7 @@ RSpec.describe AiPackage, 'derived contractual terms' do
     package = build(:ai_package, embedding_credential: credentials.first, jurisdiction: jurisdiction)
     credentials.drop(1).each_with_index do |credential, index|
       key = AiPackageTier::KEYS[index]
-      package.tiers.build(key: key, label: AiPackageTier::DEFAULT_LABELS.fetch(key),
+      package.tiers.build(key: key, label: AiPackageTier.default_label(key),
                           chat_credential: credential)
     end
     package

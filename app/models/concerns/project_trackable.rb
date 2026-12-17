@@ -254,7 +254,7 @@ module ProjectTrackable
       action: 'chat_created',
       secondary: chat,
       parameters: {
-        chat_title: chat.title || 'Neuer Chat',
+        chat_title: chat.title || I18n.t('models.chat.untitled'),
         creator_name: chat.user&.full_name
       }.compact
     )

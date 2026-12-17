@@ -110,7 +110,7 @@ module CodebaseImport
       return false if existing_values.any? { |opt| opt['value'] == value }
 
       label ||= value.humanize
-      new_option = { 'value' => value, 'labels' => { 'de' => label, 'en' => label } }
+      new_option = { 'value' => value, 'labels' => TicketAttributeDefinition.same_label(label) }
       new_option['level'] = 1 if existing_values.any? { |opt| opt['level'].present? }
 
       attribute_def.options ||= {}

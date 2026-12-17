@@ -65,7 +65,7 @@ RSpec.describe Actors::SelectAiPackage do
     package = create(:ai_package, embedding_credential: embedding_credential, embedding_model: model,
                                   embedding_dims: dims, active: false)
     AiPackageTier::KEYS.each_with_index do |key, index|
-      package.tiers.create!(key: key, label: AiPackageTier::DEFAULT_LABELS.fetch(key),
+      package.tiers.create!(key: key, label: AiPackageTier.default_label(key),
                             position: index, chat_credential: chat_credential_for(key))
     end
     package.update!(active: true) if published
@@ -663,7 +663,7 @@ RSpec.describe Actors::SelectAiPackage do
                                     embedding_model: 'text-embedding-3-small', embedding_dims: 1536,
                                     jurisdiction: 'non_eu', active: false)
       AiPackageTier::KEYS.each_with_index do |key, index|
-        package.tiers.create!(key: key, label: AiPackageTier::DEFAULT_LABELS.fetch(key),
+        package.tiers.create!(key: key, label: AiPackageTier.default_label(key),
                               position: index, chat_credential: chat_credential_for(key))
       end
       package.update!(active: true)

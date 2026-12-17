@@ -227,7 +227,7 @@ RSpec.describe CodebaseImport::UploadAssignmentService, :ci_guard do
         expect(result[:errors]).to include(
           hash_including(
             upload_id: '1',
-            error: "Post not found for update ID: #{update_id}"
+            error: "Kein Beitrag zur Update-ID #{update_id} gefunden"
           )
         )
       end
@@ -258,7 +258,7 @@ RSpec.describe CodebaseImport::UploadAssignmentService, :ci_guard do
         expect(result[:errors]).to include(
           hash_including(
             upload_id: '1',
-            error: 'Physical file not found: test.txt'
+            error: 'Datei nicht gefunden: test.txt'
           )
         )
       end
@@ -372,7 +372,7 @@ RSpec.describe CodebaseImport::UploadAssignmentService, :ci_guard do
         result = service.call
 
         expect(result[:success]).to be false
-        expect(result[:error]).to include('timed out')
+        expect(result[:error]).to include('abgebrochen')
       end
 
       it 'attempts cleanup' do
@@ -613,7 +613,7 @@ RSpec.describe CodebaseImport::UploadAssignmentService, :ci_guard do
       result = nil
       expect { result = service.call }.not_to change(PostDocument, :count)
 
-      expect(result[:errors].pluck(:error)).to eq(['Physical file not found: outside_secret.txt'])
+      expect(result[:errors].pluck(:error)).to eq(['Datei nicht gefunden: outside_secret.txt'])
     end
   end
 

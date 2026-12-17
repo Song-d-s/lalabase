@@ -411,7 +411,7 @@ RSpec.describe 'Admin::AiCredentials', type: :request do
       let!(:package) do
         create(:ai_package, embedding_credential_id: embedding_credential.id).tap do |package|
           create(:ai_package_tier, ai_package: package, chat_credential_id: chat_credential.id,
-                                   key: 'thorough', label: AiPackageTier::DEFAULT_LABELS.fetch('thorough'))
+                                   key: 'thorough', label: AiPackageTier.default_label('thorough'))
         end
       end
 
@@ -430,7 +430,7 @@ RSpec.describe 'Admin::AiCredentials', type: :request do
       end
 
       it 'links the package in the panel of the chat credential, with its tier' do
-        expect_package_in_panel(chat_credential, AiPackageTier::DEFAULT_LABELS.fetch('thorough'))
+        expect_package_in_panel(chat_credential, AiPackageTier.default_label('thorough'))
       end
 
       def expect_package_in_panel(credential, role)
