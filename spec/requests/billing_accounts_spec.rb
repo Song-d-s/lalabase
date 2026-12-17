@@ -245,16 +245,12 @@ RSpec.describe 'BillingAccounts', type: :request do
 
           get billing_account_path(account)
 
-          # The 29 EUR rung would apply to the owner's seat; nothing of it may reach the page.
-          #
-          # Asserted on the TABLE, not on a formatted figure. format_price_cents
-          # renders whole euros WITHOUT decimals ("29 €"), so needles like '29,00'
-          # or '0,00' never occur anywhere in this app -- an assertion against them
-          # holds just as well on a page that shows the full amount, i.e. it cannot
-          # fail and guards nothing. The row labels are the formatting-independent
-          # statement "no amount table was rendered".
+          # A seat count is known even before billing starts. Neither its price
+          # nor a zero invoice belongs next to that count.
+          expect(response.body).not_to include(formatted_price(2900))
+          expect(response.body).not_to include(formatted_price(0))
           expect(response.body).not_to include(I18n.t('views.billing_accounts.show.total_row'))
-          expect(response.body).not_to include(I18n.t('views.billing_accounts.show.seats_row', count: 1))
+          expect(response.body).to include(I18n.t('views.billing_accounts.row.seats', count: 1))
           # The disclaimer belongs to the amount. Left standing it would talk about
           # "die Vorschau" and "die naechste Rechnung" one line under the notice that
           # says there is neither.
@@ -286,6 +282,17 @@ RSpec.describe 'BillingAccounts', type: :request do
     # e-mail rows are BOTH empty. Those rows always render, so they needed an empty state,
     # and the empty state needed a key -- which is where it went wrong the first time.
     describe 'the billing details block' do
+      it 'names the missing fields of a partial address and links to the form' do
+        account.update!(**complete_attributes.except(:billing_city))
+        sign_in_owner
+
+        get billing_account_path(account)
+
+        message = I18n.t('views.billing_accounts.show.missing', fields: Account.human_attribute_name(:billing_city))
+        expect(response.body).to include(message)
+        expect(response.body).to include(edit_billing_account_path(account))
+      end
+
       # Regression. `views.billing_accounts.details.not_set` was used by the partial
       # while existing in NEITHER locale, so this page shipped
       # <span class="translation_missing">Not Set</span> to a German customer.
@@ -328,6 +335,34 @@ RSpec.describe 'BillingAccounts', type: :request do
   end
 
   describe 'GET index' do
+    it 'states the shared billing status once and omits duplicate organisation names' do
+      account.update!(owner: owner, name: organisation.name)
+      create(:organisation, account: create(:account, owner: owner))
+      sign_in owner
+
+      get billing_accounts_path
+
+      list = response.parsed_body.at_css('[data-billing-list]')
+      expect(list.text.scan(I18n.t('views.billing_accounts.row.state.undecided')).size).to eq(1)
+      expect(list.css('tbody').text.scan(organisation.name).size).to eq(1)
+      expect(list.css('thead').text).not_to include(I18n.t('views.billing_accounts.show.cost_heading'))
+    end
+
+    it 'keeps completeness private when the viewer owns one account and administers another' do
+      account.update!(owner: create(:user), **complete_attributes)
+      make_account_admin(owner, organisation)
+      create(:organisation, account: create(:account, owner: owner))
+      sign_in owner
+
+      get billing_account_path(account)
+
+      row = response.parsed_body.at_css(%([data-billing-list] a[aria-current="page"])).ancestors('tr').first
+      expect(row.text).to include(I18n.t('views.billing_accounts.row.owner_only'))
+      expect(row.text).not_to include(I18n.t('views.billing_accounts.row.complete'))
+      expect(response.body).not_to include(complete_attributes[:billing_email])
+      expect(response.body).not_to include(edit_billing_account_path(account))
+    end
+
     it 'forwards straight to the account when the user can see exactly one' do
       organisation
       account.update!(owner: owner)
@@ -401,6 +436,64 @@ RSpec.describe 'BillingAccounts', type: :request do
     end
   end
 
+  # The list stands beside the open account (show renders :index). Three accounts of one
+  # viewer: two owned, one only administered, so the row's owner-only state and the
+  # marking of the open row each have a neighbour that must NOT carry them.
+  describe 'the list beside an open account' do
+    let!(:complete) { create(:account, owner: owner, name: 'Vollständiges Konto', **complete_attributes) }
+    let!(:partial) { create(:account, owner: owner, name: 'Lückenhaftes Konto', billing_name: 'Nur ein Name') }
+    let!(:administered) do
+      create(:account, owner: create(:user), name: 'Verwaltetes Konto', billing_name: 'Fremder Name')
+    end
+
+    before do
+      create(:organisation, account: complete)
+      create(:organisation, account: partial)
+      make_account_admin(owner, create(:organisation, account: administered))
+      sign_in owner
+    end
+
+    def row_named(name)
+      response.parsed_body.css('[data-billing-list] tbody tr').find { |row| row.text.include?(name) }
+    end
+
+    it 'tells the owner which of their accounts lack billing details, and nobody else' do
+      get billing_accounts_path
+
+      expect(row_named('Lückenhaftes Konto').text).to include(I18n.t('views.billing_accounts.row.incomplete_short'))
+      expect(row_named('Vollständiges Konto').text).to include(I18n.t('views.billing_accounts.row.complete'))
+      expect(row_named('Vollständiges Konto').text).not_to include(I18n.t('views.billing_accounts.row.incomplete_short'))
+      # Incomplete as well, but the viewer only administers it: whether it lacks anything is
+      # the owner's business.
+      expect(row_named('Verwaltetes Konto').text).to include(I18n.t('views.billing_accounts.row.owner_only'))
+      expect(row_named('Verwaltetes Konto').text).not_to include(I18n.t('views.billing_accounts.row.incomplete_short'))
+    end
+
+    it 'marks exactly the open row' do
+      get billing_account_path(partial)
+
+      marked = response.parsed_body.css('[data-billing-list] tr.selected-row')
+      expect(marked.size).to eq(1)
+      expect(marked.first.text).to include('Lückenhaftes Konto')
+      expect(marked.first.css('a[aria-current="page"]').size).to eq(1)
+      expect(response.parsed_body.css('[data-billing-list] a[aria-current]').size).to eq(1)
+      expect(response.parsed_body.at_css('[data-billing-detail] h2').text).to eq('Lückenhaftes Konto')
+    end
+
+    it 'opens an account left without organisations beside the list, with no row marked' do
+      emptied = create(:account, owner: owner, name: 'Leergelaufenes Konto', **complete_attributes)
+
+      get billing_account_path(emptied)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body.at_css('[data-billing-detail] h2').text).to eq('Leergelaufenes Konto')
+      expect(response.parsed_body.at_css('[data-billing-detail]').text).to include('Muster GmbH')
+      expect(response.parsed_body.css('[data-billing-list] tbody tr').size).to eq(3)
+      expect(response.parsed_body.css('[data-billing-list] tr.selected-row, [data-billing-list] a[aria-current]'))
+        .to be_empty
+    end
+  end
+
   describe 'GET edit' do
     it 'renders the form for the owner' do
       sign_in_owner
@@ -459,6 +552,25 @@ RSpec.describe 'BillingAccounts', type: :request do
 
       expect(response).to have_http_status(:unprocessable_content)
       expect(account.reload.billing_city).to be_blank
+    end
+
+    # Field errors stand at their field, not in the box above the form. A VAT ID is
+    # checked whatever the country, so without a script (nothing clears the field when
+    # the country changes) a refused number can come back for a country whose VAT
+    # block is drawn hidden: the field must show, or nobody can see or fix it.
+    it 'shows a refused VAT ID at its field even where the country offers none' do
+      sign_in_owner
+
+      patch billing_account_path(account),
+            params: { account: complete_attributes.merge(billing_country: 'US', billing_region: 'CA',
+                                                         vat_id: 'DE12') }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      form = response.parsed_body
+      field = form.at_css('#account_vat_id')
+      expect(field['aria-invalid']).to eq('true')
+      expect(field.ancestors('[data-billing-form-target="vatBlock"]').first['class'].to_s.split).not_to include('hidden')
+      expect(form.at_css("##{field['aria-describedby']} [data-billing-error]")).to be_present
     end
 
     # E3: clearing everything is a legitimate save, not a validation error. Losing this

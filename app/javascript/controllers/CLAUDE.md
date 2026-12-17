@@ -327,7 +327,16 @@ Similarly named controllers — analysis 2026-07-13 (AI DX slice 5), NOT duplica
   apply from the selected country. All lists and subdivisions arrive as
   `data-*` values from `Accounts::BillingRules` and the `countries` gem, never as copies in JS.
   Deliberately does NOT set `required`: the form must remain fully clearable (E3);
-  server validation in the `:billing` context is authoritative.
+  server validation in the `:billing` context is authoritative. Since 2026-12-17 it also asks
+  before unsaved values are lost (a Turbo visit, Back, sign-out, closing the tab; FormData
+  snapshots through `lib/form_snapshot.js`). A declined Back cancels Turbo's restore visit
+  through `lib/turbo_restore_visit.js` (pin `turbo_restore_visit`), shared with
+  `membership_workspace`. Node test: `spec/javascript/controllers/billing_form_controller.test.js`.
+* `billing_accounts` (2026-12-17) is mounted on the list of billing accounts with the open account
+  beside it (`billing_accounts/index`). The server owns the selection (every row is a full visit);
+  the controller only carries the scroll position and the link to focus across that visit, closes
+  the open account on Escape (`ownsEscape`) or a second click on its row. Browser guard:
+  `spec/system/billing_accounts_navigation_spec.rb`.
 * `dropdown` (targets `menu`/`button`) vs. `neo_dropdown` (target `trigger`, auto-close value,
   keyboard navigation) — both live. **Prefer `neo_dropdown` for new code**; migrate `dropdown` mounts
   opportunistically (Boy Scout). ⚠️ **Exception: an interface that must remain

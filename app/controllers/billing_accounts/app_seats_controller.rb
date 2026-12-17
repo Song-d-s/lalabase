@@ -54,13 +54,19 @@ module BillingAccounts
     end
 
     def require_seats
-      return if contract.present? || @account.app_seats.exists?
-
-      raise ActiveRecord::RecordNotFound
+      raise ActiveRecord::RecordNotFound unless seat_list?
     end
 
+    def seat_list?
+      contract.present? || @account.app_seats.exists?
+    end
+
+    # Asked before and after a write; giving or releasing a seat never changes
+    # the contract, so one read per request is enough.
     def contract
-      AppSeats::Contract.standing_for(@account)
+      return @contract if defined?(@contract)
+
+      @contract = AppSeats::Contract.standing_for(@account)
     end
 
     # How long the app goes on is said only while a contract stands: without
@@ -75,14 +81,6 @@ module BillingAccounts
     # of the moment it is first called.
     def name_of(person)
       helpers.viewer_display_name(person)
-    end
-
-    # Without a contract and without a seat there is no list any more
-    # (#require_seats); the answer leads back to the account.
-    def list_or_account_path
-      return billing_account_path(@account) if contract.nil? && !@account.app_seats.exists?
-
-      billing_account_app_seats_path(@account)
     end
 
     # `to_s`: a list where one id belongs names nobody, like any other text
@@ -100,6 +98,10 @@ module BillingAccounts
     # switches the others off).
     def answer(result, person, notice:)
       message = result.success? ? { notice: notice } : { alert: result.errors.to_sentence }
+      # Once the last seat outliving its contract is released this URL returns
+      # 404. Leave it in both formats, even when the form asked for a stream.
+      return redirect_to billing_account_path(@account), status: :see_other, **message unless seat_list?
+
       respond_to do |format|
         format.turbo_stream do
           render turbo_stream: turbo_stream.replace(
@@ -107,7 +109,7 @@ module BillingAccounts
                                 locals: { account: @account, roster: roster, focus_person_id: person.id, **message }
           ), status: (result.success? ? :ok : :unprocessable_content)
         end
-        format.html { redirect_to list_or_account_path, **message }
+        format.html { redirect_to billing_account_app_seats_path(@account), status: :see_other, **message }
       end
     end
   end

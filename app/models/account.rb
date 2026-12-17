@@ -294,10 +294,14 @@ class Account < ApplicationRecord
   # `valid?(:billing)`: this asks about the DATA, not about a save attempt, and
   # it must stay answerable for a record that is invalid for other reasons.
   def billing_complete?
-    return false if Accounts::BillingRules::REQUIRED_FIELDS.any? { |field| public_send(field).blank? }
-    return false if billing_region_missing?
+    missing_billing_fields.empty?
+  end
 
-    !vat_id_missing?
+  def missing_billing_fields
+    fields = Accounts::BillingRules::REQUIRED_FIELDS.select { |field| public_send(field).blank? }
+    fields << :billing_region if billing_region_missing?
+    fields << :vat_id if vat_id_missing?
+    fields
   end
 
   # Is there anything to SHOW? The third of three billing predicates, and the three ask

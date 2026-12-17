@@ -25,10 +25,10 @@ class BillingAccountsController < ApplicationController
   # rather than from a per-record check.
   after_action :verify_authorized, unless: -> { action_name == 'index' }
 
-  before_action :set_account, only: %i[show edit update claim]
+  before_action :set_account, only: %i[edit update claim]
 
   def index
-    @rows = Subscriptions::AccountSummaries.call(accounts: Subscriptions::VisibleAccounts.call(user: current_user))
+    @rows = summaries.call
 
     # The regular case today is one account, and a list of one is a click that
     # answers nothing. With several, the list is the answer.
@@ -36,20 +36,19 @@ class BillingAccountsController < ApplicationController
   end
 
   def show
+    @rows = summaries.call
+    @detail = @rows.find { |row| row.account.to_param == params[:id] }
+    # Authorize the exact record we render. An account whose last organisation
+    # has moved is still accessible by direct link but absent from the list.
+    # Loaded like the list's accounts, so the amount and #active_discount read
+    # the discounts once.
+    @account = @detail&.account || Account.includes(:organisations, :discounts).find(params[:id])
     authorize @account, :show_overview?
-
-    # Loading the discounts up front keeps the whole discount story at ONE
-    # query: AmountPreview filters an already-loaded collection in memory
-    # (documented there), and #active_discount reads the same rows instead of
-    # asking the database a second time.
-    @account.discounts.load
+    @detail ||= summaries.row_for(@account)
     @active_discount = active_discount
-    @amount = amount_preview
-    @organisations = @account.organisations.order(:name)
-    # The section of the app seats stands only on an account that booked some,
-    # or on which somebody still holds one from a contract that is over.
     @app_seat_contract = AppSeats::Contract.standing_for(@account)
     @app_seats_taken = @account.app_seats.count
+    render :index
   end
 
   def edit
@@ -89,20 +88,8 @@ class BillingAccountsController < ApplicationController
     @account = Account.find(params[:id])
   end
 
-  # Seats are counted ONCE and handed to the preview (19.4/1). Both objects
-  # would otherwise count them, and SeatCounter fans out one query per
-  # organisation of the account -- exactly the duplicate its `seats:` keyword
-  # exists to prevent.
-  #
-  # The interval comes from the account, not from the preview's monthly
-  # default: an account the operator put on yearly billing must not be shown a
-  # monthly figure as if it were its invoice amount.
-  def amount_preview
-    Subscriptions::AmountPreview.call(
-      account: @account,
-      seats: Subscriptions::SeatCounter.new(@account).call,
-      billing_interval: @account.billing_interval
-    )
+  def summaries
+    @summaries ||= Subscriptions::AccountSummaries.new(accounts: Subscriptions::VisibleAccounts.call(user: current_user))
   end
 
   # At most one discount can be active at a time (D3 of

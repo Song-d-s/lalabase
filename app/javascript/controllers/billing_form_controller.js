@@ -1,4 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
+import { snapshotEntries, VOLATILE_FIELDS } from "form_snapshot"
+import { cancelRestoreVisit } from "turbo_restore_visit"
 
 // Country-driven field behaviour on the billing form
 // (doc/billing_stammdaten_plan.md §9).
@@ -8,8 +10,8 @@ import { Controller } from "@hotwired/stimulus"
 // place to maintain a rule that is a tax statement (E11), and the two would
 // drift the first time a country changes sides.
 //
-// Visibility only. The binding decision is the server validation in the
-// :billing context; this controller decides what is worth showing.
+// The server validates in the :billing context. Here we show the applicable
+// fields and protect their unsaved values when someone leaves the page.
 export default class extends Controller {
   static targets = [
     "country", "regionBlock", "regionField",
@@ -21,7 +23,10 @@ export default class extends Controller {
     vatOfferedCountries: Array,
     vatRequiredCountries: Array,
     subdivisions: Object,
-    blankOption: String
+    blankOption: String,
+    discard: String,
+    logout: String,
+    unsaved: Boolean
   }
 
   connect() {
@@ -29,11 +34,109 @@ export default class extends Controller {
     // stored country, so rebuilding it here would throw the saved value away
     // on every page load.
     this.sync()
+    this.stored = this.snapshot()
+    this.editURL = window.location.href
+    this.editState = history.state
+  }
+
+  snapshot() {
+    return snapshotEntries(new FormData(this.element), { ignore: VOLATILE_FIELDS })
+  }
+
+  get changed() {
+    // A server-side validation failure re-renders the submitted values, not
+    // the saved ones. That form is already dirty when it connects.
+    return this.unsavedValue || this.snapshot() !== this.stored
+  }
+
+  submitting() {
+    this.submitted = this.snapshot()
+    // Keep an incoming validation response from overwriting newer edits.
+    // Inert fields remain part of the FormData snapshot.
+    this.element.inert = true
+  }
+
+  submittedResponse({ detail: { fetchResponse } }) {
+    // A validation response replaces the form. Turbo can finish the request
+    // before rendering it. On a network failure the existing form stays.
+    if (fetchResponse?.statusCode !== 422) this.element.inert = false
+  }
+
+  // The redirect from a successful save proposes a Turbo visit. Do not
+  // silence the guard while the request is in flight or after a failure.
+  response({ detail: { fetchResponse } }) {
+    if (fetchResponse.succeeded && fetchResponse.redirected && fetchResponse.location.href === this.element.action) {
+      this.takeAsStored(this.submitted)
+    }
+  }
+
+  takeAsStored(snapshot) {
+    this.stored = snapshot
+    this.unsavedValue = false
+  }
+
+  guardVisit(event) {
+    if (this.changed && !window.confirm(this.discardValue)) event.preventDefault()
+  }
+
+  // Turbo sends the logout DELETE before it proposes the redirect.
+  guardLogout(event) {
+    const link = event.target.closest("a[data-turbo-method]")
+    if (link?.pathname !== this.logoutValue || !this.changed) return
+    if (window.confirm(this.discardValue)) {
+      this.takeAsStored(this.snapshot())
+      return
+    }
+    event.preventDefault()
+    event.stopImmediatePropagation()
+  }
+
+  // Back/Forward bypass turbo:before-visit. Undo a declined move without
+  // dropping Forward. Neither leg should replace the current form.
+  guardHistory(event) {
+    if (this.restoring && window.location.href === this.editURL) {
+      this.restoring = false
+      this.keepForm(event)
+      return
+    }
+    if (!this.changed || window.confirm(this.discardValue)) return
+
+    this.keepForm(event)
+    const delta = this.editState?.turbo?.restorationIndex - event.state?.turbo?.restorationIndex
+    if (delta) {
+      this.restoring = true
+      history.go(delta)
+    } else {
+      history.pushState(this.editState, "", this.editURL)
+    }
+  }
+
+  keepForm(event) {
+    event.stopImmediatePropagation()
+    // Turbo may already have started the restore visit on this very popstate.
+    cancelRestoreVisit()
+  }
+
+  guardUnload(event) {
+    if (!this.changed) return
+    event.preventDefault()
+    event.returnValue = true
   }
 
   countryChanged() {
     this.rebuildRegionOptions()
     this.sync()
+    if (!this.regionCountriesValue.includes(this.country)) this.clearError(this.regionFieldTarget)
+    if (!this.vatRequiredCountriesValue.includes(this.country) && !this.vatFieldTarget.value) {
+      this.clearError(this.vatFieldTarget)
+    }
+  }
+
+  clearError(field) {
+    if (field.getAttribute("aria-invalid") !== "true") return
+    field.setAttribute("aria-invalid", "false")
+    document.getElementById(field.getAttribute("aria-describedby"))?.querySelector("[data-billing-error]")?.remove()
+    if (!this.element.querySelector("[aria-invalid=true]")) this.element.querySelector("[role=alert]")?.remove()
   }
 
   sync() {

@@ -78,6 +78,26 @@ RSpec.describe 'Page title edge', type: :system do
     end
   end
 
+  it 'aligns the account list and the app seat roster with the account title', :app_seats do
+    account = create(:account, owner: user)
+    paid_member(create(:organisation, account: account))
+    book_seats(account, seats: 2)
+    create(:organisation, account: create(:account, owner: user))
+    reference = edges(organisation_meetings_path(organisation), 'main h1')
+
+    {
+      billing_accounts_path => '[data-billing-list] .list-table',
+      billing_account_app_seats_path(account) => '#app_seats_roster .list-table'
+    }.each do |path, selector|
+      measured = edges(path, selector)
+      expect_landed_on(path)
+      expect(measured.slice('title_left', 'title_top')).to eq(reference.slice('title_left', 'title_top'))
+      expect(measured['list_left']).to eq(measured['title_left'])
+      expect(find("#{selector} thead tr").rect.height).to eq(56)
+      expect(first("#{selector} tbody tr").rect.height).to eq(56)
+    end
+  end
+
   it 'fills the available width with the tag table under its list header' do
     ActsAsTenant.with_tenant(organisation) { create(:tag, organisation: organisation) }
     measured = edges(organisation_tags_path(organisation), '[data-tag-list]')

@@ -1,9 +1,6 @@
 # frozen_string_literal: true
 
-# One row per account for the overview surfaces (K1/K4 of
-# doc/konto_ebene_plan.md): the cockpit block above the organisations and the
-# account index. Turns a list of accounts into what those pages render, so the
-# two of them cannot disagree about seats or amount.
+# The list and the open account use the very same row for seats and amount.
 #
 # The price levels of all plans are resolved ONCE for the whole list and each
 # row gets the one of its account's plan via `price_list:`. Without that each
@@ -50,8 +47,8 @@ module Subscriptions
       # promised. Today that is the normal state, not an edge case -- it holds
       # for every account on production.
       #
-      # Same order as the billing hub itself, so the row and the page it links to
-      # cannot say different things about the same account.
+      # The open account renders this same state (billing_accounts/_costs), so
+      # the row and the detail cannot say different things about one account.
       def state
         return :undecided if amount.billing_start_undecided?
         return :no_seats if amount.no_billable_seats?
@@ -76,15 +73,17 @@ module Subscriptions
     end
 
     def call
-      price_lists = PriceLookup.current_by_plan
+      displayable(@accounts).map { |account| row_for(account) }
+    end
 
-      displayable(@accounts).map do |account|
-        Row.new(
-          account: account,
-          organisations: account.organisations.sort_by(&:name),
-          amount: amount_for(account, price_lists[account.plan_key])
-        )
-      end
+    # An authorised direct link can still open an account omitted from the list.
+    def row_for(account)
+      @price_lists ||= PriceLookup.current_by_plan
+      Row.new(
+        account: account,
+        organisations: account.organisations.sort_by(&:name),
+        amount: amount_for(account, @price_lists[account.plan_key])
+      )
     end
 
     private

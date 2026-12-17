@@ -22,24 +22,29 @@ en:
           one: 1 person
           other: '%{count} people'
         incomplete: Billing details incomplete
+        incomplete_short: Incomplete
+        complete: Complete
+        owner_only: Owner only
+        net: '%{amount} net · %{interval}'
         state:
           undecided: Billing not agreed yet
           no_seats: Nobody is being charged for
           price_pending: Price still open
       index:
         title: Billing accounts
-        intro: A billing account bundles one or more organisations and receives one invoice.
+        account: Account
+        people: People
         empty: You are not responsible for any billing account.
       show:
-        title: Billing
-        subtitle: The organisations listed below are invoiced together through this account.
+        close: Close account details
         claim_title: Nobody is responsible for this billing account yet
         claim_hint: Take it over to maintain the billing address and tax details. This
           does not change your permissions inside the organisation.
         claim_button: Take over billing account
         cost_heading: Cost
-        cost_intro: The price depends on how many people have their own login. Client
-          access does not count.
+        counting: How are people counted?
+        cost_intro: Each person with paid access counts once per billing account, even if they work in
+          several of its organisations. Client access does not count.
         no_seats: Nobody is being charged for at the moment.
         not_billed: No billing has been agreed for this account yet. While that is the
           case, we invoice nothing. We will get in touch before anything changes.
@@ -48,9 +53,7 @@ en:
             before anything is invoiced.
           other: There is no price on file for %{count} people yet. We will sort this out
             with you before anything is invoiced.
-        seats_row:
-          one: 1 person
-          other: '%{count} people'
+        subtotal: Subtotal
         discount_row: Discount %{percent} %
         total_row: Total, net
         billing_interval:
@@ -66,29 +69,28 @@ en:
         preview_disclaimer: 'The preview shows what today''s number of people costs. It
           is not a forecast of your next invoice: if a login is removed, that only takes
           effect at the end of the current period.'
-        organisations_heading: Organisations in this billing account
-        organisations_intro: These organisations are invoiced together. Anyone working in
-          more than one of them is counted once.
+        organisations_heading:
+          one: Organisation
+          other: Organisations
         details_heading: Billing details
-        details_intro: Address, tax details and the address we send the invoice to.
         details_edit: Edit
-        incomplete_badge: Billing details incomplete
-        incomplete_hint: We cannot issue an invoice while details are missing. Add them
-          via “Edit”.
+        complete_details: Complete billing details
+        incomplete_hint: We still need the billing address and email to issue an invoice.
+        missing: 'Please add the missing details (%{fields}).'
         app_seats_heading: Mobile app
         app_seats_link: Manage app seats
         app_seats_summary: "App seats: %{count}, %{period}."
         app_seats_summary_without_contract: "No app seats are booked at the moment. Still assigned: %{taken}."
       app_seats:
         title: App seats
-        back: Back to the billing account
-        intro: This account has booked seats for the mobile app. A seat unlocks writing in tickets and recording
-          in the app. Notifications, messages and reading tickets work without a seat. Here you decide who
-          gets a seat. A seat can go to anybody who is a paid user in an organisation of this account.
-        intro_admin: This account has booked seats for the mobile app. A seat unlocks writing in tickets and
-          recording in the app. Notifications, messages and reading tickets work without a seat. Here you
-          decide who of your organisations gets a seat. A seat can go to anybody who is an active member
-          there and a paid user of this account.
+        person: Person
+        autosave: Tick or untick the box. Changes are saved immediately.
+        explainer: What does an app seat unlock?
+        features: With an app seat, you can record and write in tickets from the app.
+          Notifications, messages and reading tickets are available without a seat.
+        intro: A seat can go to anyone who is a paid user in an organisation of this account.
+        intro_admin: You decide who gets a seat in your organisations. They must be an active
+          member there and a paid user of this account.
         count: "%{taken} of %{booked} assigned"
         taken_without_contract:
           one: 1 seat is still assigned.
@@ -106,7 +108,7 @@ en:
           other: "%{count} seats are assigned outside your organisations."
         over_limit: "Assigned: %{taken}. Booked: %{booked}. You can give a new seat only once fewer
           than %{booked} are assigned. Everybody who has a seat can still write in tickets and record."
-        empty: There is nobody yet you could give a seat.
+        empty: There are currently no app seats you can assign or release here.
         release_note: "When you take a seat away, that person can go on writing in tickets and recording in the
           app for up to %{days} more days, because the app also works without a network. With a network it
           usually ends sooner."
@@ -123,13 +125,10 @@ en:
           not_paid_here: "No longer a paid user of your organisations. The seat stays taken until you release it."
       edit:
         title: Edit billing details
-        back: Back to the billing account
-        heading: Billing details
-        intro: These details will appear on your invoice. You can change or remove them
-          at any time.
-        errors_title:
-          one: '%{count} error prevented saving'
-          other: '%{count} errors prevented saving'
+        tax_heading: Tax details
+        delivery_heading: Invoice delivery
+        discard: Discard unsaved changes to your billing details?
+        errors_title: We couldn’t save your billing details. Please check the highlighted fields.
         billing_name_hint: The name the invoice is made out to.
         billing_addressee_hint: Optional, for example a department or a name for delivery.
         billing_email_hint: We send the invoice to this address.
