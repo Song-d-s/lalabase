@@ -85,9 +85,9 @@ function fixture({ posts = [post(1)], read = "", answer = respond(), list = null
     },
     clearTimeout(timer) { if (timer) timer.cancelled = true },
     ResizeObserver: class {
-      constructor(callback) { this.callback = callback }
-      observe() {}
-      disconnect() {}
+      constructor(callback) { this.callback = callback; this.observed = [] }
+      observe(element) { this.observed.push(element) }
+      disconnect() { this.observed = [] }
     },
     IntersectionObserver: class {
       constructor(callback, { threshold }) { this.callback = callback; this.thresholds = [threshold]; this.watched = [] }
@@ -103,7 +103,8 @@ function fixture({ posts = [post(1)], read = "", answer = respond(), list = null
   })
   const controller = new Controller()
   controller.postTargets = posts
-  controller.historyTarget = { clientHeight: 300 }
+  const history = { clientHeight: 300 }
+  controller.historyTarget = history
   controller.urlValue = "/org/o/conversations/c/read"
   controller.delayValue = 5000
   controller.readValue = read
@@ -115,7 +116,7 @@ function fixture({ posts = [post(1)], read = "", answer = respond(), list = null
   controller.connect()
   controller.resizeObserver.callback()
   return {
-    controller, requests, timers, said, heardOn, rendered, posts, element,
+    controller, requests, timers, said, heardOn, rendered, posts, element, history,
     // The newest post stands on screen, and the wait has passed.
     async shown() {
       controller.observed(ON_SCREEN)
@@ -244,6 +245,72 @@ test("a tall post must fill half the scrollable history, excluding the reply are
   assert.equal(f.pending(), timer, "scrolling within the visible post keeps the read timer")
   await f.wait()
   assert.equal(f.requests.length, 1)
+})
+
+// Tests sharpened for PR 486: the share of the newest post that counts as shown.
+test("a post shorter than the history must stand on screen by half, a post without a height too", () => {
+  const f = fixture()
+  assert.deepEqual(plain(f.controller.observer.thresholds), [0.5])
+
+  f.posts[0].getBoundingClientRect = () => ({ height: 300 }) // exactly the history: half of it
+  f.history.clientHeight = 300
+  f.controller.resizeObserver.callback()
+  assert.deepEqual(plain(f.controller.observer.thresholds), [0.5])
+
+  f.posts[0].getBoundingClientRect = () => ({ height: 0 }) // not laid out yet
+  f.controller.resizeObserver.callback()
+  assert.deepEqual(plain(f.controller.observer.thresholds), [0.5])
+})
+
+test("watches the size of the history and of the newest post, and moves on with a new post", () => {
+  const f = fixture()
+  assert.deepEqual(f.controller.resizeObserver.observed, [f.history, f.posts[0]])
+  assert.deepEqual(f.controller.observer.watched, [f.posts[0]])
+
+  const second = post(2)
+  f.posts.push(second)
+  f.controller.postTargetConnected()
+  f.controller.resizeObserver.callback()
+  assert.deepEqual(f.controller.resizeObserver.observed, [f.history, second])
+  assert.deepEqual(f.controller.observer.watched, [second])
+})
+
+test("keeps the observer while the share stands still, and hears only the one it holds", async () => {
+  const f = fixture()
+  f.posts[0].getBoundingClientRect = () => ({ height: 2000 })
+  f.controller.resizeObserver.callback()
+  const first = f.controller.observer
+
+  f.controller.resizeObserver.callback() // a frame of a slide: the same share
+  assert.equal(f.controller.observer, first)
+
+  f.history.clientHeight = 500 // the draft shrank: another share
+  f.controller.resizeObserver.callback()
+  const second = f.controller.observer
+  assert.notEqual(second, first)
+  assert.deepEqual(plain(second.thresholds), [250 / 2000])
+
+  // A late entry of the observer that was replaced books nothing.
+  first.callback([{ isIntersecting: true, intersectionRatio: 1, intersectionRect: { height: 2000 } }], first)
+  assert.equal(f.pending(), undefined)
+  second.callback([{ isIntersecting: true, intersectionRatio: 1, intersectionRect: { height: 2000 } }], second)
+  assert.ok(f.pending())
+})
+
+test("takes the newest entry of a batch, and a box without height for none on screen", () => {
+  const f = fixture()
+  const shown = { isIntersecting: true, intersectionRatio: 1, intersectionRect: { height: 40 } }
+  const gone = { isIntersecting: false, intersectionRatio: 0, intersectionRect: { height: 0 } }
+
+  f.controller.observed([shown, gone])
+  assert.equal(f.pending(), undefined)
+  f.controller.observed([gone, shown])
+  assert.ok(f.pending())
+
+  // A lane that is shut keeps its box in the layout tree with no height.
+  const flat = fixture()
+  flat.controller.observed([{ isIntersecting: true, intersectionRatio: 1, intersectionRect: { height: 0 } }])
+  assert.equal(flat.pending(), undefined)
 })
 
 test("a read the server refused is not remembered, so it is said again", async () => {

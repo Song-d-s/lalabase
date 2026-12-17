@@ -340,7 +340,10 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
     end
 
     it 'preserves an explicit request to open the participants panel on the desktop' do
-      as(ben).get conversation_path(people: 1)
+      as(ben).get conversation_path(people: 0)
+      expect(response).to redirect_to(list_path(conversation: conversation.id))
+
+      get conversation_path(people: 1)
       expect(response).to redirect_to(list_path(conversation: conversation.id, people: 1))
       follow_redirect!
 
@@ -430,12 +433,50 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
       as(ben).patch mute_organisation_conversation_path(organisation, conversation), headers: { 'Referer' => phone_page }
       expect(response).to redirect_to(conversation_path(viewport: 'mobile'))
 
-      patch unmute_organisation_conversation_path(organisation, conversation), headers: { 'Referer' => conversation_path }
+      patch unmute_organisation_conversation_path(organisation, conversation),
+            headers: { 'Referer' => "http://www.example.com#{conversation_path}" }
       expect(response).to redirect_to(conversation_path)
 
       patch mute_organisation_conversation_path(organisation, conversation),
             headers: { 'Referer' => "https://elsewhere.example#{conversation_path(viewport: 'mobile')}" }
       expect(response).to redirect_to(conversation_path)
+    end
+
+    # Tests sharpened for PR 486: which page counts as the phone page. Another port is
+    # another site, an address that cannot be read names nothing, the word of the form
+    # wins over the page it came from, and only the one word counts.
+    it 'takes the phone page from this host and port alone, the form before the referer, and only its one word' do
+      mute = ->(headers: {}, **params) { as(ben).patch mute_organisation_conversation_path(organisation, conversation), params: params, headers: headers }
+
+      mute.call(headers: { 'Referer' => "http://www.example.com:8080#{conversation_path(viewport: 'mobile')}" })
+      expect(response).to redirect_to(conversation_path)
+
+      mute.call(headers: { 'Referer' => 'http://www.example.com/org/x conversations?viewport=mobile' })
+      expect(response).to redirect_to(conversation_path)
+
+      mute.call(headers: { 'Referer' => phone_page }, viewport: 'desktop')
+      expect(response).to redirect_to(conversation_path)
+
+      mute.call(headers: { 'Referer' => "http://www.example.com#{conversation_path(viewport: 'mobilex')}" })
+      expect(response).to redirect_to(conversation_path)
+      mute.call(viewport: 'Mobile')
+      expect(response).to redirect_to(conversation_path)
+    end
+
+    # A desk's answer leads to the page of the conversation, which leads on to the list:
+    # what the form said there has to survive the second redirect.
+    it 'keeps the reason of a refusal on a desk through the way to the list' do
+      as(ben).post organisation_conversation_posts_path(organisation, conversation),
+                   params: { post: { body: '  ' }, viewport: 'desktop' }
+      alert = flash[:alert]
+      expect(alert).to be_present
+      expect(response).to redirect_to(conversation_path)
+
+      follow_redirect!
+      expect(response).to redirect_to(organisation_conversations_path(organisation, conversation: conversation.id))
+      follow_redirect!
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include(ERB::Util.html_escape(alert))
     end
 
     it 'leads a conversation started on the phone to its phone page' do

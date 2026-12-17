@@ -48,6 +48,20 @@ test("on a desk only the room is kept", () => {
   assert.deepEqual(target.calls.scroll, [{ block: "start", behavior: "smooth" }])
 })
 
+// The history of a conversation scrolls by itself below the fixed head (PR 486): its
+// callers pass `inset: 0`, and the head is not counted a second time. 0 is a value of
+// its own, not "left out".
+test("a scroll area below the head keeps only the room it is told", () => {
+  const target = fakeTarget(documentWith(86))
+  jumpTo(target, { inset: 0 })
+  assert.equal(target.style.scrollMarginTop, `${JUMP_GAP_PX}px`)
+
+  const lower = fakeTarget(documentWith(86))
+  jumpTo(lower, { inset: 20, behavior: "smooth" })
+  assert.equal(lower.style.scrollMarginTop, `${20 + JUMP_GAP_PX}px`)
+  assert.deepEqual(lower.calls.scroll, [{ block: "start", behavior: "smooth" }])
+})
+
 // A head scrolled partly out of the window covers only what is left of it.
 test("a head above the window covers nothing", () => {
   assert.equal(coveredAbove(documentWith(-20)), 0)
