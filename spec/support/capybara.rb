@@ -251,8 +251,10 @@ Capybara::Queries::SelectorQuery.prepend(FoundAgainAsFound)
 # So every click of a Selenium driver, and what clicks for it (check, choose,
 # select), first waits for both. The browser names the transitions itself
 # (document.getAnimations); one that only repaints (a colour, the opacity, a
-# shadow) moves nothing and is not waited for. Turbo marks <html> as busy while
-# a page visit runs. A frame that loads or a form that is being sent is NOT
+# shadow) moves nothing and is not waited for. Whether a page visit runs is asked
+# of Turbo's navigator, not of the aria-busy Turbo puts on <html>: a cancelled
+# visit leaves that attribute behind (Visit#cancel), and every later click waited
+# MAX_VISIT_MS. A frame that loads or a form that is being sent is NOT
 # waited for: examples about a late answer act in that moment on purpose.
 # The waits end after MAX_WAIT_MS and MAX_VISIT_MS whatever runs, and a page that
 # cannot answer (it is navigating) is clicked at once, as before. An element the
@@ -262,7 +264,11 @@ Capybara::Queries::SelectorQuery.prepend(FoundAgainAsFound)
 # Guard: spec/system/click_waits_for_still_layout_spec.rb.
 module ClickWhenStill
   MAX_WAIT_MS = 1000
-  MAX_VISIT_MS = 5000
+  # Both waits together stay below the time a browser lets an async script run:
+  # Capybara gives it default_max_wait_time (5 s, evaluate_async_script), and a
+  # script stopped there is a click without any wait, or an error of
+  # wait_until_at_rest that names no transition.
+  MAX_VISIT_MS = 3500
 
   # Transitions that repaint and move nothing; so does every property whose name
   # ends in "color".
@@ -274,7 +280,10 @@ module ClickWhenStill
     const [paintOnly, maxWaitMs, maxVisitMs, done] = arguments;
     const started = performance.now();
     const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-    const visiting = () => document.documentElement.getAttribute("aria-busy") === "true";
+    const visiting = () => {
+      const visit = window.Turbo?.navigator?.currentVisit;
+      return visit?.state === "started" && !visit.acceptsStreamResponse;
+    };
     const counts = (property) => !paintOnly || (!property.endsWith("color") && !paintOnly.includes(property));
     const moving = () => typeof document.getAnimations !== "function" ? [] : document.getAnimations().filter((animation) =>
       animation instanceof CSSTransition && animation.playState === "running" && counts(animation.transitionProperty));

@@ -2504,9 +2504,10 @@ run. A spec that needs another size still resizes for itself; it no longer has t
   makes every Selenium click (and `check`, `choose`, `select`) wait while
   `document.getAnimations()` names a running CSS transition that moves or resizes something;
   one that only repaints (a colour, the opacity, a shadow) is not waited for, and no wait
-  lasts longer than `MAX_WAIT_MS`. It also waits while a page visit of Turbo runs (`<html>` is
-  `aria-busy`, at most `MAX_VISIT_MS`): the page that shows is about to be replaced, and the
-  click with it. A frame that loads and a form that is being sent are not waited for, because
+  lasts longer than `MAX_WAIT_MS`. It also waits while a page visit of Turbo runs (asked of
+  `Turbo.navigator.currentVisit`, never of `aria-busy` on `<html>`, which a cancelled visit
+  leaves behind; at most `MAX_VISIT_MS`): the page that shows is about to be replaced, and the
+  click with it. Both waits together stay below the 5 s Capybara gives an async script. A frame that loads and a form that is being sent are not waited for, because
   examples about a late answer act in that moment on purpose. About 1.5 ms per click when
   nothing moves. A click needs no `wait_until_still` of its own any more. Not seen: motion a
   script drives, a row a stream inserts above the target. Guard:

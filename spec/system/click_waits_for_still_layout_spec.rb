@@ -110,6 +110,20 @@ RSpec.describe 'A click while the page slides', type: :system do
         expect(page).to have_current_path(new_user_session_path(visit: 'probe'))
       end
 
+      # Turbo cancels a visit without clearing aria-busy on <html> (Visit#cancel): the
+      # attribute stays until the next visit completes, and every click would wait.
+      it 'does not wait for a visit that was cancelled' do
+        start_visit(seconds: 2)
+        cancelled = page.evaluate_script(<<~JS)
+          (() => { Turbo.navigator.currentVisit.cancel(); return performance.now(); })()
+        JS
+        expect(page.evaluate_script('document.documentElement.getAttribute("aria-busy")')).to eq('true')
+        find_field('user[email]').click
+
+        expect(probe['clicks'].size).to eq(1)
+        expect(probe['clicks'].first - cancelled).to be < ClickWhenStill::MAX_WAIT_MS
+      end
+
       it 'does not wait for a transition that only repaints' do
         start_slide(slide_ms: 3000, property: 'background-color')
         find_by_id('click-probe-button').click
@@ -127,5 +141,12 @@ RSpec.describe 'A click while the page slides', type: :system do
         expect(probe['ended']).to be_nil
       end
     end
+  end
+
+  # Capybara lets an async script run for default_max_wait_time. A wait longer than that
+  # is stopped by the browser: the click then goes without waiting for anything, and
+  # wait_until_at_rest fails with a script timeout.
+  it 'ends both waits before the browser stops the script' do
+    expect(ClickWhenStill::MAX_VISIT_MS + ClickWhenStill::MAX_WAIT_MS).to be < Capybara.default_max_wait_time * 1000
   end
 end
