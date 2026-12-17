@@ -30,6 +30,24 @@ RSpec.describe Meetings::SummaryJob, type: :job do
     expect(tenant_seen).to eq(organisation)
   end
 
+  # The summary is written in the language of the person who asked for it, not in the one
+  # the worker happens to run in: the job carries the language of the request.
+  it 'keeps the language of the request that enqueued it' do
+    meeting
+    ActsAsTenant.current_tenant = nil
+    language_seen = nil
+    allow(Meetings::SummaryService).to receive(:call) { language_seen = Lalabase::Llm::Prompts.language }
+
+    payloads = %i[de en].index_with { |language| I18n.with_locale(language) { described_class.new(meeting_id: meeting.id).serialize } }
+    seen = payloads.to_h do |language, payload|
+      other = (%i[de en] - [language]).first
+      I18n.with_locale(other) { ActiveJob::Base.execute(payload) }
+      [language, language_seen]
+    end
+
+    expect(seen).to eq(de: :de, en: :en)
+  end
+
   it 'discards quietly when the meeting no longer exists' do
     ActsAsTenant.current_tenant = nil
     expect(Rails.logger).to receive(:warn).with(/Meetings::SummaryJob discarded/)

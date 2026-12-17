@@ -2,9 +2,9 @@
 
 require 'rails_helper'
 
-# What a model writes for people is English, for everybody. The language is decided here and
-# nowhere else: a feature that read its instructions through I18n.t would answer in the
-# language of whoever asked, or of the job that happened to run.
+# What a model writes for people is written in the language of the person who asked for it.
+# The language is decided here and nowhere else: a feature that named a language of its own
+# would answer a German reader in English, or an English one in German.
 RSpec.describe Lalabase::Llm::Prompts do
   # The instructions whose answer a person reads, and what the sentence needs.
   let(:written_for_people) do
@@ -18,13 +18,25 @@ RSpec.describe Lalabase::Llm::Prompts do
       'ticket_summary.instructions' => [] }
   end
 
-  it 'asks for English, whatever the language of the person or the job' do
+  let(:language_named) { { de: /\b(Deutsch|deutsch)\b/, en: /\bEnglish\b/ } }
+
+  it 'asks for the language of the person who asked, whatever the language of the source' do
     %i[de en].each do |language|
       I18n.with_locale(language) do
         written_for_people.each do |key, values|
-          expect(described_class.text(key, **values.index_with('x'))).to match(/\bEnglish\b/), "#{key} in #{language}"
+          expect(described_class.text(key, **values.index_with('x'))).to match(language_named.fetch(language)), "#{key} in #{language}"
         end
       end
+    end
+  end
+
+  it 'never asks a German reader for English or an English reader for German' do
+    written_for_people.each do |key, values|
+      german = I18n.with_locale(:de) { described_class.text(key, **values.index_with('x')) }
+      english = I18n.with_locale(:en) { described_class.text(key, **values.index_with('x')) }
+
+      expect(german).not_to match(language_named[:en]), key
+      expect(english).not_to match(language_named[:de]), key
     end
   end
 

@@ -168,15 +168,15 @@ RSpec.describe TicketSummaryService do
 
         expect(provider).to have_received(:chat) do |messages:, **|
           prompt = messages.first[:content]
-          expect(prompt).to start_with('We have the following initial statement: ')
+          expect(prompt).to start_with('Wir haben folgende Ausgangsaussage: ')
           expect(prompt).to include('Login ist langsam.')
           expect(prompt).to include("#{user.full_name}: Ursache gefunden: N+1 Query.")
-          expect(prompt).to include("heading 'Modification'")
+          expect(prompt).to include("Überschrift 'Modifikation'")
           # S2 moved the ONLY behavioural provider_option (presence_penalty: 0.6)
           # into the prompt, because a vendor knob works at one provider while a
           # sentence works at all of them. Without this line that trade rests on an
           # unguarded string: deleting it left the whole file green (review to #391).
-          expect(prompt).to include('Avoid duplicate information')
+          expect(prompt).to include('Vermeide doppelte Informationen')
         end
       end
 
