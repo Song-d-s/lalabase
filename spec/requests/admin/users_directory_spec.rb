@@ -164,9 +164,6 @@ RSpec.describe 'Admin::Users directory', :ci_guard, type: :request do
       expect(response.body).not_to include(User::SystemAccount::EMAIL)
       count = page.css('.dir-statistics dl.distribution div').find { |entry| entry.text.include?('Gelöschte Konten') }
       expect(count.at_css('dd').text.strip).to eq('1')
-
-      get admin_dashboard_path
-      expect(page.at_css("a[href='#{admin_users_path}'] p.text-2xl").text).to eq(Admin::User.listed.count.to_s)
     end
 
     it 'asks the database the same number of questions for any number of users' do

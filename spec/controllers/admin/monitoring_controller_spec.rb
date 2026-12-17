@@ -21,8 +21,7 @@ RSpec.describe Admin::MonitoringController, type: :controller do
   end
 
   it 'renders deployment information' do
-    allow_any_instance_of(described_class).to receive(:detect_commit_hash).and_return('abc123')
-    allow_any_instance_of(described_class).to receive(:detect_last_deployed_at).and_return(deploy_time)
+    allow(Lalabase::Deployment).to receive_messages(commit: 'abc123', deployed_at: deploy_time)
 
     get :index
 

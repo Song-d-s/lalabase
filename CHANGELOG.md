@@ -75,6 +75,10 @@ starts (`db:prepare lalabase:data_backfills`). Without Docker, run
 
 ### Changed
 
+- The menu of the admin area is a sidebar beside the page, so the lists get the whole height.
+  On a phone a button opens it as a drawer; the button of the old menu opened nothing there.
+  The dashboard shows the three newest organisations, the three newest users, the five mails
+  sent last and the deployment that runs, instead of repeating the menu as tiles.
 - The users in the admin area have the list of the organisations: search by name or address,
   filters for the state and the organisation, columns to choose, and a panel beside the list
   that switches an account on or off and takes somebody out of an organisation. The list

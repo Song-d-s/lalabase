@@ -2,7 +2,7 @@
   <!-- Header -->
   <div class="bg-white shadow-sm border-b">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="py-6 flex items-center justify-between">
+      <div class="py-6 flex flex-wrap items-center justify-between gap-4">
         <h1 class="text-3xl font-bold text-gray-900"><%= t('views.admin.email_logs.index.title') %></h1>
         <div class="flex gap-4">
           <%= link_to t('views.admin.email_logs.index.export_csv'), export_admin_email_logs_path(params.permit!),
@@ -110,7 +110,7 @@
   <!-- Filters -->
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8">
     <div class="bg-white shadow rounded-lg p-6">
-      <%= form_with url: admin_email_logs_path, method: :get, class: "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5" do |f| %>
+      <%= form_with url: admin_email_logs_path, method: :get, class: "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[repeat(4,minmax(0,1fr))_auto]" do |f| %>
         <div>
           <%= f.label :status, t('views.common.status'), class: "block text-sm font-medium text-gray-700" %>
           <%= f.select :status,
@@ -157,7 +157,7 @@
 
   <!-- Email Logs Table -->
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6">
-    <div class="bg-white shadow overflow-hidden sm:rounded-lg">
+    <div class="bg-white shadow overflow-x-auto sm:rounded-lg">
       <table class="min-w-full divide-y divide-gray-200">
         <thead class="bg-gray-50">
           <tr>

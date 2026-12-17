@@ -256,6 +256,7 @@ jobs:
           spec/jobs/notifications/push_delivery_concurrency_spec.rb
           spec/locales/
           spec/lib/lalabase/admin_extensions_spec.rb
+          spec/lib/lalabase/deployment_spec.rb
           spec/lib/lalabase/release_spec.rb
           spec/lib/lalabase/release_script_spec.rb
           spec/lib/lalabase/leak_guard_spec.rb
@@ -346,6 +347,7 @@ jobs:
           spec/requests/session_handoff_spec.rb
           spec/requests/admin/admin_only_gate_spec.rb
           spec/requests/admin/dashboard_spec.rb
+          spec/requests/admin/navigation_spec.rb
           spec/requests/admin/organisation_settings_spec.rb
           spec/requests/admin/organisations_spec.rb
           spec/requests/admin/prompt_personas_spec.rb
@@ -549,6 +551,7 @@ jobs:
           spec/system/inbox_spec.rb
           spec/system/all_inboxes_spec.rb
           spec/system/admin_organisations_spec.rb
+          spec/system/admin_sidebar_spec.rb
           spec/system/admin_users_spec.rb
           spec/system/all_people_spec.rb
           spec/system/all_people_merge_spec.rb

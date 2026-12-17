@@ -399,4 +399,13 @@ RSpec.describe Admin::Organisation, type: :model do
       expect(admin_org.name).to eq('Regular Org')
     end
   end
+
+  describe '.names_by_id' do
+    it 'names the organisations that are asked for and that exist' do
+      north = described_class.create!(name: 'Werkstatt Nord')
+      described_class.create!(name: 'Atelier Birke')
+
+      expect(described_class.names_by_id([north.id, north.id, nil, SecureRandom.uuid])).to eq(north.id => 'Werkstatt Nord')
+    end
+  end
 end

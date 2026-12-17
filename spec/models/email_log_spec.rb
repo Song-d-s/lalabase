@@ -200,6 +200,19 @@ RSpec.describe EmailLog, type: :model do
       end
     end
 
+    describe '.last_sent' do
+      it 'orders by the moment of sending and leaves out what was never sent' do
+        with_tenant(organisation) do
+          earlier = create_log(sent_at: 2.hours.ago)
+          later = create_log(sent_at: 1.hour.ago)
+          earlier.update_columns(created_at: Time.current + 1.minute)
+          create_log(status: :failed, sent_at: nil)
+
+          expect(described_class.last_sent).to eq([later, earlier])
+        end
+      end
+    end
+
     describe '.for_notification' do
       it 'filters by notification' do
         with_tenant(organisation) do

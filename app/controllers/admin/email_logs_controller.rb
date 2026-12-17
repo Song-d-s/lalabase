@@ -161,10 +161,9 @@ module Admin
     # Resolve organisation names for a set of logs in ONE query. belongs_to
     # :organisation degrades to per-row lazy loads under the admin without-tenant
     # stack (acts_as_tenant defeats includes(:organisation)), so both the index
-    # table and the CSV export look names up explicitly. Kept here so that
-    # workaround lives in a single place.
+    # table and the CSV export look names up explicitly.
     def organisation_names_for(logs)
-      Organisation.where(id: logs.map(&:organisation_id).uniq).pluck(:id, :name).to_h
+      Admin::Organisation.names_by_id(logs.map(&:organisation_id))
     end
 
     def apply_status_filter(scope)

@@ -51,14 +51,6 @@ RSpec.describe 'Admin area without operator extensions', type: :request do
       let(:path) { admin_dashboard_path }
 
       it_behaves_like 'a page without a trace of the console'
-
-      it 'lays its own three tiles out in three columns, not four with a hole' do
-        get path
-
-        management = response.body[%r{#{Regexp.escape(I18n.t('admin.dashboard.group_management'))}.*?</section>}m]
-        expect(management).to include('lg:grid-cols-3')
-        expect(management).not_to include('lg:grid-cols-4')
-      end
     end
 
     describe 'organisation page' do
