@@ -222,6 +222,7 @@ else
   pin 'controllers/detail_settings_modal_controller', to: 'controllers/detail_settings_modal_controller.js'
   pin 'controllers/details_autoclose_controller', to: 'controllers/details_autoclose_controller.js'
   pin 'controllers/dropdown_controller', to: 'controllers/dropdown_controller.js'
+  pin 'controllers/explainer_lane_controller', to: 'controllers/explainer_lane_controller.js'
   pin 'controllers/file_upload_controller', to: 'controllers/file_upload_controller.js'
   pin 'controllers/filter_bar_controller', to: 'controllers/filter_bar_controller.js'
   pin 'controllers/filter_menu_search_controller', to: 'controllers/filter_menu_search_controller.js'

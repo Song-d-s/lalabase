@@ -99,6 +99,13 @@ starts (`db:prepare lalabase:data_backfills`). Without Docker, run
   person can go on for up to 7 days, because the app also works without a network, and with
   a network it usually ends sooner. It also says that a seat and a subscription of one's own
   from Apple are paid for twice, and that only that person can cancel the subscription.
+- The API tokens of an account are a table like the other lists: scope, state, end and last
+  use of a token stand under heads of their own, and renaming and revoking are behind
+  "···". What tokens are for is explained in a lane beside the list. Whoever closes it
+  does not see it again until they open it with the "?" of the page.
+- Every page stands on the background of the lists, and the sidebar alone on its own tone.
+  The overview, the choice of an organisation, "Mein Konto", the help, and the dashboard and
+  settings of a project had the tone of the sidebar.
 
 ### Fixed
 

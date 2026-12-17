@@ -39,6 +39,7 @@ RSpec.describe User::PreferencesForm, type: :model do
       :description_collapse,
       :meeting_detection_mode,
       :name_display,
+      :token_explainer,
       date_display: [
         :global_format,
         :custom_format,

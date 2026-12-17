@@ -7,6 +7,8 @@
 <% field_class = 'block w-full rounded border border-cream-300 bg-surface-raised px-3 py-2 text-sm text-body focus:outline-none focus:border-ink focus:ring-1 focus:ring-ink transition-all' %>
 <% label_class = 'mb-1 block text-sm font-medium text-cream-700' %>
 <% hint_class = 'mt-1 block text-xs text-muted' %>
+<%# The round sibling of the tick (NeoCheckboxComponent::TICK_CLASSES): same size, edge, ink and focus ring. %>
+<% radio_class = 'h-4 w-4 border-2 border-cream-400 text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-0' %>
 <% section_title_class = 'text-base font-semibold text-heading' %>
 <div>
   <%= render 'head', page: t('views.users.personal_access_tokens.new.title') %>
@@ -39,16 +41,13 @@
             </p>
           </div>
 
-          <div>
-            <label class="flex items-start gap-2 cursor-pointer">
-              <%= form.check_box :read_only,
-                    class: "mt-0.5 h-5 w-5 rounded border border-cream-300" %>
-              <span>
-                <span class="block text-sm font-medium text-heading"><%= t('views.users.personal_access_tokens.new.read_only_label') %></span>
-                <span class="<%= hint_class %>"><%= t('views.users.personal_access_tokens.new.read_only_help') %></span>
-              </span>
-            </label>
-          </div>
+          <%= render NeoCheckboxComponent.new(
+                name: 'personal_access_token[read_only]',
+                id: 'personal_access_token_read_only',
+                label: t('views.users.personal_access_tokens.new.read_only_label'),
+                description: t('views.users.personal_access_tokens.new.read_only_help'),
+                checked: @token.read_only?
+              ) %>
 
           <div>
             <label class="<%= label_class %>" for="pat_expires_preset">
@@ -101,7 +100,7 @@
                      <%= 'checked' unless @organisation_mode == 'all' %>
                      data-action="change->neo-personal-access-token-form#toggleOrganisationMode"
                      data-neo-personal-access-token-form-target="organisationMode"
-                     class="border border-cream-300">
+                     class="<%= radio_class %>">
               <span class="text-sm font-medium text-heading"><%= t('views.users.personal_access_tokens.new.org_mode_selected') %></span>
             </label>
             <label class="flex items-center gap-2 cursor-pointer">
@@ -112,7 +111,7 @@
                      aria-describedby="pat-org-mode-all-hint"
                      data-action="change->neo-personal-access-token-form#toggleOrganisationMode"
                      data-neo-personal-access-token-form-target="organisationMode"
-                     class="border border-cream-300">
+                     class="<%= radio_class %>">
               <span class="text-sm font-medium text-heading"><%= t('views.users.personal_access_tokens.new.org_mode_all') %></span>
             </label>
             <p id="pat-org-mode-all-hint" class="ml-6 text-xs text-muted">
@@ -131,11 +130,11 @@
                          value="<%= org.id %>"
                          data-action="change->neo-personal-access-token-form#toggleOrg"
                          data-neo-personal-access-token-form-target="orgCheckbox"
-                         class="h-5 w-5 rounded border border-cream-300">
+                         class="<%= NeoCheckboxComponent::TICK_CLASSES %>">
                   <span class="text-sm font-medium text-heading"><%= org.name %></span>
                 </label>
 
-                <div class="hidden ml-7 mt-3 space-y-2"
+                <div class="hidden ml-6 mt-3 space-y-2"
                      data-neo-personal-access-token-form-target="projectScopeWrapper">
                   <div class="flex flex-col gap-1">
                     <label class="flex items-center gap-2 text-sm text-body">
@@ -144,7 +143,7 @@
                              value="all"
                              checked
                              data-action="change->neo-personal-access-token-form#toggleProjectMode"
-                             class="border border-cream-300">
+                             class="<%= radio_class %>">
                       <%= t('views.users.personal_access_tokens.new.project_all') %>
                     </label>
                     <label class="flex items-center gap-2 text-sm text-body">
@@ -152,7 +151,7 @@
                              name="personal_access_token[project_mode][<%= org.id %>]"
                              value="selected"
                              data-action="change->neo-personal-access-token-form#toggleProjectMode"
-                             class="border border-cream-300">
+                             class="<%= radio_class %>">
                       <%= t('views.users.personal_access_tokens.new.project_selected') %>
                     </label>
                   </div>
@@ -164,7 +163,7 @@
                         <input type="checkbox"
                                name="personal_access_token[project_ids][<%= org.id %>][]"
                                value="<%= project.id %>"
-                               class="h-4 w-4 rounded border border-cream-300">
+                               class="<%= NeoCheckboxComponent::TICK_CLASSES %>">
                         <%= project.name %>
                       </label>
                     <% end %>

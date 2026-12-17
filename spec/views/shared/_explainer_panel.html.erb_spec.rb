@@ -17,11 +17,12 @@ RSpec.describe 'shared/_explainer_panel', type: :view do
       views.organisations.tickets.tickets_results.explainer
       views.organisations.time_sessions.index_table.explainer
       views.organisations.meetings.index.explainer
+      views.users.personal_access_tokens.index.explainer
     ]
   end
 
-  def render_panel(i18n_scope:, points:)
-    render partial: 'shared/explainer_panel', locals: { i18n_scope: i18n_scope, points: points }
+  def render_panel(**locals)
+    render partial: 'shared/explainer_panel', locals: locals
     Nokogiri::HTML.fragment(rendered)
   end
 
@@ -44,6 +45,16 @@ RSpec.describe 'shared/_explainer_panel', type: :view do
     expect(doc.css('div.bg-cream-100')).to be_empty
     expect(doc.css('p.italic')).to be_empty
     expect(doc.css('ul li').size).to eq(2)
+  end
+
+  # A number of a model (the days of a token) reaches the text of its point.
+  it 'fills the placeholders of a point from values' do
+    doc = render_panel(i18n_scope: 'views.users.personal_access_tokens.index.explainer',
+                       points: { devices: 'phone' }, values: { days: 41 })
+
+    expect(doc.at_css('[data-explainer-point="devices"]').text.squish)
+      .to eq(I18n.t('views.users.personal_access_tokens.index.explainer.point_devices', days: 41))
+    expect(doc.text).to include('41')
   end
 
   it 'keeps DE and EN explainer keys in sync for every adopting area' do

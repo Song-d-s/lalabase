@@ -60,16 +60,20 @@ en:
           subtitle: Only needed to connect external programs like Claude Code. For normal use you need no token.
           new_button: Create token
           empty: You have no tokens yet.
+          empty_hint: Create your first one with the plus at the top right.
+          col_name: Name
           col_scope: Scope
-          col_created: Created
+          col_status: Status
           col_expires: Expires
           col_last_used: Last used
+          created_on: created %{date}
+          never_used: never
           status_active: Active
           status_expired: Expired
           status_revoked: Revoked
           kind_app_session: App
           expires_after_last_use: "%{days} days after the last use"
-          ends_at: Ends at the latest
+          ends_at: by %{date} at the latest
           scope_all_projects: All projects
           scope_all_organisations: All organisations (including future ones)
           scope_n_projects:
@@ -77,6 +81,8 @@ en:
             one: 1 project
             other: "%{count} projects"
           scope_unknown_org: Unknown organisation
+          more_actions: More actions for “%{name}”
+          close_explainer: Close the explanation
           edit: Rename
           revoke: Revoke
           revoke_confirm: Really revoke this token? This action cannot be undone.
@@ -124,7 +130,7 @@ en:
           cancel: Cancel
         edit:
           title: Rename token
-          hint: Only the name is editable. To change scope or expiry, revoke the token and create a new one.
+          hint: The name and read-only access can be changed. To change scope or expiry, revoke the token and create a new one.
           submit: Save
         update:
           success: Token updated.

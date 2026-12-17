@@ -8,7 +8,8 @@ require 'rails_helper'
 # and the submit buttons were built by hand. What the pages DO is held by
 # personal_access_tokens_spec.rb; this file holds how they are put together, where a
 # guard cannot see it: one head for the area, the crumb line on the pages below the
-# list, flat rows, one main action per page.
+# list, flat rows, one main action per page. Since 2026-12-17 the list is the table of the
+# other lists: heads that name the dates, the rarer actions behind "···".
 RSpec.describe 'API token pages', type: :request do
   let(:organisation) { create(:organisation) }
   let(:user) { create(:user) }
@@ -50,6 +51,15 @@ RSpec.describe 'API token pages', type: :request do
     expect(node.to_html).not_to include('shadow-[')
   end
 
+  # The rows of the list, by the name of the token.
+  def rows
+    doc.css('main [data-token-list] [data-token-row]').index_by { |tr| tr.at_css('[data-token-name]').text.squish }
+  end
+
+  def row(name) = rows.fetch(name)
+
+  def expiry(name) = row(name).at_css('[data-token-expiry]')
+
   def main_actions
     doc.css('main a, main button').select { |control| control['class'].to_s.include?('shadow-press') }
   end
@@ -70,12 +80,30 @@ RSpec.describe 'API token pages', type: :request do
     # Three tokens on purpose: the scope line read the organisations once per token
     # until 2026-11-12, which a list of one cannot show (Prosopite fails this example).
     it 'shows the tokens as flat rows of one list, each with its state' do
-      rows = doc.css('main [data-token-list] > li')
-
-      expect(rows.size).to eq(3)
       expect_flat(doc.at_css('main [data-token-list]'))
-      states = rows.to_h { |row| [row.at_css('h2').text.squish, row.at_css('[data-token-state]')['data-token-state']] }
-      expect(states).to eq('Aktiver Token' => 'active', 'Alter Token' => 'expired', 'Widerrufener Token' => 'revoked')
+      expect(rows.transform_values { |tr| tr.at_css('[data-token-state]')['data-token-state'] })
+        .to eq('Aktiver Token' => 'active', 'Alter Token' => 'expired', 'Widerrufener Token' => 'revoked')
+    end
+
+    it 'is a table whose heads name every column, the dates too' do
+      heads = doc.css('main table.list-table[data-token-list] > thead th.column-head')
+
+      expect(heads.map { |head| head.text.squish })
+        .to eq([*%w[name scope status expires last_used].map { |column| key("index.col_#{column}") }, I18n.t('views.common.actions')])
+      expect(rows.values.map { |tr| tr.css('> td').size }.uniq).to eq([heads.size])
+      expect(doc.at_css('main .list-ruling')).to be_present
+    end
+
+    it 'says when a token was made, when it ends and when it was last used' do
+      active.update_columns(last_used_at: 3.days.ago)
+      get users_personal_access_tokens_path
+
+      ago = I18n.t('views.common.relative_time_ago', time: ActionController::Base.helpers.time_ago_in_words(3.days.ago))
+      expect(row('Aktiver Token').at_css('td').text.squish)
+        .to include(I18n.t('views.users.personal_access_tokens.index.created_on', date: I18n.l(active.created_at.to_date)))
+      expect(expiry('Aktiver Token').text.squish).to eq(I18n.l(active.expires_at.to_date))
+      expect(row('Aktiver Token').at_css('td.token-list__used').text.squish).to eq(ago)
+      expect(row('Alter Token').at_css('td.token-list__used').text.squish).to eq(key('index.never_used'))
     end
 
     it 'offers rename and revoke only for a token that still works' do
@@ -84,14 +112,60 @@ RSpec.describe 'API token pages', type: :request do
       expect(links).to contain_exactly(edit_users_personal_access_token_path(active),
                                        users_personal_access_token_path(active))
     end
+
+    # Revoking cannot be undone: it asks first, and it is the last, red row of the menu.
+    it 'keeps both behind "···", named by the token, and asks before it revokes' do
+      menu = row('Aktiver Token').at_css('details.more-menu')
+      revoke = menu.css('.more-menu__items a').last
+
+      expect(menu.at_css('summary')['aria-label'])
+        .to eq(I18n.t('views.users.personal_access_tokens.index.more_actions', name: 'Aktiver Token'))
+      expect(menu.css('.more-menu__items a').map { |link| link.text.squish }).to eq([key('index.edit'), key('index.revoke')])
+      expect(revoke['class']).to eq('more-menu__danger')
+      expect(revoke.to_h).to include('data-turbo-method' => 'delete', 'data-turbo-confirm' => key('index.revoke_confirm'))
+      expect(doc.css('main [data-token-list] details.more-menu').size).to eq(1)
+    end
   end
 
   it 'says so, in a quiet frame, when there is no token yet' do
     get users_personal_access_tokens_path
 
     expect(doc.at_css('main [data-token-list]')).to be_nil
-    expect(doc.at_css('main').text).to include(key('index.empty'))
+    expect(doc.at_css('main').text).to include(key('index.empty'), key('index.empty_hint'))
     expect_flat
+  end
+
+  # The lane that explains the page is drawn as the person left it; opening and closing it
+  # is the browser's half (spec/system/personal_access_token_list_spec.rb).
+  describe 'the explainer' do
+    def drawn_open
+      get users_personal_access_tokens_path
+      trigger = doc.at_css('main [data-explainer-lane-target="trigger"]')
+      expect(trigger['aria-controls']).to eq(doc.at_css('main .token-page__explainer')['id'])
+      [doc.at_css('main [data-controller="explainer-lane"]')['data-explainer-lane-open-value'], trigger['aria-expanded']]
+    end
+
+    it 'is open until the person closes it, with tokens and without' do
+      expect(drawn_open).to eq(%w[true true])
+      create(:personal_access_token, user: user, organisations: [organisation])
+      expect(drawn_open).to eq(%w[true true])
+    end
+
+    it 'stays as the person left it, for that person alone' do
+      patch user_preferences_path, params: { preferences: { token_explainer: 'closed' } }, as: :json
+      expect(response.parsed_body).to include('success' => true)
+      expect(drawn_open).to eq(%w[false false])
+
+      patch user_preferences_path, params: { preferences: { token_explainer: 'open' } }, as: :json
+      expect(drawn_open).to eq(%w[true true])
+      expect(create(:user).preference_store).to be_token_explainer_open
+    end
+
+    it 'keeps no state it does not know' do
+      patch user_preferences_path, params: { preferences: { token_explainer: 'gone' } }, as: :json
+
+      expect(user.reload.preferences).not_to have_key('token_explainer')
+    end
   end
 
   describe 'the form for a new token' do
@@ -120,7 +194,7 @@ RSpec.describe 'API token pages', type: :request do
     it 'is flat, with the submit as its one main action, and says what a rename cannot change' do
       expect_flat
       expect(main_actions.map { |action| action.text.squish }).to eq([key('edit.submit')])
-      expect(doc.at_css('main dl').text).to include(organisation.name, I18n.l(token.expires_at, format: :short))
+      expect(doc.at_css('main dl').text).to include(organisation.name, I18n.l(token.expires_at.to_date))
     end
   end
 
@@ -156,8 +230,8 @@ RSpec.describe 'API token pages', type: :request do
     let!(:personal) { create(:personal_access_token, user: user, organisations: [organisation], name: 'Mein Token') }
     let!(:device) { create(:personal_access_token, :app_session, user: user, name: 'iPhone') }
 
-    def row(name)
-      doc.css('main [data-token-list] > li').find { |li| li.at_css('h2').text.squish == name }
+    def ends_at(token)
+      I18n.t('views.users.personal_access_tokens.index.ends_at', date: I18n.l(token.ends_at.to_date))
     end
 
     it 'is marked as an app in the list, a personal token is not' do
@@ -172,11 +246,11 @@ RSpec.describe 'API token pages', type: :request do
       get users_personal_access_tokens_path
 
       days = PersonalAccessToken::MAX_LIFETIME.in_days.to_i
-      expect(row('iPhone').at_css('[data-token-expiry="sliding"]').text.squish)
-        .to include(I18n.t('views.users.personal_access_tokens.index.expires_after_last_use', days: days))
-      expect(row('iPhone').text).to include(key('index.ends_at'), I18n.l(device.ends_at.to_date))
-      expect(row('Mein Token').at_css('[data-token-expiry="sliding"]')).to be_nil
-      expect(row('Mein Token').text).to include(I18n.l(personal.expires_at, format: :short))
+      rule = I18n.t('views.users.personal_access_tokens.index.expires_after_last_use', days: days)
+      expect(expiry('iPhone')['data-token-expiry']).to eq('sliding')
+      expect(expiry('iPhone').text.squish).to eq("#{rule}, #{ends_at(device)}")
+      expect(expiry('Mein Token')['data-token-expiry']).to eq('fixed')
+      expect(expiry('Mein Token').text.squish).to eq(I18n.l(personal.expires_at.to_date))
       expect(doc.at_css('main [data-explainer-point="devices"]').text.squish)
         .to eq(I18n.t('views.users.personal_access_tokens.index.explainer.point_devices', days: days))
     end
@@ -191,13 +265,13 @@ RSpec.describe 'API token pages', type: :request do
 
       [expired, revoked].each do |token|
         expect(row(token.name).at_css('[data-token-kind="app_session"]')).to be_present
-        expect(row(token.name).at_css('[data-token-expiry="sliding"]')).to be_nil
-        expect(row(token.name).text).to include(I18n.l(token.expires_at, format: :short))
-        expect(row(token.name).text).not_to include(key('index.ends_at'))
+        expect(expiry(token.name)['data-token-expiry']).to eq('fixed')
+        expect(expiry(token.name).text.squish).to eq(I18n.l(token.expires_at.to_date))
+        expect(row(token.name).text).not_to include(ends_at(token))
       end
       # The control: the live device beside them keeps its rule.
-      expect(row('iPhone').at_css('[data-token-expiry="sliding"]')).to be_present
-      expect(row('iPhone').text).to include(key('index.ends_at'))
+      expect(expiry('iPhone')['data-token-expiry']).to eq('sliding')
+      expect(expiry('iPhone').text).to include(ends_at(device))
     end
 
     # Nobody makes a device on the token page, and no form turns a token into one:

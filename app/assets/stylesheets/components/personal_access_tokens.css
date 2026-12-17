@@ -1,0 +1,101 @@
+/* The API tokens ("Mein Konto"): the list, and the lane that explains the page. Both ask
+   their own width, not the window's, so an open assistant panel counts as well. Height,
+   lines and ruling of the table come from .list-table and .list-ruling (layout.css). */
+.token-page {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  container-type: inline-size;
+}
+/* The page ends with the lane, also without a ruled list (layout.css does it for those). */
+main:has(.token-page) > div { margin-bottom: 0; }
+/* Narrow: the explainer stands above the list, where the "?" that opens it is. */
+.token-page__columns {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+}
+.token-page__explainer { margin-bottom: 1.5rem; }
+.token-page__columns[data-explainer-lane-open-value="false"] .token-page__explainer { display: none; }
+.token-list {
+  container-type: inline-size;
+  min-width: 0;
+}
+.token-list :is(th, td) {
+  padding-inline: var(--row-inset);
+  line-height: 1.25rem;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+/* Room above and below a cell of several lines; .list-table takes it away. */
+.token-list .list-table td { padding-block: 0.5rem; }
+.token-list__scope { width: 22%; }
+.token-list__status { width: 7.25rem; }
+.token-list__expires { width: 14rem; }
+.token-list__used { width: 10.5rem; }
+.token-list__menu { width: 3.25rem; }
+
+/* What a narrow list takes out of its columns stands under the name: first the scope,
+   on a phone the two dates as well. */
+.token-list__under-name > * { display: none; }
+@container (max-width: 62rem) {
+  .token-list__scope { display: none; }
+  .token-list__expires { width: 11.5rem; }
+  .token-list__under-name > .token-list__scope-line { display: block; }
+}
+@container (max-width: 44rem) {
+  .token-list :is(.token-list__expires, .token-list__used) { display: none; }
+  .token-list__under-name > * { display: block; }
+}
+
+/* Wide: a lane like the others, white to the end of the window, with its own scroll. Shut,
+   it keeps its track at zero, so it slides. */
+@container (min-width: 43rem) {
+  .token-page__columns {
+    --explainer-width: 19rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--explainer-width);
+    grid-template-rows: auto 1fr;
+    column-gap: var(--lane-gap);
+    transition: grid-template-columns 0.25s ease, column-gap 0.25s ease;
+  }
+  .token-page__head { grid-area: 1 / 1; }
+  .token-list { grid-area: 2 / 1; }
+  .token-page__explainer {
+    grid-area: 1 / 2 / -1;
+    position: sticky;
+    top: 0;
+    align-self: start;
+    height: calc(100dvh - 1rem);
+    margin-block: -1rem 0;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--cream-400)) transparent;
+    border-inline-start: 1px solid rgb(var(--cream-200));
+    background: rgb(var(--white));
+    transition: visibility 0.25s;
+  }
+  /* As wide as the open lane, also while it slides: the text does not wrap anew. */
+  .token-page__explainer > aside {
+    width: calc(var(--explainer-width) - 1px);
+    height: auto;
+    border: 0;
+    border-radius: 0;
+  }
+  .token-page__columns[data-explainer-lane-open-value="false"] {
+    grid-template-columns: minmax(0, 1fr) 0;
+    column-gap: 0;
+  }
+  .token-page__columns[data-explainer-lane-open-value="false"] .token-page__explainer {
+    display: block;
+    border-inline-start-width: 0;
+    visibility: hidden;
+  }
+}
+@container (min-width: 60rem) {
+  .token-page__columns { --explainer-width: 22.5rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .token-page__columns, .token-page__explainer { transition: none; }
+}

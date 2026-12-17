@@ -143,6 +143,17 @@ class User < ApplicationRecord
       description_collapse_preference != 'unset'
     end
 
+    # === Explainer beside the API tokens ===
+
+    # What the reader left it at: open until it is closed, and then as it was left, by its
+    # own cross or by the "?" of the page's head (explainer_lane_controller.js).
+    TOKEN_EXPLAINER_STATES = %w[open closed].freeze
+
+    # Anything but a stored "closed" reads as open.
+    def token_explainer_open?
+      get('token_explainer') != 'closed'
+    end
+
     # === Meeting participant detection mode (Gespräche Slice 5) ===
 
     # Allowed values for the detection mode. 'offline' (default) = only the

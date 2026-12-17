@@ -21,7 +21,8 @@ class UserPreferencesController < ApplicationController
 
   # PATCH /user_preferences
   # Answers a form with a redirect to the section's anchor, and a script (the page's
-  # autosave, the pagination's page size, the ticket's collapse choice) with JSON:
+  # autosave, the pagination's page size, the ticket's collapse choice, the explainer beside
+  # the API tokens) with JSON:
   # `success`, on success `items_per_page` and `reload` (true when the page the reader
   # looks at is stale now: another language, another session length in the layout).
   def update
@@ -179,6 +180,7 @@ class UserPreferencesController < ApplicationController
       :description_collapse,
       :meeting_detection_mode,
       :name_display,
+      :token_explainer,
       date_display: [
         :global_format,
         :custom_format,
@@ -218,6 +220,7 @@ class UserPreferencesController < ApplicationController
   WHITELISTED_PREFERENCES = {
     description_collapse: User::PreferenceStore::DESCRIPTION_COLLAPSE_VALUES,
     meeting_detection_mode: User::PreferenceStore::MEETING_DETECTION_MODES,
-    name_display: User::PreferenceStore::NAME_DISPLAY_MODES
+    name_display: User::PreferenceStore::NAME_DISPLAY_MODES,
+    token_explainer: User::PreferenceStore::TOKEN_EXPLAINER_STATES
   }.freeze
 end
