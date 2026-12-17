@@ -78,17 +78,16 @@ class RemoveMembershipService
 
   # The id of an operator is no user id, so it travels under its own name.
   def broadcast_membership_removal_event
-    acting_party = operator? ? :beuser_id : :admin_id
-    # Broadcasting through ActiveSupport::Notifications
+    acting_key, acting_role = operator? ? %i[beuser_id operator] : %i[admin_id admin]
     ActiveSupport::Notifications.instrument('membership.removed', {
                                               user_id: target_user.id,
                                               organisation_id: organisation.id,
-                                              acting_party => admin.id,
+                                              acting_key => admin.id,
                                               deletion_recommended: target_user.deletion_recommended?,
                                               removed_at: Time.current
                                             })
 
     Rails.logger.info "Membership removal event: User #{target_user.id} removed from organisation #{organisation.id} " \
-                      "by #{operator? ? 'operator' : 'admin'} #{admin.id}"
+                      "by #{acting_role} #{admin.id}"
   end
 end
