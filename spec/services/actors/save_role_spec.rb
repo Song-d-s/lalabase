@@ -109,6 +109,41 @@ RSpec.describe Actors::SaveRole, type: :service do
       expect(organisation.roles.where(title: Role::ACCOUNT_ADMIN_TITLE)).not_to exist
     end
 
+    it 'refuses to rename the account admin role and puts its title back in memory' do
+      admin_role = current_user.memberships.sole.role
+
+      result = described_class.call(role: admin_role, role_params: { title: 'Renamed' }, permissions: {},
+                                    current_user: current_user)
+
+      expect(result).not_to be_success
+      expect(result.errors).to eq([I18n.t('flash.roles.account_admin_no_change')])
+      expect(admin_role.title).to eq(Role::ACCOUNT_ADMIN_TITLE)
+      expect(admin_role.reload.title).to eq(Role::ACCOUNT_ADMIN_TITLE)
+    end
+
+    it 'refuses the guest role as the default and keeps the previous default' do
+      previous = create(:role, organisation: organisation, is_default: true)
+      guest = Role.guest_for(organisation)
+
+      result = described_class.call(role: guest, role_params: {}, permissions: {}, current_user: current_user,
+                                    make_default: true)
+
+      expect(result.errors).to eq([I18n.t('flash.roles.guest_no_default')])
+      expect(guest.reload.is_default).to be(false)
+      expect(previous.reload.is_default).to be(true)
+    end
+
+    it 'leaves the default alone without make_default' do
+      previous = create(:role, organisation: organisation, is_default: true)
+
+      result = described_class.call(role: role, role_params: { title: 'Renamed' }, permissions: {},
+                                    current_user: current_user)
+
+      expect(result).to be_success
+      expect(role.reload.is_default).to be(false)
+      expect(previous.reload.is_default).to be(true)
+    end
+
     it 'rolls the role rename back when a permission is invalid (atomic)' do
       result = described_class.call(
         role: role,
