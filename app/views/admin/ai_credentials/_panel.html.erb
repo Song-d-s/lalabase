@@ -2,7 +2,7 @@
 <% scope = 'admin.ai_credentials.panel' %>
 <% kept_for = ai_credential_kept_for(credential, references) %>
 <%= render layout: 'admin/directory/panel_frame', locals: {
-      id: credential.id, name: credential.display_name.presence || credential.name, back: admin_ai_credentials_path,
+      id: credential.id, name: credential.display_label, back: admin_ai_credentials_path,
       meta: [credential.provider_display_name, (credential.name if credential.display_name.present?)].compact.join(' · ')
     } do %>
   <div id="dir-scroll">

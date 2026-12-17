@@ -172,7 +172,7 @@ RSpec.describe Lalabase::Llm::UsageTracking do
         call_type: 'chat_streaming', action: 'chat_message'
       )
 
-      # provider column = ROUTING KEY, so Admin::AiUsage.by_provider('openai_compatible') still matches it.
+      # provider column = ROUTING KEY, so the usage per provider still counts it under 'openai_compatible'.
       expect(usage.provider).to eq('openai_compatible')
       # ...and the effective display name is preserved for provenance in metadata.
       expect(usage.metadata['effective_provider']).to eq('Mistral EU')

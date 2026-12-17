@@ -113,12 +113,12 @@ module Admin
     end
 
     def ai_credential_costs(credential, usage)
-      cost = usage[:cost_cents].to_f
+      cost = usage[:cost_cents]
       {
         ai_credential_column_label(:billing) => ai_credential_billing(credential),
         t('admin.ai_credentials.panel.prices') => safe_join(ai_credential_prices(credential), tag.br),
         ai_credential_column_label(:usage) => ai_credential_usage(usage) || t('admin.ai_credentials.panel.unused'),
-        t('admin.ai_credentials.panel.costs') => (number_to_currency(cost / 100, unit: '€') if cost.positive?)
+        t('admin.ai_credentials.panel.costs') => (format_price_cents(cost) if cost.to_f.positive?)
       }
     end
 

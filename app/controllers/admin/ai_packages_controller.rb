@@ -30,7 +30,9 @@ module Admin
 
     # What the list shows beside a row. The availability of the models stays on the
     # page of the package (#show).
-    def panel; end
+    def panel
+      render layout: !turbo_frame_request?
+    end
 
     def new
       @ai_package = AiPackage.new

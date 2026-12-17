@@ -45,6 +45,7 @@ module Admin
     def panel
       @package_references = package_references
       @usage = usage_30d_by_credential([@ai_credential.id]).fetch(@ai_credential.id)
+      render layout: !turbo_frame_request?
     end
 
     def new

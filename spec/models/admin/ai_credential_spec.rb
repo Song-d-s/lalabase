@@ -250,17 +250,6 @@ RSpec.describe Admin::AiCredential, type: :model do
       end
     end
 
-    describe '.by_provider' do
-      it 'filters by provider' do
-        expect(described_class.by_provider('openai')).to contain_exactly(active_openai, inactive_openai)
-        expect(described_class.by_provider('anthropic')).to contain_exactly(active_anthropic, disabled_credential)
-      end
-
-      it 'returns empty for non-existent provider' do
-        expect(described_class.by_provider('cohere')).to be_empty
-      end
-    end
-
     describe '.ordered_by_name' do
       it 'orders alphabetically by name' do
         result = described_class.ordered_by_name

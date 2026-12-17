@@ -24,8 +24,7 @@ module Admin
     end
 
     def deleted_user_statistics(stats)
-      %i[deleted_today deleted_this_week deleted_this_month backend_deletions selfservice_deletions]
-        .map { |key| [t("admin.deleted_users.statistics.#{key}"), stats[key]] }
+      stats.map { |key, count| [t("admin.deleted_users.statistics.#{key}"), count] }
     end
   end
 end

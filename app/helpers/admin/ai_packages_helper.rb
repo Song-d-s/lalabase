@@ -4,7 +4,7 @@ module Admin
   # The list of the AI packages and the panel that shows one.
   module AiPackagesHelper
     COLUMNS = %i[name jurisdiction tiers status position].freeze
-    # What the page of a package says as well (admin/ai_packages/_published_badge).
+    # The page of a package says the same (admin/ai_packages/_published_badge).
     STATES = { published: :published_yes, unpublished: :published_no }.freeze
 
     def ai_package_columns

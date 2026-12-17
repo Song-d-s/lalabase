@@ -65,7 +65,6 @@ module Admin
 
     # Scopes for admin filtering and statistics
     scope :recent, ->(days = 30) { where('used_at >= ?', days.days.ago) }
-    scope :by_provider, ->(provider) { where(provider: provider) }
 
     # Admin-specific helper methods
     def cost_in_euros

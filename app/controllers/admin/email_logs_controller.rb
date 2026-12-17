@@ -106,7 +106,7 @@ module Admin
     around_action :without_tenant
 
     before_action :set_email_log, only: %i[show resend]
-    before_action :limit_date_range, only: %i[index export]
+    before_action :read_narrowing, only: %i[index export]
 
     def without_tenant(&block)
       ActsAsTenant.without_tenant(&block)
@@ -122,7 +122,6 @@ module Admin
       # #organisation_names_for -- includes(:organisation) N+1s under this stack).
       @organisation_names = organisation_names_for(@email_logs)
 
-      @narrowed_by = narrowed_by
       @stats = calculate_dashboard_stats
 
       respond_to do |format|
@@ -142,7 +141,6 @@ module Admin
       # stack, acts_as_tenant degrades the :organisation eager-load to per-row
       # lazy loads (N+1). Organisation names are resolved via @organisation_names.
       scope = EmailLog.unscoped
-                      .includes(:notification)
 
       # Apply filters with whitelist validation
       scope = apply_status_filter(scope)
@@ -161,14 +159,20 @@ module Admin
     end
 
     # What the address narrows the list to, as it was understood: a value nobody
-    # can filter by is none.
-    def narrowed_by
-      {
+    # can filter by is none. A range longer than MAX_DATE_RANGE_DAYS starts that
+    # many days back.
+    def read_narrowing
+      @narrowed_by = {
         status: params[:status].presence_in(EmailLog.statuses.keys),
         date_from: date_param(:date_from),
         date_to: date_param(:date_to),
         search: (params[:search].strip[0...MAX_SEARCH_LENGTH].presence if params[:search].is_a?(String))
       }
+      from, to = @narrowed_by.values_at(:date_from, :date_to)
+      return unless from && to && (to - from).to_i > MAX_DATE_RANGE_DAYS
+
+      flash.now[:warning] = t('flash.admin.email_logs.date_range_limited', days: MAX_DATE_RANGE_DAYS)
+      @narrowed_by[:date_from] = MAX_DATE_RANGE_DAYS.days.ago.to_date
     end
 
     def date_param(key)
@@ -178,7 +182,7 @@ module Admin
     end
 
     def apply_status_filter(scope)
-      status = narrowed_by[:status]
+      status = @narrowed_by[:status]
       status ? scope.where(status: status) : scope
     end
 
@@ -192,14 +196,14 @@ module Admin
 
     # No further back than MAX_DATE_RANGE_DAYS and not into the future.
     def apply_date_filters(scope)
-      from, to = narrowed_by.values_at(:date_from, :date_to)
+      from, to = @narrowed_by.values_at(:date_from, :date_to)
       scope = scope.where('email_logs.created_at >= ?', [from.beginning_of_day, MAX_DATE_RANGE_DAYS.days.ago].max) if from
       scope = scope.where('email_logs.created_at <= ?', [to.end_of_day, Time.current].min) if to
       scope
     end
 
     def apply_search_filter(scope)
-      search = narrowed_by[:search]
+      search = @narrowed_by[:search]
       return scope unless search
 
       scope.where('recipient_email ILIKE ?', "%#{ActiveRecord::Base.sanitize_sql_like(search)}%")
@@ -211,14 +215,6 @@ module Admin
 
       # Prefix with table name to avoid ambiguity
       scope.order("email_logs.#{sort_column} #{sort_direction}")
-    end
-
-    def limit_date_range
-      from, to = narrowed_by.values_at(:date_from, :date_to)
-      return unless from && to && (to - from).to_i > MAX_DATE_RANGE_DAYS
-
-      flash.now[:warning] = t('flash.admin.email_logs.date_range_limited', days: MAX_DATE_RANGE_DAYS)
-      params[:date_from] = MAX_DATE_RANGE_DAYS.days.ago.to_date.to_s
     end
 
     def valid_uuid?(string)
