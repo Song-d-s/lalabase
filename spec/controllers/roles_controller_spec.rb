@@ -165,7 +165,7 @@ RSpec.describe Organisations::RolesController, type: :controller do
       allow(controller).to receive(:authenticate_user!).and_return(true)
 
       # Mock BaseController methods
-      allow(controller).to receive(:set_organisation).and_return(organisation)
+      allow(controller).to receive(:set_organisation) { ActsAsTenant.current_tenant = organisation }
       allow(controller).to receive(:set_current_membership).and_return(true)
 
       # Mock authorization — stub Pundit's verify_authorized so the after_action
@@ -177,10 +177,7 @@ RSpec.describe Organisations::RolesController, type: :controller do
       # Mock controller methods
       allow(controller).to receive(:set_role).and_return(true)
 
-      # Mock the route helper by defining the method
-      def controller.organisation_roles_path
-        '/mocked/roles/path'
-      end
+      allow(controller).to receive(:workspace_path).and_return('/mocked/roles/path')
     end
 
     after do
@@ -213,19 +210,7 @@ RSpec.describe Organisations::RolesController, type: :controller do
         # Set role instance variable
         controller.instance_variable_set(:@role, role)
 
-        # Mock Permission::CATEGORIES
-        allow(Permission).to receive(:const_get).with(:CATEGORIES).and_return({
-                                                                                accounts: %w[add_edit_delete_roles add_edit_delete_users],
-                                                                                projects: %w[create_new_projects delete_projects]
-                                                                              })
-
-        # Call the action — pause Prosopite: this test verifies controller
-        # behavior (permissions hash initialization), not query performance.
-        # The known N+1 in #edit (one Permission lookup per category/action)
-        # is tracked as technical debt at the controller level.
-        Prosopite.pause
         get :edit, params: { organisation_id: organisation.id, id: role.id }
-        Prosopite.resume
 
         # Verify that permissions hash is initialized
         permissions = controller.instance_variable_get(:@permissions)
@@ -262,7 +247,6 @@ RSpec.describe Organisations::RolesController, type: :controller do
         # their own); `authorize` is stubbed here, the actor asks RolePolicy itself,
         # which needs the tenant the real set_organisation sets.
         create(:membership, user: user, organisation: organisation, role: admin_role, active: true)
-        allow(controller).to receive(:set_organisation) { ActsAsTenant.current_tenant = organisation }
 
         put :update, params: {
           organisation_id: organisation.id,
@@ -293,29 +277,23 @@ RSpec.describe Organisations::RolesController, type: :controller do
         expect(role.reload.title).to eq('Only Attrs')
       end
 
-      # Covers the failure branch added in PR 3. When Actors::SaveRole returns a failure
-      # Result (here: a blank title violates Role's presence validation), the controller must
-      # re-render :edit with 422, rebuild the permission map via load_permissions_for_edit, and
-      # leave the role unchanged. Without load_permissions_for_edit the edit view would blow up
-      # on a nil @permissions; this pins that the helper runs on the failure path.
-      it 'rolls back and re-renders :edit with 422 when the role update is invalid' do
+      it 'rolls back and re-renders the workspace with the submitted draft when the role update is invalid' do
+        create(:membership, user: user, organisation: organisation, role: admin_role)
         controller.instance_variable_set(:@role, role)
 
-        # load_permissions_for_edit does one Permission lookup per category/action — the same
-        # acknowledged controller-level N+1 as #edit, not what this test measures.
-        Prosopite.pause
         put :update, params: {
           organisation_id: organisation.id,
           id: role.id,
           role: { title: '', description: 'no title' },
           permissions: { 'accounts' => { 'manage_users' => '1' } }
         }
-        Prosopite.resume
 
         expect(response).to have_http_status(:unprocessable_content)
-        expect(response).to render_template(:edit)
+        expect(response).to render_template(:index)
+        expect(controller.instance_variable_get(:@role).description).to eq('no title')
+        expect(controller.instance_variable_get(:@permissions).dig(:accounts, 'manage_users')).to be(false)
+        expect(controller.instance_variable_get(:@submitted_permissions).dig('accounts', 'manage_users')).to eq('1')
         expect(role.reload.title).to eq('Standard User')
-        expect(controller.instance_variable_get(:@permissions)).to be_a(Hash)
         expect(flash[:alert]).to be_present
       end
     end
@@ -337,59 +315,39 @@ RSpec.describe Organisations::RolesController, type: :controller do
         expect(response).to redirect_to('/mocked/roles/path')
       end
 
+      it 'rechecks a role that became the default after the initial lookup' do
+        controller.instance_variable_set(:@role, other_role)
+        Role.find(other_role.id).update!(is_default: true)
+
+        delete :destroy, params: { organisation_id: organisation.id, id: other_role.id }
+
+        expect(flash[:alert]).to eq(I18n.t('flash.roles.default_no_delete'))
+        expect(other_role.reload.is_default).to be(true)
+      end
+
       it 'redirects when role has memberships' do
-        # Mock params with role that has memberships
-        allow(controller).to receive(:params).and_return(ActionController::Parameters.new(
-                                                           id: role.id
-                                                         ))
+        create(:membership, organisation: organisation, role: other_role)
+        controller.instance_variable_set(:@role, other_role)
 
-        # Set role instance variable
-        controller.instance_variable_set(:@role, role)
+        delete :destroy, params: { organisation_id: organisation.id, id: other_role.id }
 
-        # Mock role.memberships.any? to return true
-        allow(role).to receive_message_chain(:memberships, :any?).and_return(true)
-
-        # Call the action
-        delete :destroy, params: { organisation_id: organisation.id, id: role.id }
-
-        # Verify redirect
         expect(response).to redirect_to('/mocked/roles/path')
+        expect(flash[:alert]).to eq(I18n.t('flash.roles.has_members'))
+        expect(other_role.reload.memberships.count).to eq(1)
       end
 
       it 'destroys role and redirects when role has no memberships' do
-        # Mock params with role that has no memberships
-        allow(controller).to receive(:params).and_return(ActionController::Parameters.new(
-                                                           id: other_role.id
-                                                         ))
-
-        # Set role instance variable
         controller.instance_variable_set(:@role, other_role)
 
-        # Mock role.memberships.any? to return false
-        allow(other_role).to receive_message_chain(:memberships, :any?).and_return(false)
-        # ... and no pending invitation carries the role (the request loses the
-        # tenant in this mocked setup, so the real read cannot run here; the
-        # real path is spec/requests/organisations/invitations_role_spec.rb)
-        allow(other_role).to receive_message_chain(:invitations, :pending, :exists?).and_return(false)
-
-        # Expect role to be destroyed - use allow instead of expect to avoid timing issues
-        allow(other_role).to receive(:destroy).and_return(true)
-
-        # Set up flash manually
-        flash = {}
-        allow(controller).to receive(:flash).and_return(flash)
-
-        # Mock redirect but let it call through to actually set the flash
-        allow(controller).to receive(:redirect_to).with(anything, notice: 'Rolle wurde erfolgreich gelöscht.') do
-          flash[:notice] = 'Rolle wurde erfolgreich gelöscht.'
-        end
-
-        # Call the action
         delete :destroy, params: { organisation_id: organisation.id, id: other_role.id }
+
+        expect(response).to redirect_to('/mocked/roles/path')
+        expect(flash[:notice]).to eq(I18n.t('flash.roles.deleted'))
+        expect(Role.unscoped.exists?(other_role.id)).to be(false)
       end
     end
 
-    describe 'PATCH #set_default' do
+    describe 'POST #set_default' do
       it 'redirects when role is account_admin' do
         # Mock params with admin role
         allow(controller).to receive(:params).and_return(ActionController::Parameters.new(
@@ -400,40 +358,23 @@ RSpec.describe Organisations::RolesController, type: :controller do
         controller.instance_variable_set(:@role, admin_role)
 
         # Call the action
-        patch :set_default, params: { organisation_id: organisation.id, id: admin_role.id }
+        post :set_default, params: { organisation_id: organisation.id, id: admin_role.id }
 
         # Verify redirect
         expect(response).to redirect_to('/mocked/roles/path')
       end
 
       it 'updates roles and redirects when using standard role' do
-        # Mock params with standard role
-        allow(controller).to receive(:params).and_return(ActionController::Parameters.new(
-                                                           id: role.id
-                                                         ))
-
-        # Set role instance variable
+        create(:membership, user: user, organisation: organisation, role: admin_role)
+        previous = role
         controller.instance_variable_set(:@role, other_role)
 
-        # Mock current_organisation.roles.where query and update
-        roles_relation = double('RolesRelation')
-        allow(organisation).to receive_message_chain(:roles, :where).with(is_default: true).and_return(roles_relation)
-        expect(roles_relation).to receive(:update_all).with(is_default: false)
+        post :set_default, params: { organisation_id: organisation.id, id: other_role.id }
 
-        # Expect role to be updated - use allow instead of expect
-        allow(other_role).to receive(:update).with(is_default: true).and_return(true)
-
-        # Set up flash manually
-        flash = {}
-        allow(controller).to receive(:flash).and_return(flash)
-
-        # Mock redirect but let it call through to actually set the flash
-        allow(controller).to receive(:redirect_to).with(anything, notice: 'Standardrolle wurde erfolgreich festgelegt.') do
-          flash[:notice] = 'Standardrolle wurde erfolgreich festgelegt.'
-        end
-
-        # Call the action
-        patch :set_default, params: { organisation_id: organisation.id, id: other_role.id }
+        expect(response).to redirect_to('/mocked/roles/path')
+        expect(flash[:notice]).to eq(I18n.t('flash.roles.default_set'))
+        expect(previous.reload.is_default).to be(false)
+        expect(other_role.reload.is_default).to be(true)
       end
     end
   end

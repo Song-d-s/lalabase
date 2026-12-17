@@ -18,7 +18,7 @@
     in is clear (AllConversationsController#compose_organisation). Full keys,
     not the lazy t('.x'). %>
 <% mobile = viewport_mode == 'mobile' %>
-<% compose_url = mobile ? (compose_organisation && new_organisation_conversation_path(compose_organisation)) : conversation_compose_in_list_path %>
+<% compose_url = mobile ? (compose_organisation && new_organisation_conversation_path(compose_organisation, viewport: 'mobile')) : conversation_compose_in_list_path %>
 <div id="conversation_list" data-conversation-list-live-target="list">
   <% if conversations.rows.empty? && conversation_list_archived? %>
     <div class="px-[var(--row-inset)] py-4" data-conversation-empty>

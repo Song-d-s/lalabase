@@ -7,7 +7,7 @@
 #   index      the list: name, uses per kind and in all; search, sort, pages
 #   edit       the form to rename          -> update -> Actors::RenameTag
 #   new_merge  the form to merge           -> merge  -> Actors::MergeTags
-#   destroy    from the row's menu, after a question that names the uses
+#   destroy    from the editor, after a question that names the uses
 #
 # A tag comes into being by tagging (Taggable#tag_list=), so nothing here creates
 # one. Account admins only (TagPolicy). Renaming and merging rewrite the tag rules
@@ -23,14 +23,16 @@ class Organisations::TagsController < Organisations::BaseController
   MAX_QUERY_LENGTH = 100
 
   before_action :set_tag, except: :index
-  helper_method :list_sort, :list_direction, :list_query
+  helper_method :list_sort, :list_direction, :list_query, :tag_list_params, :merge_targets
 
   def index
     authorize Tag
     all_tags = policy_scope(Tag)
     @tag_count = all_tags.count
     tags = list_query.present? ? all_tags.where('tags.name ILIKE ?', "%#{Tag.sanitize_sql_like(list_query)}%") : all_tags
-    @pagy, @tags = paginate(tags.with_usage_counts.reorder(*list_order), count: tags.count)
+    count = list_query.present? ? tags.count : @tag_count
+    # Removing the last result on a page returns to the preceding page.
+    @pagy, @tags = paginate(tags.with_usage_counts.reorder(*list_order), count: count, past_end: :last)
   end
 
   def edit
@@ -47,20 +49,19 @@ class Organisations::TagsController < Organisations::BaseController
     if result.success?
       # The name it had (another spelling of it included) changes nothing and says nothing.
       notice = t('flash.tags.renamed', old: old_name, new: @tag.name) unless @tag.name == old_name
-      return redirect_to organisation_tags_path(current_organisation), notice: notice
+      return redirect_to organisation_tags_path(current_organisation, tag_list_params), status: :see_other, notice: notice
     end
 
     @error = result.errors.to_sentence
     # The tag that has the name already: the form offers to merge into it instead.
     @taken = policy_scope(Tag).where.not(id: @tag.id).find_by(name: Tag.normalize_name(@name)) if result.code == :name_taken
     @usage = usage_of(@tag)
-    render :edit, status: :unprocessable_content
+    render_refusal(:edit, :rename)
   end
 
   def new_merge
     authorize @tag, :merge?
     @usage = usage_of(@tag)
-    @targets = merge_targets
     @target_id = id_param(:target_id)
   end
 
@@ -72,18 +73,29 @@ class Organisations::TagsController < Organisations::BaseController
     result = Actors::MergeTags.call(source: @tag, target: target, current_user: current_user)
     return refuse_merge(result.errors.to_sentence) unless result.success?
 
-    redirect_to organisation_tags_path(current_organisation),
-                notice: t('flash.tags.merged', source: @tag.name, target: target.name)
+    redirect_to organisation_tags_path(current_organisation, tag_list_params),
+                status: :see_other, notice: t('flash.tags.merged', source: @tag.name, target: target.name)
   end
 
   def destroy
     authorize @tag
     @tag.destroy!
-    redirect_to organisation_tags_path(current_organisation), notice: t('flash.tags.deleted', name: @tag.name),
-                                                              status: :see_other
+    redirect_to organisation_tags_path(current_organisation, tag_list_params),
+                status: :see_other, notice: t('flash.tags.deleted', name: @tag.name)
   end
 
   private
+
+  # Carry only list options through the editor, never a merge target or form data.
+  def tag_list_params
+    @tag_list_params ||= {
+      q: list_query.presence,
+      sort: (list_sort if params[:sort].present?),
+      direction: (list_direction if params[:direction].present?),
+      page: (Pagination::Page.number(params[:page]) if params[:page].present?),
+      items: (items_per_page if params[:items].present? || params[:limit].present?)
+    }.compact
+  end
 
   # The search of the list: a string from the address, stripped and cut, or ''.
   def list_query
@@ -111,7 +123,7 @@ class Organisations::TagsController < Organisations::BaseController
 
   # Every other tag of the organisation, by name: what the tag can go into.
   def merge_targets
-    policy_scope(Tag).where.not(id: @tag.id).order(:name)
+    @merge_targets ||= policy_scope(Tag).where.not(id: @tag.id).order(:name)
   end
 
   # The order the list was asked for (SORTS); tags with as many uses keep the
@@ -130,9 +142,20 @@ class Organisations::TagsController < Organisations::BaseController
   def refuse_merge(message)
     @error = message
     @usage = usage_of(@tag)
-    @targets = merge_targets
     @target_id = id_param(:target_id)
-    render :new_merge, status: :unprocessable_content
+    render_refusal(:new_merge, :merge)
+  end
+
+  # A successful write refreshes the whole list. On failure replace just the
+  # submitted form, whether it was in the editor or on its own page.
+  def render_refusal(page, form)
+    respond_to do |format|
+      format.html { render page, status: :unprocessable_content }
+      format.turbo_stream do
+        render turbo_stream: turbo_stream.replace(helpers.dom_id(@tag, form), partial: "#{form}_form"),
+               status: :unprocessable_content
+      end
+    end
   end
 
   # The typed name, '' when the form sent none or something that is no string.

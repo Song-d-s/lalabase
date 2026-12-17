@@ -150,7 +150,7 @@ RSpec.describe 'The head of a conversation', :ci_guard, type: :request do
   describe 'the menu' do
     it 'offers the four rare actions to a participant, on the page and in the lane' do
       sign_in ben
-      get organisation_conversation_path(organisation, conversation)
+      get organisation_conversation_path(organisation, conversation, viewport: 'mobile')
       menu = page.at_css('[data-conversation-menu]')
       expect(menu.text).to include('Titel ändern', 'Projekt zuordnen', 'Stummschalten', 'Archivieren')
 
@@ -160,7 +160,7 @@ RSpec.describe 'The head of a conversation', :ci_guard, type: :request do
 
     it 'offers "Projekt zuordnen" only to a reader who may see the label there is' do
       sign_in cleo
-      get organisation_conversation_path(organisation, conversation)
+      get organisation_conversation_path(organisation, conversation, frame: 'content')
       expect(page.at_css('[data-conversation-menu]').text).not_to include('Projekt zuordnen')
       expect(page.at_css('[data-conversation-project]')).to be_nil
       expect(response.body).not_to include('Relaunch-Zebra')
@@ -272,7 +272,7 @@ RSpec.describe 'The head of a conversation', :ci_guard, type: :request do
     it 'keeps an archived label its reader may see: the form shows it chosen, and sends it back unchanged' do
       in_org { Conversation.find(conversation.id).update_columns(project_id: closed_project.id) }
       sign_in ada
-      get organisation_conversation_path(organisation, conversation)
+      get organisation_conversation_path(organisation, conversation, frame: 'content')
       chosen = page.at_css('[data-conversation-head-form="project"] select option[selected]')
       expect(chosen&.[]('value')).to eq(closed_project.id)
 

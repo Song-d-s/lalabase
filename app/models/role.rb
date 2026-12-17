@@ -33,7 +33,7 @@ class Role < ApplicationRecord
   has_many :memberships, dependent: :nullify
   has_many :users, through: :memberships
   # An invitation names the role its acceptance gives. A role that pending
-  # invitations carry is not deleted (RolesController#destroy); for every other
+  # invitations carry is not deleted (Actors::DestroyRole); for every other
   # way a role goes, the invitation is left without one.
   has_many :invitations, dependent: :nullify
 

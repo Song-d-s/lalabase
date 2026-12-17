@@ -600,8 +600,10 @@ test("the line counts the messages of others across answers and goes with the re
 
 // Finding: the line was a plain link to "#conversation_post_<id>". The browser
 // put the message at the very top of the window, under the fixed head of the
-// phone shell, and the jump stood in the history: Back only scrolled.
-test("a click on the line scrolls to the first new message, below the fixed head, and leaves the address alone", async () => {
+// phone shell, and the jump stood in the history: Back only scrolled. Since
+// the history scrolls by itself below that head, the jump keeps its gap alone,
+// whatever head the page has.
+test("a click on the line scrolls to the first new message inside the history and leaves the address alone", async () => {
   const f = await fixture({ head: { getBoundingClientRect: () => ({ bottom: 88 }) } })
   f.signal("s3")
   f.answers.set("two", answer(post(2), post(3)))
@@ -613,24 +615,12 @@ test("a click on the line scrolls to the first new message, below the fixed head
 
   assert.equal(prevented, 1, "the link is not followed: no entry in the history, no hash")
   assert.deepEqual(plain(first.jumps), [{ block: "start" }])
-  assert.equal(first.style.scrollMarginTop, "96px", "the head's 88 px and a gap")
+  assert.equal(first.style.scrollMarginTop, "8px", "the history already starts below the mobile header")
   assert.deepEqual(plain(first.focused), [{ preventScroll: true }], "the keyboard goes on from the message")
   assert.equal(first.attributes.tabindex, "-1")
   first.onblur()
   assert.equal("tabindex" in first.attributes, false, "focusable for this jump only")
   assert.deepEqual(second.jumps, [])
-})
-
-test("on a desk nothing covers the top: the jump keeps its gap alone", async () => {
-  const f = await fixture()
-  f.signal("s2")
-  f.answers.set("two", answer(post(2)))
-  await f.answer(0, respond("two"))
-
-  f.controller.showArrived({ preventDefault() {} })
-
-  assert.equal(f.list.children[1].style.scrollMarginTop, "8px")
-  assert.deepEqual(plain(f.list.children[1].jumps), [{ block: "start" }])
 })
 
 test("a click on a line that counts nothing goes nowhere", async () => {
@@ -653,6 +643,7 @@ test("a post a live answer drew is marked as arrived by itself, and a post an an
   await f.answer(0, respond("two"))
 
   assert.deepEqual(f.list.children.map((item) => rules.arrivedByItself(item)), [false, true, true])
+  assert.ok(f.list.children.every(item => item.jumps.length === 0), "live messages leave the reader where they are")
 
   // Turbo renders the answer to a click on "load new" or to a reply.
   const event = { target: { getAttribute: (name) => ({ action: "append", targets: POSTS_TARGET })[name] }, detail: {} }
@@ -661,6 +652,7 @@ test("a post a live answer drew is marked as arrived by itself, and a post an an
 
   assert.deepEqual(f.shown(), ["1", "2", "3", "4"])
   assert.equal(rules.arrivedByItself(f.list.children[3]), false, "the reader asked for this one")
+  assert.deepEqual(plain(f.list.children[3].jumps), [{ block: "start" }])
 })
 
 // Finding (fourth review): a reply's answer stops after a page of posts. After

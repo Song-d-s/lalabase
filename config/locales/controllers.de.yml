@@ -144,7 +144,7 @@ de:
       default_attributes_created: "Standard-Attribute wurden erfolgreich angelegt."
     roles:
       permission_beyond_reach: "Du kannst nur Rechte vergeben oder entziehen, die du selbst hast."
-      created: "Rolle wurde erfolgreich erstellt. Bitte legen Sie nun die Berechtigungen fest."
+      created: "Rolle wurde erstellt."
       updated: "Rolle und Berechtigungen wurden erfolgreich aktualisiert."
       deleted: "Rolle wurde erfolgreich gelöscht."
       default_set: "Standardrolle wurde erfolgreich festgelegt."
@@ -153,6 +153,7 @@ de:
       account_admin_no_delete: "Die Account-Admin-Rolle kann nicht gelöscht werden."
       account_admin_no_default: "Die Account-Admin-Rolle kann nicht als Standard festgelegt werden."
       guest_no_default: "Die Gastrolle kann nicht als Standard festgelegt werden. Sie ist nicht abrechenbar."
+      default_no_delete: "Wähle zuerst eine andere Standardrolle, bevor du diese Rolle löschst."
       has_members: "Diese Rolle kann nicht gelöscht werden, da sie noch Benutzern zugeordnet ist."
       has_invitations: "Diese Rolle kann nicht gelöscht werden, da offene Einladungen sie vergeben. Ziehe die Einladungen zurück oder ändere ihre Rolle."
     memberships:

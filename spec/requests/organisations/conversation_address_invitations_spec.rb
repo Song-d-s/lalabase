@@ -149,7 +149,7 @@ RSpec.describe 'Inviting an address from the participants panel', :ci_guard, typ
 
       { 'the stream' => -> { panel },
         'the page of the panel' => -> { panel(headers: html_headers) },
-        'the page of the conversation' => -> { get organisation_conversation_path(organisation, conversation, people: 1) },
+        'the page of the conversation' => -> { get organisation_conversation_path(organisation, conversation, people: 1, viewport: 'mobile') },
         'the lane' => lambda {
           get organisation_conversation_path(organisation, conversation, people: 1, frame: 'content'),
               headers: { 'Turbo-Frame' => 'inbox-detail' }
@@ -165,7 +165,7 @@ RSpec.describe 'Inviting an address from the participants panel', :ci_guard, typ
       panel
       expect(page.at_css('[data-conversation-people-panel]')).to be_present
       expect(invite_form).to be_nil
-      get organisation_conversation_path(organisation, conversation, people: 1)
+      get organisation_conversation_path(organisation, conversation, people: 1, viewport: 'mobile')
       expect(invite_form).to be_nil
 
       allow(Lalabase::Demo).to receive(:enabled?).and_return(true)
@@ -245,12 +245,12 @@ RSpec.describe 'Inviting an address from the participants panel', :ci_guard, typ
         expect(line).to end_with(I18n.l(Invitation::VALIDITY.from_now.in_time_zone('Asia/Tokyo'), format: :short))
 
         # The page says the same line as the answer.
-        get organisation_conversation_path(organisation, conversation)
+        get organisation_conversation_path(organisation, conversation, frame: 'content')
         expect(waiting_lines).to eq([line])
       end
     end
 
-    it 'leads back to the conversation without a script, with no address in the flash' do
+    it 'leads an HTML request back to the conversation in the list, with no address in the flash' do
       invite(headers: html_headers)
 
       expect(response).to have_http_status(:see_other)
@@ -259,6 +259,9 @@ RSpec.describe 'Inviting an address from the participants panel', :ci_guard, typ
       expect(invitations_of(address).size).to eq(1)
 
       follow_redirect!
+      expect(response).to redirect_to(organisation_conversations_path(organisation, conversation: conversation.id))
+      follow_redirect!
+      get page.at_css('turbo-frame#ticket_display_frame')['src'], headers: { 'Turbo-Frame' => 'ticket_display_frame' }
       expect(waiting_lines.sole).to include(address)
     end
 
@@ -267,7 +270,7 @@ RSpec.describe 'Inviting an address from the participants panel', :ci_guard, typ
 
       [ada, gina].each do |reader|
         sign_in reader
-        get organisation_conversation_path(organisation, conversation)
+        get organisation_conversation_path(organisation, conversation, frame: 'content')
 
         expect(waiting_lines.sole).to start_with(I18n.t('views.organisations.conversations.invitations.waiting_by',
                                                         name: 'Ben Leser', until: '').strip)
@@ -298,7 +301,7 @@ RSpec.describe 'Inviting an address from the participants panel', :ci_guard, typ
 
     it 'is not alone any more once an address is invited: the notice goes and a reply is taken' do
       sign_in ben
-      get organisation_conversation_path(organisation, alone)
+      get organisation_conversation_path(organisation, alone, frame: 'content')
       expect(page.at_css("turbo-frame#alone_conversation_#{alone.id}")['data-alone-state']).to eq('alone')
       expect(in_org { alone.state_for(ben) }).to eq('alone')
       reply(alone)
@@ -359,7 +362,7 @@ RSpec.describe 'Inviting an address from the participants panel', :ci_guard, typ
     def answer_for(email, into)
       statements = recording_statements { invite(email, into: into) }
       answer = { status: response.status, body: normalised(response.body, email, into) }
-      get organisation_conversation_path(organisation, into)
+      get organisation_conversation_path(organisation, into, frame: 'content')
       answer.merge(line: waiting_lines.map { |line| line.sub(email, ':address') }, statements: statements,
                    people: in_org { ConversationParticipant.where(conversation_id: into.id).count },
                    rows: links_of(into).size)
@@ -545,6 +548,17 @@ RSpec.describe 'Inviting an address from the participants panel', :ci_guard, typ
       expect(page.at_css('[data-conversation-participants-page]')).to be_present
       expect(flash.to_hash).to be_empty
     end
+
+    # Review round 2 of PR 486: the refusal is drawn at the address the form was sent
+    # to, which names no phone. The form keeps the word, so the next try leads back to
+    # the phone page and not to the list of a desk.
+    it 'keeps the phone page in the form of a refusal drawn without a script' do
+      expect_refused('kein adresse', :invalid_invitation, headers: html_headers, viewport: 'mobile')
+      expect(invite_form.at_css('input[name="viewport"]')['value']).to eq('mobile')
+
+      invite(headers: html_headers, viewport: 'mobile')
+      expect(response).to redirect_to(organisation_conversation_path(organisation, conversation, viewport: 'mobile'))
+    end
   end
 
   describe 'who may not' do
@@ -727,7 +741,7 @@ RSpec.describe 'Inviting an address from the participants panel', :ci_guard, typ
       expect(in_org { Membership.find_by(user: klara, organisation: organisation).role_id }).to eq(guest_role.id)
       expect(entries).to eq([ConversationPost::SystemEvents::INVITATION_ACCEPTED])
       sign_in klara
-      get organisation_conversation_path(organisation, conversation)
+      get organisation_conversation_path(organisation, conversation, frame: 'content')
       expect(response).to have_http_status(:ok)
       expect(response.body).to include('Das Angebot steht bei viertausend.')
       expect(page.at_css('[data-conversation-waiting]')).to be_nil

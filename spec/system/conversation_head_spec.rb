@@ -173,7 +173,7 @@ RSpec.describe 'The head of a conversation', type: :system do
     expect(people_of(conversation)).not_to include(gus.id)
 
     within('[data-conversation-people-panel]') { click_on panel_key('close') }
-    expect(page).to have_current_path(organisation_conversation_path(organisation, conversation))
+    expect(page).to have_current_path(organisation_conversations_path(organisation, conversation: conversation.id))
     expect(page).to have_css('[data-conversation-people]', text: 'Dora Neu')
   end
 

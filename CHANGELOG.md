@@ -75,6 +75,10 @@ starts (`db:prepare lalabase:data_backfills`). Without Docker, run
 
 ### Changed
 
+- Open a role beside the organisation's role list or edit its permissions in the
+  comparison. Both views keep the same draft. The list shows how many members
+  and pending invitations use each role. Move them and choose a new default
+  before deleting a role that is still in use.
 - The archived projects are a tab of the page "Projekte", "Archiviert", for account admins,
   with the search of that page. The section "Archiv" of the management area is gone; its
   old address leads to the tab. On a phone the projects page links to it.
@@ -98,6 +102,8 @@ starts (`db:prepare lalabase:data_backfills`). Without Docker, run
 
 ### Fixed
 
+- Clearing a permission in the role editor now revokes it on save. Previously
+  an unchecked box could leave the permission in effect.
 - When a file of a comment was refused, the comment was saved without it and without a word.
   It is not saved at all now, and a comment that could not be saved stays in its field:
   before, its text was gone, and a failed edit ended in an error.

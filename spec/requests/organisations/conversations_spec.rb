@@ -92,6 +92,7 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
   def stream_headers = { 'Accept' => 'text/vnd.turbo-stream.html' }
 
   def conversation_path(**query) = organisation_conversation_path(organisation, conversation, **query)
+  def conversation_frame_path = conversation_path(frame: 'content')
 
   def written
     in_org { [Conversation.count, ConversationPost.count, ConversationParticipant.sum(:last_read_position), Notification.unread.count] }
@@ -180,10 +181,10 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
     end
 
     it 'reads a conversation with the same number of statements for one post and for seven' do
-      few = statements(conversation_path)
+      few = statements(conversation_frame_path)
       6.times { |index| write(index.even? ? ben : ada, "Nachricht #{index}") }
 
-      expect(statements(conversation_path)).to eq(few)
+      expect(statements(conversation_frame_path)).to eq(few)
       expect(page.css('[data-conversation-post]').size).to eq(7)
     end
   end
@@ -225,25 +226,21 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
       expect(classes(wrapper.at_css('.layout'))).not_to include('hide-content')
       frame = lane.at_css('.inbox-lane-content turbo-frame#ticket_display_frame')
       expect(frame['src']).to eq(conversation_path(frame: 'content', frame_id: 'ticket_display_frame'))
-      expect(lane.at_css('a.inbox-lane-actions__open')['href']).to eq(conversation_path)
-      expect(lane.at_css('a.inbox-lane-actions__open')['target']).to eq('_top')
+      expect(frame.at_css('noscript a')['href']).to eq(conversation_path(viewport: 'mobile'))
+      expect(lane.at_css("a[href='#{conversation_path}']")).to be_nil
       expect(lane.at_css('[data-lane-close]')).to be_present
       expect(classes(page.at_css("#conversation_row_#{conversation.id} a"))).to include('selected-row')
       # Opening the lane reads nothing: the conversation's own page books what it showed.
       expect(row_of(ben)).to have_attributes(state: 'queued', read_at: nil)
     end
 
-    # The lane of a conversation has no notification behind it: its head names the
-    # organisation and the way to the conversation's own page, and nothing of a row of an
-    # inbox stands in it (no actions on a notification, no read timer, no "what was new").
-    it 'names the organisation and the way to the page of the conversation in the head of the lane, and draws nothing of a notification' do
+    it 'names the organisation in the head without a full-view link or notification actions' do
       as(ben).get list_path(conversation: conversation.id)
 
       expect(response).to have_http_status(:ok)
       expect(controller.instance_variable_get(:@pane_state)).to eq(:kind)
       expect(lane.at_css('.inbox-lane-head__project').text.strip).to eq('Nord GmbH')
-      expect(lane.at_css('a.inbox-lane-actions__open').text)
-        .to include(I18n.t('views.organisations.notifications.pane.open_full_view_of.conversation'))
+      expect(lane.at_css('a.inbox-lane-actions__open')).to be_nil
       expect(lane.at_css('#inbox_pane_status_pills')).to be_nil
       expect(lane.at_css('[data-controller~="pane-mark-read-delay"]')).to be_nil
       expect(lane.at_css('.inbox-new-activity')).to be_nil
@@ -316,17 +313,44 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
       expect(page.css('[data-conversation-row]').size).to eq(1)
     end
 
-    it 'still draws one conversation as a page of its own, and as the frame a lane holds' do
+    it 'opens a direct desktop link in the list and serves its frame without another redirect' do
       as(ben).get conversation_path
-      expect(response).to have_http_status(:ok)
-      expect(response.body).to include('<html')
-      expect(page.at_css('.width-capped--wide [data-conversation-name]').text).to eq(title)
-      expect(page.at_css('.conversations-page')).to be_nil
+      expect(response).to redirect_to(list_path(conversation: conversation.id))
+      follow_redirect!
 
-      get conversation_path(frame: 'content'), headers: { 'Turbo-Frame' => 'ticket_display_frame' }
+      frame = lane.at_css('turbo-frame#ticket_display_frame')
+      get frame['src'], headers: { 'Turbo-Frame' => frame['id'] }
+
       expect(response).to have_http_status(:ok)
       expect(response.body).not_to include('<html')
       expect(page.at_css('turbo-frame#ticket_display_frame .conversation-lane [data-lane-title]').text.strip).to eq(title)
+      expect(read_mark(ben)).to eq(0)
+    end
+
+    it 'opens a direct link in the archive only for a reader who archived the conversation' do
+      in_org { ConversationParticipant.find_by!(conversation_id: conversation.id, user_id: ben.id).update!(archived_at: Time.current) }
+
+      as(ben).get conversation_path
+      expect(response).to redirect_to(list_path(archived: 1, conversation: conversation.id))
+      follow_redirect!
+      expect(classes(page.at_css("#conversation_row_#{conversation.id} a"))).to include('selected-row')
+
+      as(ada).get conversation_path
+      expect(response).to redirect_to(list_path(conversation: conversation.id))
+    end
+
+    it 'preserves an explicit request to open the participants panel on the desktop' do
+      as(ben).get conversation_path(people: 0)
+      expect(response).to redirect_to(list_path(conversation: conversation.id))
+
+      get conversation_path(people: 1)
+      expect(response).to redirect_to(list_path(conversation: conversation.id, people: 1))
+      follow_redirect!
+
+      frame = lane.at_css('turbo-frame#ticket_display_frame')
+      get frame['src'], headers: { 'Turbo-Frame' => frame['id'] }
+
+      expect(page.at_css('[data-conversation-people-panel]')).to be_present
     end
 
     # A phone has no lane: the list alone, a row leads to the conversation's own page and
@@ -343,15 +367,23 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
         expect(row.at_css('a')['href']).to eq(conversation_path(viewport: 'mobile'))
         expect(row.at_css('a')['data-controller']).to be_nil
         expect(row.at_css('[data-conversation-last]').text).to include(first_text)
-        expect(wrapper.at_css('a[data-conversation-new]')['href']).to eq(new_organisation_conversation_path(organisation))
+        expect(wrapper.at_css('a[data-conversation-new]')['href']).to eq(new_organisation_conversation_path(organisation, viewport: 'mobile'))
       end
 
       it 'sends an address that names a lane on to the page of the conversation or of the form' do
         as(ben).get list_path(viewport: 'mobile', conversation: conversation.id)
         expect(response).to redirect_to(conversation_path(viewport: 'mobile'))
+        follow_redirect!
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include('<html')
+        expect(page.at_css('.width-capped--wide [data-conversation-name]').text).to eq(title)
+        expect(page.at_css('.conversations-page')).to be_nil
+
+        get list_path(viewport: 'mobile', conversation: conversation.id, people: 1)
+        expect(response).to redirect_to(conversation_path(viewport: 'mobile', people: 1))
 
         get list_path(viewport: 'mobile', new: 'conversation')
-        expect(response).to redirect_to(new_organisation_conversation_path(organisation))
+        expect(response).to redirect_to(new_organisation_conversation_path(organisation, viewport: 'mobile'))
 
         # A conversation the reader does not read is the list, as an unknown one.
         [SecureRandom.uuid, 'abc'].each do |id|
@@ -364,6 +396,119 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
         expect(response.body).not_to include(title)
         expect(response.body).to include(I18n.t('views.organisations.conversations.index.empty_title'))
       end
+    end
+  end
+
+  # A browser without a script reads a conversation on the phone page (the lane's
+  # <noscript> link leads there): the desk shows it in the lane of the list, which such a
+  # browser does not load. Every answer without a script leads back to the page it was sent
+  # from, by the word the form sends (`viewport`) or the address of that page (the referer,
+  # this host only). Until review round 1 of PR 486 every such answer led to the desk's
+  # address, which leads on to the list, and the conversation was gone.
+  describe 'the way back without a script' do
+    def phone_page = "http://www.example.com#{conversation_path(viewport: 'mobile')}"
+
+    it 'leads a reply sent from the phone page back to that page, and one from the desk to the list' do
+      as(ben).post organisation_conversation_posts_path(organisation, conversation),
+                   params: { post: { body: 'Ohne Skript' }, viewport: 'mobile' }
+      expect(response).to redirect_to(conversation_path(viewport: 'mobile'))
+      follow_redirect!
+      expect(response).to have_http_status(:ok)
+      expect(page.at_css('[data-conversation-name]').text).to eq(title)
+
+      post organisation_conversation_posts_path(organisation, conversation),
+           params: { post: { body: 'Vom Schreibtisch' }, viewport: 'desktop' }
+      expect(response).to redirect_to(conversation_path)
+    end
+
+    it 'leads a refused reply back to the phone page with its reason' do
+      as(ben).post organisation_conversation_posts_path(organisation, conversation),
+                   params: { post: { body: '  ' }, viewport: 'mobile' }
+
+      expect(response).to redirect_to(conversation_path(viewport: 'mobile'))
+      expect(flash[:alert]).to be_present
+    end
+
+    it 'reads the page a change from the head came from, on this host only' do
+      as(ben).patch mute_organisation_conversation_path(organisation, conversation), headers: { 'Referer' => phone_page }
+      expect(response).to redirect_to(conversation_path(viewport: 'mobile'))
+
+      patch unmute_organisation_conversation_path(organisation, conversation),
+            headers: { 'Referer' => "http://www.example.com#{conversation_path}" }
+      expect(response).to redirect_to(conversation_path)
+
+      patch mute_organisation_conversation_path(organisation, conversation),
+            headers: { 'Referer' => "https://elsewhere.example#{conversation_path(viewport: 'mobile')}" }
+      expect(response).to redirect_to(conversation_path)
+    end
+
+    # Tests sharpened for PR 486: which page counts as the phone page. Another port is
+    # another site, an address that cannot be read names nothing, the word of the form
+    # wins over the page it came from, and only the one word counts.
+    it 'takes the phone page from this host and port alone, the form before the referer, and only its one word' do
+      mute = ->(headers: {}, **params) { as(ben).patch mute_organisation_conversation_path(organisation, conversation), params: params, headers: headers }
+
+      mute.call(headers: { 'Referer' => "http://www.example.com:8080#{conversation_path(viewport: 'mobile')}" })
+      expect(response).to redirect_to(conversation_path)
+
+      mute.call(headers: { 'Referer' => 'http://www.example.com/org/x conversations?viewport=mobile' })
+      expect(response).to redirect_to(conversation_path)
+
+      mute.call(headers: { 'Referer' => phone_page }, viewport: 'desktop')
+      expect(response).to redirect_to(conversation_path)
+
+      mute.call(headers: { 'Referer' => "http://www.example.com#{conversation_path(viewport: 'mobilex')}" })
+      expect(response).to redirect_to(conversation_path)
+      mute.call(viewport: 'Mobile')
+      expect(response).to redirect_to(conversation_path)
+    end
+
+    # A desk's answer leads to the page of the conversation, which leads on to the list:
+    # what the form said there has to survive the second redirect.
+    it 'keeps the reason of a refusal on a desk through the way to the list' do
+      as(ben).post organisation_conversation_posts_path(organisation, conversation),
+                   params: { post: { body: '  ' }, viewport: 'desktop' }
+      alert = flash[:alert]
+      expect(alert).to be_present
+      expect(response).to redirect_to(conversation_path)
+
+      follow_redirect!
+      expect(response).to redirect_to(organisation_conversations_path(organisation, conversation: conversation.id))
+      follow_redirect!
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include(ERB::Util.html_escape(alert))
+    end
+
+    it 'leads a conversation started on the phone to its phone page' do
+      as(ben).get new_organisation_conversation_path(organisation, viewport: 'mobile')
+      expect(response).to have_http_status(:ok)
+
+      post organisation_conversations_path(organisation),
+           params: { conversation: { body: 'Vom Telefon', recipient_ids: [ada.id] } },
+           headers: { 'Referer' => "http://www.example.com#{new_organisation_conversation_path(organisation, viewport: 'mobile')}" }
+
+      started = in_org { Conversation.order(:created_at).last }
+      expect(response).to redirect_to(organisation_conversation_path(organisation, started, viewport: 'mobile'))
+    end
+
+    # Review round 2: a refused start is drawn at the address it was sent to, which
+    # names no phone. The form carries the word itself, so the next try still leads to
+    # the phone page of the new conversation.
+    it 'keeps the phone page in the form of a refused start' do
+      hidden_viewport = -> { page.at_css('form#new_conversation_form input[name="viewport"]')&.[]('value') }
+      as(ben).get new_organisation_conversation_path(organisation, viewport: 'mobile')
+      expect(hidden_viewport.call).to eq('mobile')
+      get new_organisation_conversation_path(organisation)
+      expect(hidden_viewport.call).to be_nil
+
+      post organisation_conversations_path(organisation), params: { conversation: { body: '  ' }, viewport: 'mobile' }
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(hidden_viewport.call).to eq('mobile')
+
+      post organisation_conversations_path(organisation),
+           params: { conversation: { body: 'Zweiter Versuch', recipient_ids: [ada.id] }, viewport: 'mobile' }
+      started = in_org { Conversation.order(:created_at).last }
+      expect(response).to redirect_to(organisation_conversation_path(organisation, started, viewport: 'mobile'))
     end
   end
 
@@ -652,7 +797,7 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
 
   describe 'one conversation' do
     it 'shows a participant the posts, the people and the label they may read' do
-      as(ben).get conversation_path
+      as(ben).get conversation_frame_path
 
       expect(response).to have_http_status(:ok)
       expect(page.at_css('[data-conversation-name]').text).to eq(title)
@@ -665,7 +810,7 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
     it 'leaves the label out for a participant who may not read the project' do
       in_org { create(:conversation_participant, conversation: conversation, organisation: organisation, user: cleo) }
 
-      as(cleo).get conversation_path
+      as(cleo).get conversation_frame_path
 
       expect(response).to have_http_status(:ok)
       expect(page.at_css('[data-conversation-project]')).to be_nil
@@ -704,7 +849,7 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
 
     # Opening the page is no read: the row stays unread and the mark where it was.
     it 'reads nothing by being opened, however often' do
-      3.times { as(ben).get conversation_path }
+      3.times { as(ben).get conversation_frame_path }
 
       expect(row_of(ben)).to have_attributes(state: 'queued', read_at: nil)
       expect(read_mark(ben)).to eq(0)
@@ -714,7 +859,7 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
       second = write(ada, 'Zweite Nachricht')
       in_org { Actors::MarkConversationRead.call(conversation: Conversation.find(conversation.id), current_user: ben, up_to: posts.first.id) }
 
-      as(ben).get conversation_path
+      as(ben).get conversation_frame_path
 
       items = page.css('#conversation_posts > li')
       expect(items.map { |item| item['data-conversation-new-divider'] ? 'new' : item['data-post-id'] })
@@ -724,7 +869,7 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
     it 'tells the page that everything shown is read already, so it says nothing again' do
       in_org { Actors::MarkConversationRead.call(conversation: Conversation.find(conversation.id), current_user: ben, up_to: posts.first.id) }
 
-      as(ben).get conversation_path
+      as(ben).get conversation_frame_path
 
       expect(page.at_css('[data-controller~="conversation-read"]')['data-conversation-read-read-value']).to eq(posts.first.id)
       expect(page.at_css('[data-conversation-new-divider]')).to be_nil
@@ -743,7 +888,7 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
 
     it 'answers the conversation in the frame the lane holds, without the chrome of the page' do
       sign_in ben
-      get organisation_conversation_path(organisation, conversation)
+      get organisation_conversation_path(organisation, conversation, viewport: 'mobile')
       page = Nokogiri::HTML(response.body)
       expect(page.at_css('.section-crumb, [data-section-crumb], nav[aria-label]')).to be_present
       expect(page.at_css('.width-capped--wide')).to be_present
@@ -1086,9 +1231,9 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
 
   describe 'ownership of replies and timeline answers' do
     it 'gives each opening a new token and carries it on every request that can draw posts or a composer' do
-      as(ben).get conversation_path
+      as(ben).get conversation_frame_path
       first = page.at_css('[data-conversation-view]')['data-conversation-view']
-      as(ben).get conversation_path, params: { conversation_view: first }
+      as(ben).get conversation_frame_path, params: { conversation_view: first }
       opening = page.at_css('[data-conversation-view]')
       token = opening['data-conversation-view']
       expect(token).to match(/\A[0-9a-f]{32}\z/)
@@ -1144,7 +1289,7 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
     end
 
     it 'opens with the newest page and a way to the older posts' do
-      as(ben).get conversation_path
+      as(ben).get conversation_frame_path
 
       expect(shown_positions).to eq([5, 6, 7])
       expect(page.at_css('#conversation_older a')['href']).to eq(timeline_organisation_conversation_path(organisation, conversation, before: 5, conversation_view: page.at_css('[data-conversation-view]')['data-conversation-view']))
@@ -1218,7 +1363,7 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
     end
 
     it 'names each day once, above its first post, and each post by its clock' do
-      as(ben).get conversation_path
+      as(ben).get conversation_frame_path
 
       expect(day_lines).to eq([['2026-03-04', first_day], ['2026-03-04', nil], ['2026-03-05', second_day], ['2026-03-05', nil]])
       clocks = page.css('[data-conversation-post] time')
@@ -1238,7 +1383,7 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
       in_org { posts.zip(moments).each { |post, moment| post.update_columns(created_at: moment) } }
       ben.update!(timezone: 'America/New_York')
 
-      as(ben).get conversation_path
+      as(ben).get conversation_frame_path
 
       expect(day_lines).to eq([['2026-03-04', first_day], ['2026-03-04', nil], ['2026-03-05', second_day], ['2026-03-05', nil]])
       expect(page.css('[data-conversation-post] time').map { |clock| clock.text.strip }).to eq(%w[15:00 21:30 09:00 10:00])
@@ -1247,7 +1392,7 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
     it 'names the day in the language of the page' do
       ben.update!(language_preference: 'en')
 
-      as(ben).get conversation_path
+      as(ben).get conversation_frame_path
 
       expect(day_lines.first).to eq(['2026-03-04', I18n.l(Date.new(2026, 3, 4), locale: :en)])
     end
@@ -1468,7 +1613,7 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
       end
 
       it 'keeps the field of a desk on a desk, where Enter sends' do
-        as(ben).get conversation_path
+        as(ben).get conversation_frame_path
         expect(enter_sends?).to be(true)
 
         reply(ben, 'Vom Schreibtisch', **form_fields.symbolize_keys)
@@ -1625,7 +1770,7 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
   # not exist. Nothing is written, nothing more is shown.
   describe 'a page that was open when the access went' do
     it 'answers 404 at every door of the conversation and writes nothing, after the participation ended' do
-      as(ben).get conversation_path
+      as(ben).get conversation_frame_path
       expect(response).to have_http_status(:ok)
       shown = posts.last
       write(ada, 'Nach dem Ausscheiden geschrieben')
@@ -1654,7 +1799,7 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
     end
 
     it 'shows and writes nothing after the membership was deactivated' do
-      as(ben).get conversation_path
+      as(ben).get conversation_frame_path
       shown = posts.last
       Membership.where(user_id: ben.id, organisation_id: organisation.id).update_all(active: false)
       before = written
@@ -1662,7 +1807,7 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
       as(ben).post organisation_conversation_posts_path(organisation, conversation),
                    params: { post: { body: 'Noch schnell' }, seen_up_to: shown.id }, headers: stream_headers
       expect(response.status).to be >= 300
-      as(ben).get conversation_path
+      as(ben).get conversation_frame_path
       expect(response.status).to be >= 300
       expect(response.body).not_to include('Vertraulich-Okapi')
 
@@ -1675,7 +1820,7 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
     # participation. The page does not follow it and does not draw it: it
     # leaves (conversation_live_controller, spec/system/conversations_spec.rb).
     it 'answers the live load of a member who was deactivated with the way out, and nothing of the conversation' do
-      as(ben).get conversation_path
+      as(ben).get conversation_frame_path
       write(ada, 'Nach der Sperre geschrieben')
       Membership.where(user_id: ben.id, organisation_id: organisation.id).update_all(active: false)
 
@@ -1702,7 +1847,7 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
     it 'draws the page with a stream source of the channel, the stamp of the newest post and the stamp on every post' do
       write(ada, 'Zweite Nachricht')
 
-      as(ben).get conversation_path
+      as(ben).get conversation_frame_path
 
       live = page.at_css('[data-controller~="conversation-live"]')
       expect(live['data-conversation-live-url-value']).to eq(timeline_organisation_conversation_path(organisation, conversation, conversation_view: live['data-conversation-view']))
@@ -1722,7 +1867,7 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
     # opened the stream through Turbo::StreamsChannel without the rule, for
     # good, to whoever copied it.
     it 'hands out no signed name of the stream of the conversation' do
-      as(ben).get conversation_path
+      as(ben).get conversation_path(viewport: 'mobile')
 
       sources = page.at_css('[data-controller~="conversation-live"]').css('turbo-cable-stream-source')
       expect(sources.size).to eq(1)
@@ -1735,7 +1880,7 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
     end
 
     it 'gives the line its words for one and for more, in the language of the page' do
-      as(ben).get conversation_path
+      as(ben).get conversation_frame_path
 
       live = page.at_css('[data-controller~="conversation-live"]')
       expect(live['data-conversation-live-arrived-one-value']).to eq(I18n.t('views.organisations.conversations.show.arrived.one'))
@@ -1748,7 +1893,7 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
       write(ben, 'Eigene Antwort')
       write(ada, 'Dritte Nachricht')
 
-      as(ben).get conversation_path
+      as(ben).get conversation_frame_path
 
       own = page.css('[data-conversation-post]').to_h { |item| [item['data-position'].to_i, item.key?('data-conversation-post-own')] }
       expect(own).to eq(1 => false, 2 => true, 3 => false)
@@ -1872,7 +2017,7 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
     # alive and does not say the person was here. (With Rack::Attack in front,
     # which loads the user first: spec/requests/conversation_live_throttle_spec.rb.)
     it 'leaves the session and the presence alone for a live load, and ends a session that timed out' do
-      as(ben).get conversation_path
+      as(ben).get conversation_frame_path
       get session_touch_path(check: 1), headers: { 'Accept' => 'application/json' }
       expires_at = response.parsed_body.fetch('expires_at')
       seen = ben.reload.last_seen_at
@@ -1903,7 +2048,7 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
     # abandoned page signed in.
     it 'leaves the session alone for a live load also without Rack::Attack in front' do
       allow(Rack::Attack).to receive(:enabled).and_return(false)
-      as(ben).get conversation_path
+      as(ben).get conversation_frame_path
       get session_touch_path(check: 1), headers: { 'Accept' => 'application/json' }
       expires_at = response.parsed_body.fetch('expires_at')
 
@@ -1924,7 +2069,7 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
     # it was an ordinary request, and an open page nobody sat at stayed signed
     # in, and its person shown as being there, for as long as others wrote.
     it 'leaves the session and the presence alone for the read of a post that arrived by itself, and books the read' do
-      as(ben).get conversation_path
+      as(ben).get conversation_frame_path
       get session_touch_path(check: 1), headers: { 'Accept' => 'application/json' }
       expires_at = response.parsed_body.fetch('expires_at')
       seen = ben.reload.last_seen_at
@@ -2123,6 +2268,10 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
   # refused as before, its text kept. Every "alone" stands beside the same page drawn
   # open a moment before.
   describe 'a conversation nobody else reads' do
+    # The word of the page the notice is drawn on: on the phone page its link to the
+    # participants keeps it (ConversationsHelper#conversation_page_query).
+    let(:page_query) { {} }
+
     def name_of(user) = user.display_name(mode: User::PreferenceStore::NAME_DISPLAY_DEFAULT)
     def notice_frame(doc = page, id = conversation.id) = doc.at_css("turbo-frame#alone_conversation_#{id}")
     def field(doc = page) = doc.at_css('#conversation_composer fieldset[data-conversation-head-target="field"]')
@@ -2147,7 +2296,7 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
       link = frame.at_css('a[data-conversation-alone-add]')
       expect(link.text.strip).to eq(I18n.t('views.organisations.conversations.head.add_person_label'))
       token = doc.at_css('[data-conversation-view]')['data-conversation-view']
-      expect(link['href']).to eq(new_organisation_conversation_participant_path(organisation, id, conversation_view: token))
+      expect(link['href']).to eq(new_organisation_conversation_participant_path(organisation, id, conversation_view: token, **page_query))
       expect(link['data-turbo-frame']).to eq('_top')
       expect(link['data-turbo-stream']).to eq('true')
       expect(field(doc)['disabled']).not_to be_nil
@@ -2155,23 +2304,25 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
       frame
     end
 
-    %w[desk mobile].each do |viewport|
+    { 'desk' => { frame: 'content' }, 'mobile' => { viewport: 'mobile' } }.each do |viewport, query|
       describe "drawn for the #{viewport}" do
-        def show(user, viewport) = as(user).get(conversation_path(**(viewport == 'mobile' ? { viewport: 'mobile' } : {})))
+        let(:page_query) { query.slice(:viewport) }
+
+        def show(user, query) = as(user).get(conversation_path(**query))
 
         it 'names whose membership ended' do
-          show(ada, viewport)
+          show(ada, query)
           expect_open
 
           in_org { end_membership(ben) }
-          show(ada, viewport)
+          show(ada, query)
 
           expect(response).to have_http_status(:ok)
           expect_alone(I18n.t('views.organisations.conversations.show.system_entries.membership_ended', name: name_of(ben)))
         end
 
         it 'names who was removed by a participant' do
-          show(ada, viewport)
+          show(ada, query)
           expect_open
 
           in_org do
@@ -2179,7 +2330,7 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
                                                                 current_user: ada)
             raise result.errors.to_s unless result.success?
           end
-          show(ada, viewport)
+          show(ada, query)
 
           expect_alone(I18n.t('views.organisations.conversations.show.system_entries.membership_ended', name: name_of(ben)))
         end
@@ -2187,11 +2338,11 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
         # A deactivation writes no entry and may be undone: the line names nobody, and the
         # head still lists the person.
         it 'names nobody when the other one is deactivated' do
-          show(ada, viewport)
+          show(ada, query)
           expect_open
 
           in_org { deactivate(ben) }
-          show(ada, viewport)
+          show(ada, query)
 
           frame = expect_alone(I18n.t('views.organisations.conversations.alone.nobody'))
           expect(frame.text).not_to include(ben.last_name)
@@ -2207,7 +2358,7 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
             create(:conversation_invitation, conversation: started, invitation: invitation, sent_at: 1.hour.ago, added_by: ada)
             started
           end
-          path = organisation_conversation_path(organisation, waiting, **(viewport == 'mobile' ? { viewport: 'mobile' } : {}))
+          path = organisation_conversation_path(organisation, waiting, **query)
 
           as(ada).get path
           expect(page.at_css('[data-conversation-waiting]')).to be_present
@@ -2225,14 +2376,14 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
     end
 
     it 'shows neither to the other one, whose field is open' do
-      as(ben).get conversation_path
+      as(ben).get conversation_frame_path
 
       expect_open
     end
 
     it 'refuses a reply sent anyway, keeps its text and draws the field locked again' do
       in_org { end_membership(ben) }
-      as(ada).get conversation_path
+      as(ada).get conversation_frame_path
       expect_alone(I18n.t('views.organisations.conversations.show.system_entries.membership_ended', name: name_of(ben)))
       before = posts.size
 
@@ -2250,7 +2401,7 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
     # A deactivation sends no signal: a page drawn open learns it from the refusal,
     # which locks the field and says the reason once, above it.
     it 'says the reason once with the refusal of a reply from a page drawn open' do
-      as(ada).get conversation_path
+      as(ada).get conversation_frame_path
       expect_open
       token = page.at_css('[data-conversation-view]')['data-conversation-view']
 
@@ -2273,11 +2424,11 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
         create(:conversation_participant, conversation: Conversation.find(conversation.id), user: finn)
         end_membership(finn)
       end
-      as(ada).get conversation_path
+      as(ada).get conversation_frame_path
       expect_open
 
       in_org { deactivate(ben) }
-      as(ada).get conversation_path
+      as(ada).get conversation_frame_path
 
       expect_alone(I18n.t('views.organisations.conversations.alone.nobody'))
     end
@@ -2286,7 +2437,7 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
     # then erases it. An erased account is named by nobody, as in the mail.
     it 'names nobody where the one who left erased the account afterwards' do
       User.find(ben.id).soft_delete_and_anonymize!
-      as(ada).get conversation_path
+      as(ada).get conversation_frame_path
 
       expect_alone(I18n.t('views.organisations.conversations.alone.nobody'))
     end
@@ -2294,7 +2445,7 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
     # The answer of a change of the people from somebody else draws the notice again
     # (_audience_updates); the reply field is no part of it, so its draft stays.
     it 'draws the notice into an open page with the entry that begins the spell, and leaves the field alone' do
-      as(ada).get conversation_path
+      as(ada).get conversation_frame_path
       token = page.at_css('[data-conversation-view]')['data-conversation-view']
       shown = posts.last.position
 
@@ -2316,7 +2467,7 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
     # Adding somebody from the panel answers with the head; the notice goes with it.
     it 'empties the notice with the answer of an add' do
       in_org { end_membership(ben) }
-      as(ada).get conversation_path
+      as(ada).get conversation_frame_path
       token = page.at_css('[data-conversation-view]')['data-conversation-view']
       expect_alone(I18n.t('views.organisations.conversations.show.system_entries.membership_ended', name: name_of(ben)))
 
@@ -2345,7 +2496,7 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
         create(:conversation_invitation, conversation: started, invitation: invited, sent_at: sent, added_by: ada)
         [started, invited]
       end
-      as(ada).get organisation_conversation_path(organisation, waiting)
+      as(ada).get organisation_conversation_path(organisation, waiting, frame: 'content')
       token = page.at_css('[data-conversation-view]')['data-conversation-view']
       expect_alone(I18n.t('views.organisations.conversations.alone.nobody'), page, waiting.id)
       line = page.at_css("turbo-frame#waiting_conversation_#{waiting.id}")
@@ -2483,7 +2634,7 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
       expect(rows).to contain_exactly(conversation.id, long.id)
     end
 
-    it 'opens a row in the lane with the participants panel asked for, and only in this mode' do
+    it 'opens the participants panel by default only in the handover list' do
       as(ben).get list_path(handover: 1, conversation: conversation.id)
       src = page.at_css("turbo-frame##{Inbox::ObjectFrame::FRAME_ID}")['src']
       expect(Rack::Utils.parse_query(URI(src).query)).to include('people' => '1', 'frame' => 'content')
@@ -2495,11 +2646,11 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
     end
 
     it 'draws the participants panel with the conversation asked with people=1, on its page and in the frame' do
-      as(ben).get conversation_path
+      as(ben).get conversation_path(viewport: 'mobile')
       expect(response).to have_http_status(:ok)
       expect(panel).to be_nil
 
-      get conversation_path(people: 1)
+      get conversation_path(people: 1, viewport: 'mobile')
       expect(panel).to be_present
       expect(panel.css('[data-conversation-participant]').pluck('data-conversation-participant'))
         .to contain_exactly(ada.id, ben.id)
@@ -2509,11 +2660,11 @@ RSpec.describe 'Conversations of an organisation', :ci_guard, type: :request do
     end
 
     it 'draws the panel whatever the mark says: the mark decides nothing' do
-      as(ben).get conversation_path(people: 1)
+      as(ben).get conversation_path(people: 1, frame: 'content')
       expect(panel).to be_present
 
       in_org { Conversation.find(conversation.id).update_column(:frozen_at, Time.current) }
-      get conversation_path(people: 1)
+      get conversation_path(people: 1, frame: 'content')
 
       expect(response).to have_http_status(:ok)
       expect(panel).to be_present

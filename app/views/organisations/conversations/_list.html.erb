@@ -32,7 +32,7 @@
                                          title: t('views.organisations.conversations.index.empty_title'),
                                          description: t('views.organisations.conversations.index.empty_text'),
                                          cta_text: t('views.organisations.conversations.shared.new_message'),
-                                         cta_url: mobile ? new_organisation_conversation_path(current_organisation) : conversation_compose_in_list_path %>
+                                         cta_url: mobile ? new_organisation_conversation_path(current_organisation, viewport: 'mobile') : conversation_compose_in_list_path %>
     </div>
   <% else %>
     <ul class="people-list" aria-label="<%= t('views.organisations.conversations.index.list_label') %>" data-conversation-list>

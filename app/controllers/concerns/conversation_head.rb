@@ -33,6 +33,7 @@
 # The conversation comes through the read rule; nothing here opens it.
 module ConversationHead
   extend ActiveSupport::Concern
+  include ConversationPageReturn
 
   # On the answer to a change from the head: the list beside the lane asks for
   # its rows again (conversation_list_live_controller).
@@ -121,7 +122,7 @@ module ConversationHead
       end
       format.html do
         flash[:alert] = error if error
-        redirect_to organisation_conversation_path(current_organisation, @conversation), status: :see_other
+        redirect_to conversation_page_path(@conversation), status: :see_other
       end
     end
   end

@@ -237,7 +237,7 @@ class AllConversationsController < ApplicationController
       id = Lalabase::Uuid.dashed(params[:conversation])
       organisation_conversation_path(organisation, id, viewport: 'mobile') if organisation && id
     elsif compose_lane_param? && compose_organisation
-      new_organisation_conversation_path(compose_organisation)
+      new_organisation_conversation_path(compose_organisation, viewport: 'mobile')
     end
   end
 

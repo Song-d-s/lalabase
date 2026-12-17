@@ -133,15 +133,26 @@ module ConversationsHelper
     !conversation_list_above? && conversation_read_source_query[HANDOVER_PARAM] == HANDOVER_VALUE
   end
 
+  # The word that keeps a page of a conversation on a phone, for the links and forms of
+  # a page drawn for one (the participants panel on its own page, the form that starts
+  # one): without a script their answers lead back by it (ConversationPageReturn), and a
+  # refusal drawn again at the address it was sent to still names it.
+  def conversation_page_query
+    params[:viewport] == ConversationPageReturn::MOBILE ? { viewport: ConversationPageReturn::MOBILE } : {}
+  end
+
   # The query of the page a read was asked from, on this host; empty for any other.
   def conversation_read_source_query
-    @conversation_read_source_query ||= begin
-      source = URI.parse(request.referer.to_s)
-      same_page = source.host == request.host && source.port == request.port
-      same_page ? Rack::Utils.parse_query(source.query.to_s) : {}
-    rescue URI::InvalidURIError
-      {}
-    end
+    @conversation_read_source_query ||= ConversationsHelper.referer_query(request)
+  end
+
+  # The query of the page a request was sent from, on this host; empty for any other.
+  def self.referer_query(request)
+    source = URI.parse(request.referer.to_s)
+    same_page = source.host == request.host && source.port == request.port
+    same_page ? Rack::Utils.parse_query(source.query.to_s) : {}
+  rescue URI::InvalidURIError
+    {}
   end
 
   # Where a row leads on a phone: the page of the conversation, in the handover list
@@ -213,7 +224,7 @@ module ConversationsHelper
       index_page_selected_row_selector_value: '.selected-row[data-conversation-open]',
       index_page_skip_if_content_visible_value: 'true',
       index_url: conversation_list_path,
-      lane_params: lane_params_json(selection: [LIST_LANE_PARAM], form: %w[new])
+      lane_params: lane_params_json(selection: [LIST_LANE_PARAM], preview: [PEOPLE_PARAM], form: %w[new])
     )
   end
 

@@ -12,8 +12,12 @@ de:
             documents_count: Dokumente
             time_sessions_count: Zeiten
             uses_count: Gesamt
-            actions: Aktionen
-          actions_for: "Aktionen für „%{name}“"
+          count:
+            one: "1 Tag"
+            other: "%{count} Tags"
+          matches: "%{count} von %{total} Tags"
+          close: Tag schließen
+          discard: "Ungespeicherte Änderungen an „%{name}“ verwerfen?"
           rename: Umbenennen
           merge: Zusammenführen
           delete: Löschen
@@ -143,34 +147,9 @@ de:
           cancel: Abbrechen
           save: Speichern
       roles:
-        edit:
-          default_role_badge: Standard-Rolle
-          admin_badge: Administrator
-          custom_role_badge: Benutzerdefinierte Rolle
-          errors_html: "%{count} Fehler verhindert das Speichern dieser Rolle:"
-          basic_info: Grundlegende Informationen
-          title_label: Titel
-          description_label: Beschreibung
-          permissions_title: Berechtigungen
-          permissions_description: Wählen Sie die Berechtigungen aus, die dieser Rolle zugewiesen werden sollen. Diese Berechtigungen gelten für alle Benutzer, die diese Rolle haben.
-          search_placeholder: Berechtigungen durchsuchen...
-          search_hint: Wählen Sie unten eine Kategorie aus, um spezifische Berechtigungen zu konfigurieren
-          tab_all: Alle Berechtigungen
-          tab_projects: Projekt-Details
-          select_all: Alle auswählen
-          deselect_all: Alle abwählen
-          read_permissions: Lese-Berechtigungen
-          write_permissions: Schreib-Berechtigungen
-          other_permissions: Andere Berechtigungen
-          permissions_group: Berechtigungen
-          project_details_info: Verwenden Sie die bereichsspezifischen Berechtigungen, um detailliert zu steuern, welche Benutzer auf welche Projektdaten zugreifen können. Die Berechtigungen sind nach Funktionsbereichen (Tickets, Notizen, Chats, Dokumente, Zeiterfassung) organisiert.
-          read_access: Lesezugriff
-          write_access: Schreibzugriff
-          project_management: Projektmanagement
-          save: Speichern
         index:
           new_role_tooltip: Neue Rolle erstellen
-          matrix_view_tooltip: Rechte-Matrix
+          matrix_view_tooltip: Rechte vergleichen
       project_permissions:
         index:
           title: Team

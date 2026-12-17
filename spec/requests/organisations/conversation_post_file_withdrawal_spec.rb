@@ -59,7 +59,7 @@ RSpec.describe 'Taking a file of a message back', :ci_guard, type: :request do
 
   describe 'the link that takes a file back' do
     def withdraw_links
-      get organisation_conversation_path(north, conversation)
+      get organisation_conversation_path(north, conversation, frame: 'content')
       expect(response).to have_http_status(:ok)
       page = Nokogiri::HTML(response.body)
       expect(page.css('[data-conversation-file]').size).to eq(2) # the files are on the page

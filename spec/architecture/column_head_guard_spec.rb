@@ -62,7 +62,7 @@ module ColumnHeads
   # The matrices, whose heads name a thing (data-matrix-head). Closed.
   MATRIX_FILES = %w[
     app/views/organisations/access_matrix/index.html.erb
-    app/views/organisations/roles/index.html.erb
+    app/views/organisations/roles/_matrix.html.erb
   ].freeze
 
   module_function
@@ -148,7 +148,7 @@ module ColumnHeads
 end
 
 RSpec.describe 'column head guard' do
-  # Management lists use the shared settings header without a list tab slot.
+  # Some management lists use the shared settings header without a list tab slot.
   # The roles page also contains a separate permission matrix.
   it 'uses the common spacing and dividers for full-page list tables' do
     templates = ColumnHeads.files.grep(%r{\Aapp/views/(?:organisations/[^/]+|all_\w+)/[^/]+\.html\.erb\z})
@@ -171,7 +171,7 @@ RSpec.describe 'column head guard' do
     end
     expect(found).to include('tickets/_tickets_results.html.erb', 'knowledge/_knowledge_results.html.erb',
                              'meetings/_meetings_table.html.erb', 'projects/_list.html.erb', 'projects/_archived_table.html.erb',
-                             'all_people/_results.html.erb', 'memberships/index.html.erb', 'roles/index.html.erb', 'tags/index.html.erb')
+                             'all_people/_results.html.erb', 'memberships/index.html.erb', 'roles/index.html.erb', 'tags/_table.html.erb')
   end
 
   describe 'A: the head cells of a table' do

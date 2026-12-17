@@ -455,8 +455,7 @@ RSpec.describe 'The conversations above the organisations', :ci_guard, type: :re
       expect(response).to have_http_status(:ok)
       expect(response.body).not_to include('<html')
       expect(lane.at_css('.inbox-lane-head__project').text.strip).to eq('Suedhang AG')
-      expect(lane.at_css('a.inbox-lane-actions__open')['href']).to eq(organisation_conversation_path(south, south_one))
-      expect(lane.at_css('a.inbox-lane-actions__open')['target']).to eq('_top')
+      expect(lane.at_css("a[href='#{organisation_conversation_path(south, south_one)}']")).to be_nil
       expect(lane.at_css('turbo-frame#ticket_display_frame')['src'])
         .to eq(organisation_conversation_path(south, south_one, frame: 'content', frame_id: 'ticket_display_frame'))
       expect(lane.at_css('[data-lane-close]')).to be_present
@@ -558,7 +557,7 @@ RSpec.describe 'The conversations above the organisations', :ci_guard, type: :re
         lane_alone(new: 'conversation', org: north.id)
         expect(form['action']).to eq(organisation_conversations_path(north))
         get all_conversations_path(new: 'conversation', org: north.id, viewport: 'mobile')
-        expect(response).to redirect_to(new_organisation_conversation_path(north))
+        expect(response).to redirect_to(new_organisation_conversation_path(north, viewport: 'mobile'))
       end
 
       it 'writes "In" where the list is narrowed to one organisation, and carries that list state' do
@@ -850,10 +849,10 @@ RSpec.describe 'The conversations above the organisations', :ci_guard, type: :re
       expect(page.css('a[data-conversation-new]')).to be_empty
 
       get all_conversations_path(viewport: 'mobile', org: south.id)
-      expect(page.css('a[data-conversation-new]').sole['href']).to eq(new_organisation_conversation_path(south))
+      expect(page.css('a[data-conversation-new]').sole['href']).to eq(new_organisation_conversation_path(south, viewport: 'mobile'))
 
       get all_conversations_path(viewport: 'mobile', new: 'conversation', org: south.id)
-      expect(response).to redirect_to(new_organisation_conversation_path(south))
+      expect(response).to redirect_to(new_organisation_conversation_path(south, viewport: 'mobile'))
     end
   end
 

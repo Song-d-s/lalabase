@@ -43,7 +43,7 @@ export default class extends Controller {
   // where the panel is drawn.
   panelRequested(event) {
     this.cancel()
-    if (event?.params?.jump && this.hasPanelTarget) jumpTo(this.panelTarget.closest("header") || this.panelTarget)
+    if (event?.params?.jump && this.hasPanelTarget) jumpTo(this.panelTarget.closest("header") || this.panelTarget, { inset: 0 })
   }
 
   // Every answer that brings a change of the people draws the notice again

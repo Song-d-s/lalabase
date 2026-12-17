@@ -106,7 +106,9 @@ Conventions:
   After "no" a form that sends itself (`auto-submit`, the select that narrows a list) is put back to
   what the page shows (`form.reset()`, `sendsItself`); a search the person typed keeps its words.
   Not Back, a reload (a visit of the current address, also `leave()` of an ended
-  conversation) or closing the tab. The visit the answer of a form sent from the lane proposes is not
+  conversation) or closing the tab. Not a link with `data-turbo-stream` (older or newer messages,
+  taking a file back): Turbo sends it as a hidden form on `document.body`, outside the lane, and
+  its answer draws into the page. Any other link Turbo sends as a form (signing out) is asked. The visit the answer of a form sent from the lane proposes is not
   asked about, however long the send took: once that answer redirected
   (`turbo:before-fetch-response`, which comes before the visit; `turbo:submit-end` promises no
   order), the first visit passes, with no pause (until 2026-12-13 a pause of ten seconds from the
@@ -475,8 +477,8 @@ Similarly named controllers — analysis 2026-07-13 (AI DX slice 5), NOT duplica
   "n neue Nachrichten" (`notice` target) counts the messages of others across live answers and
   shrinks on `conversation-read:read`; `connect()` empties it, because a snapshot from Turbo's
   cache may show a count no controller holds. A click on it scrolls (`showArrived`): no hash and no
-  history entry, and the message lands below the phone shell's fixed head, which the controller
-  measures. The posts a live answer drew are marked (`markArrived`, `data-conversation-arrived`),
+  history entry, and the message lands at the top of the history, which scrolls by itself below
+  the phone shell's fixed head (`jumpTo` with `inset: 0`). The posts a live answer drew are marked (`markArrived`, `data-conversation-arrived`),
   but not the reply this page sent: its answer names it (`X-Conversation-Sent`), and after a long
   gap a live answer draws it.
   A 404 means the person reads the conversation no more: the

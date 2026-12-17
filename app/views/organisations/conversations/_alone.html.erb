@@ -31,7 +31,8 @@
       <p class="inbox-lane-notice__title"><%= conversation_alone_title(conversation) %></p>
       <p class="inbox-lane-notice__body"><%= t('views.organisations.conversations.alone.add_someone') %></p>
       <%= link_to t('views.organisations.conversations.head.add_person_label'),
-                  new_organisation_conversation_participant_path(current_organisation, conversation, conversation_view: conversation_view_token),
+                  new_organisation_conversation_participant_path(current_organisation, conversation, conversation_view: conversation_view_token,
+                                                                                 **conversation_page_query),
                   class: 'inbox-lane-notice__link',
                   data: { turbo_frame: '_top', turbo_stream: true, action: 'conversation-head#panelRequested',
                           conversation_head_jump_param: true, conversation_alone_add: true } %>

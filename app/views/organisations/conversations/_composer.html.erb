@@ -35,7 +35,7 @@
                                  'drop->message-files#drop', 'paste->message-files#paste',
                                  'lane-draft:discard->message-files#discard',
                                  'message-files:changed->neo-chat-composer#syncSend'].join(' ') } do |form| %>
-  <fieldset class="group flex min-w-0 flex-col gap-3.5" data-conversation-head-target="field" <%= 'disabled' if alone %>>
+  <fieldset class="group flex min-w-0 flex-col gap-2" data-conversation-head-target="field" <%= 'disabled' if alone %>>
     <%= render 'organisations/conversations/shown', seen_up_to: seen_up_to, after: after %>
     <%= hidden_field_tag :viewport, viewport_mode, id: nil %>
     <%= hidden_field_tag :conversation_view, conversation_view_token, id: nil %>

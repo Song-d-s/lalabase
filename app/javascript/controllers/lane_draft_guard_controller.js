@@ -11,8 +11,8 @@ import { escapeOwned } from "escape_owner"
 //
 // - a click that loads another thing into the lane (a row, the "+" of the list), shuts it (the
 //   ✕), loads the address the page stands on again (href="", the word of the banner that
-//   announces new rows) or leaves the page past Turbo (target="_top", such as the way to
-//   the full view, and data-turbo="false", such as the organisation switcher: Turbo does
+//   announces new rows) or leaves the page past Turbo (target="_top"
+//   and data-turbo="false", such as the organisation switcher: Turbo does
 //   not follow them, so no visit is announced): heard in the capture phase on the page,
 //   before Turbo and the lane's own controllers see the click;
 // - a form outside the lane that loads the list or the page (the search, a filter) or that
@@ -159,6 +159,11 @@ export default class extends Controller {
   submit(event) {
     const form = event.target
     if (!form || typeof form.closest !== "function" || form.closest("#ticket_pane")) return
+    // Turbo puts the form of a link with data-turbo-stream (older or newer messages,
+    // taking a file back) on document.body, outside the lane: its answer draws into the
+    // page and keeps the draft. Any other link form is asked as before: form.method says
+    // "get" for a Turbo DELETE too, so signing out asks before the session ends.
+    if (form.hidden && form.hasAttribute("data-turbo-stream")) return
     const loads = String(form.method || "").toLowerCase() === "get" || form.closest('[data-turbo="false"]')
     if (!loads) return
     if (this.stopUnlessDiscarded(event) && this.constructor.sendsItself(form)) form.reset()

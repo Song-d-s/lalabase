@@ -64,7 +64,7 @@ RSpec.describe 'The files of a message on the page', :ci_guard, type: :request d
   def drawn(post) = entry(post).css('[data-conversation-file]')
   def names(post) = drawn(post).css('bdi').map(&:text)
   def words(node) = node.text.squish
-  def open_page(**query) = get(organisation_conversation_path(north, conversation, **query))
+  def open_page = get(organisation_conversation_path(north, conversation, frame: 'content'))
   def files_of(post) = in_org(north) { ConversationPostFile.where(conversation_post_id: post.id).order(:position).to_a }
 
   describe 'a message' do

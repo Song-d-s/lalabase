@@ -48,7 +48,7 @@ RSpec.describe 'Taking a file of a message back', type: :system do
   def open_conversation(person, **query)
     sign_in person
     visit organisation_conversation_path(north, conversation, **query)
-    expect(page).to have_css('turbo-cable-stream-source[connected]', visible: :all)
+    wait_for_conversation_live
     wait_for_stimulus('#conversation_composer form', 'message-files')
   end
 
@@ -141,7 +141,7 @@ RSpec.describe 'Taking a file of a message back', type: :system do
       expect(page).to have_css('[data-conversation-file]', text: 'notiz.txt')
       expect(status_of(address)).to eq(404)
 
-      visit current_path
+      visit page.current_url
       expect(page).to have_css('[data-conversation-files-withdrawn]')
       expect(page).to have_css('[data-conversation-file]', count: 2)
       expect(page).to have_css('[data-conversation-file]', text: 'nur-datei.txt')
@@ -208,7 +208,7 @@ RSpec.describe 'Taking a file of a message back', type: :system do
     expect(find_by_id('conversation_reply').value).to eq('')
     replies = ActsAsTenant.with_tenant(north) { ConversationPost.where(conversation_id: conversation.id, user_id: ada.id).count }
     expect(replies).to eq(2)
-    expect(page).to have_text('Noch eine Datei', count: 1)
+    expect(page).to have_css('#conversation_posts [data-conversation-post-body]', text: 'Noch eine Datei', count: 1)
     expect(counters_of_first).to eq([2, 0])
   end
 

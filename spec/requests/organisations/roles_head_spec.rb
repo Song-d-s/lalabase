@@ -2,20 +2,8 @@
 
 require 'rails_helper'
 
-# What: the head of "Rollen und Rechte" and of the two pages below it
-#       (doc/verwaltung_seitennavigation_plan.md §5, slice S2; §7a, 1 and 3):
-#       - the list of roles: the view switch (list | matrix) first in the head's
-#         right group, then the help, the "+" (new role) outermost as the title
-#         action. The view is a GET parameter (?view=matrix, anything else is the
-#         list); the page holds the chosen view only and no script remembers a
-#         choice in the browser;
-#       - a new role and a role being edited: the section's head and a crumb line
-#         under it ("‹ Rollen und Rechte / Neue Rolle"), no back button. The
-#         crumb is the only way back to the list.
-# Why:  the tools stood in a row under the head, the switch was a client-side
-#       toggle whose inline script kept the choice in the browser, and the role
-#       forms carried a title of their own with a back arrow, unlike every other
-#       page of the management area.
+# The list and matrix share the management header. Direct links to a new or
+# existing role retain the selected view and place the form in its side panel.
 RSpec.describe 'Roles head', type: :request do
   let(:organisation) { create(:organisation, name: 'Beispiel GmbH') }
   let(:admin) { create(:user, first_name: 'Anna', last_name: 'Beispiel') }
@@ -124,41 +112,49 @@ RSpec.describe 'Roles head', type: :request do
     end
   end
 
-  describe 'the pages below the section' do
+  describe 'direct links to the role panel' do
     let(:role) { create(:role, organisation: organisation, title: 'Team') }
 
-    def expect_section_head_with_crumb(doc, page:)
+    def expect_role_panel(doc, heading:)
       main = doc.at_css('main')
-      crumb = main.at_css('[data-section-crumb]')
 
-      expect(main.at_css('h1').text.squish).to eq(I18n.t('settings.roles_permissions'))
+      expect(main.css('h1').map { |title| title.text.squish }).to eq([I18n.t('settings.roles_permissions')])
       expect(main.at_css('h1').ancestors.map { |node| node['class'].to_s.split }.flatten).not_to include('pt-6')
-      back = crumb.at_css("a[href='#{roles_path}']")
-      expect(back).to be_present
-      expect(back.text.squish).to include(I18n.t('settings.roles_permissions'))
-      expect(crumb.at_css('[aria-current="page"]').text.squish).to eq(page)
-      expect(main.css('i.bi-arrow-left')).to be_empty
-      expect(main.css('[aria-current="page"]').size).to eq(1)
-      # The crumb is the only way back: no button that only leads to the list.
-      expect(main.css("a[href='#{roles_path}']").size).to eq(1)
+      expect(main.at_css('[data-section-crumb]')).to be_nil
+      expect(main.at_css('.role-panel h2').text.squish).to eq(heading)
     end
 
-    it 'gives the new role form the head of the section and a crumb back to it' do
-      expect_section_head_with_crumb(doc_for(new_organisation_role_path(organisation)), page: I18n.t('organisations.roles.new.title'))
+    it 'opens the new role form beside the list' do
+      doc = doc_for(new_organisation_role_path(organisation))
+
+      expect_role_panel(doc, heading: I18n.t('organisations.roles.new.title'))
+      expect(doc.at_css('#list-view')).to be_present
+      expect(doc.at_css('.role-panel input[name="role[title]"]')).to be_present
     end
 
-    it 'gives the edit form the head of the section and a crumb naming the role' do
-      expect_section_head_with_crumb(doc_for(edit_organisation_role_path(organisation, role)), page: 'Team')
+    it 'opens the selected role beside the list and keeps that role when switching views' do
+      doc = doc_for(edit_organisation_role_path(organisation, role))
+
+      expect_role_panel(doc, heading: 'Team')
+      expect(doc.at_css("#list-view [data-role-id='#{role.id}'] a[aria-current='true']")).to be_present
+      matrix_url = edit_organisation_role_path(organisation, role, view: 'matrix')
+      expect(right_group(doc).at_css("a[href='#{matrix_url}']")).to be_present
+
+      comparison = doc_for(matrix_url)
+      expect_role_panel(comparison, heading: 'Team')
+      expect(comparison.at_css('#matrix-view')).to be_present
+      expect(comparison.at_css('#list-view')).to be_nil
     end
 
-    it 'keeps the stored name in the crumb when a changed name is refused' do
+    it 'keeps the stored name in the panel heading and the rejected name in the field' do
       ActsAsTenant.with_tenant(organisation) { create(:role, organisation: organisation, title: 'Beratung') }
 
       patch organisation_role_path(organisation, role), params: { role: { title: 'Beratung' } }
 
       expect(response).to have_http_status(:unprocessable_content)
-      crumb = Nokogiri::HTML(response.body).at_css('main [data-section-crumb] [aria-current="page"]')
-      expect(crumb.text.squish).to eq('Team')
+      doc = Nokogiri::HTML(response.body)
+      expect_role_panel(doc, heading: 'Team')
+      expect(doc.at_css('.role-panel input[name="role[title]"]')['value']).to eq('Beratung')
     end
   end
 end

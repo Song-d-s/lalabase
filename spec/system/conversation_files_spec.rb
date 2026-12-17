@@ -122,7 +122,7 @@ RSpec.describe 'The files of a message in the browser', :ci_guard, type: :system
     ensure
       page.driver.browser.execute_cdp('Browser.setDownloadBehavior', behavior: 'default')
     end
-    expect(page).to have_current_path(organisation_conversation_path(organisation, conversation), ignore_query: true)
+    expect(page).to have_current_path(organisation_conversations_path(organisation, conversation: conversation.id))
   end
 
   it 'stay, once, while the text of their message is translated and back' do

@@ -51,7 +51,7 @@ RSpec.describe 'A conversation nobody else reads', type: :system do
   def open_conversation(user)
     sign_in user
     visit organisation_conversation_path(organisation, conversation)
-    expect(page).to have_css('turbo-cable-stream-source[connected]', visible: :all)
+    wait_for_conversation_live
     wait_for_stimulus('[data-controller~="conversation-head"]', 'conversation-head')
   end
 
@@ -92,7 +92,7 @@ RSpec.describe 'A conversation nobody else reads', type: :system do
       select 'Dora Admin', from: panel_key('add_label')
       click_on panel_key('add')
     end
-    expect(page).to have_current_path(organisation_conversation_path(organisation, conversation))
+    expect(page).to have_current_path(organisation_conversations_path(organisation, conversation: conversation.id))
 
     expect(page).to have_css('[data-conversation-people]', text: 'Dora Admin')
     expect(page).to have_no_css('[data-conversation-alone]')
@@ -128,7 +128,7 @@ RSpec.describe 'A conversation nobody else reads', type: :system do
     expect(page).to have_css('[data-conversation-waiting] li', text: I18n.t("#{invitations}.waiting", address: 'gast.neu@example.com', until: '').strip)
     expect(page).to have_no_css('[data-conversation-alone]')
     expect(reply_field).not_to be_disabled
-    expect(page).to have_current_path(organisation_conversation_path(organisation, waiting))
+    expect(page).to have_current_path(organisation_conversations_path(organisation, conversation: waiting.id))
     reply_field.set('Jetzt geht es weiter')
     expect(reply_field.value).to eq('Jetzt geht es weiter')
   end
