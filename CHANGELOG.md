@@ -116,6 +116,15 @@ starts (`db:prepare lalabase:data_backfills`). Without Docker, run
   error was answered as saved; the form says now that something went wrong. A message that
   arrives while the form is open stands in front of it; before, it lay behind the form. And
   after a save that failed, the form asks before it closes with what was typed.
+- A form sent in the first moments of a page, or after the page had stood idle, could go
+  nowhere without a word: a filter did not filter, a reply stayed in its field, a button did
+  nothing. The page checks the session in that moment; the form waits for the check now and is
+  sent right after it.
+- After "Delete conversation", the page could end at the address of the conversation that was
+  just deleted, without the line that says so, when it asked for new messages in the same
+  moment. It leads to the list now.
+- On a phone, a list that opened in its desktop layout took taps for a moment before the
+  phone's layout replaced it, and they were lost. It is replaced at once now.
 
 ### Upgrade notes
 
