@@ -88,6 +88,72 @@ RSpec.describe 'Admin::Users directory', :ci_guard, type: :request do
       expect(row(unlocked)['data-filter-status']).to eq('active')
     end
 
+    it 'offers every state in the filter and tones each one' do
+      people = {
+        active: create(:user),
+        inactive: create(:user, active: false),
+        locked: create(:user, locked_at: 1.minute.ago),
+        unconfirmed: create(:user).tap { |user| user.update_columns(confirmed_at: nil) },
+        deletion: create(:user, scheduled_deletion_at: 3.days.from_now)
+      }
+
+      get admin_users_path
+
+      expect(page.css('#dir-filter-status option').pluck('value').compact_blank).to eq(%w[active unconfirmed locked inactive deletion])
+      expect(people.transform_values { |user| row(user)['data-filter-status'] }).to eq(people.keys.index_with(&:to_s))
+      expect(people.transform_values { |user| cell(user, :status)['class'] }).to eq(
+        active: nil, inactive: 'dir-muted', locked: 'dir-attention', unconfirmed: 'dir-attention', deletion: 'dir-attention'
+      )
+    end
+
+    it 'names the first state that applies, and the filter finds the account by each of them' do
+      everything = create(:user, active: false, locked_at: 1.minute.ago)
+      everything.update_columns(confirmed_at: nil)
+      locked = create(:user, locked_at: 1.minute.ago)
+      locked.update_columns(confirmed_at: nil)
+
+      get admin_users_path
+
+      expect(cell(everything, :status).text).to eq('Inaktiv')
+      expect(row(everything)['data-filter-status']).to eq('inactive locked unconfirmed')
+      expect(cell(locked, :status).text).to eq('Gesperrt')
+    end
+
+    it 'says how long ago within a day, and the date from a day on' do
+      recent = create(:user, last_seen_at: 23.hours.ago)
+      older = create(:user, last_seen_at: 25.hours.ago)
+
+      get admin_users_path
+
+      expect(cell(recent, :seen).text).to eq('vor etwa 23 Stunden')
+      expect(cell(older, :seen).text).to eq(I18n.l(older.last_seen_at.to_date))
+    end
+
+    it 'counts active and inactive accounts, and who came or was created in the last 30 days' do
+      create(:user, active: false, last_seen_at: 31.days.ago, created_at: 31.days.ago)
+      create(:user, last_seen_at: 29.days.ago, created_at: 29.days.ago)
+      create(:user, last_seen_at: nil, created_at: 40.days.ago)
+
+      get admin_users_path
+
+      entries = page.css('.dir-statistics dl div').to_h { |entry| [entry.at_css('dt').text.strip, entry.at_css('dd').text.strip] }
+      expect(entries).to include('Aktive Konten' => '2', 'Inaktive Konten' => '1', 'Gelöschte Konten' => '0',
+                                 'Waren da' => '1', 'Neu angelegt' => '1')
+    end
+
+    it 'lists the organisations of all users once each, by name, and those without one' do
+      organisation = join(person, 'Werkstatt Nord').organisation
+      join(create(:user), 'atelier Birke')
+      ActsAsTenant.with_tenant(organisation) { create(:membership, user: create(:user), organisation: organisation) }
+
+      get admin_users_path
+
+      options = page.css('#dir-filter-organisation option').map { |option| [option.text, option['value']] }.drop(1)
+      expect(options.map(&:first)).to eq(['Ohne Organisation', 'atelier Birke', 'Werkstatt Nord'])
+      expect(options.first.last).to eq('none')
+      expect(row(person)['data-filter-organisation']).to eq(person.memberships.first.organisation_id)
+    end
+
     it 'leaves the system account and deleted accounts out, and counts the deleted ones' do
       User.system
       deleted = create(:user, first_name: 'Gone', deleted_at: 1.day.ago)
@@ -100,7 +166,7 @@ RSpec.describe 'Admin::Users directory', :ci_guard, type: :request do
       expect(count.at_css('dd').text.strip).to eq('1')
 
       get admin_dashboard_path
-      expect(page.text).to match(/Benutzer.*#{Admin::User.listed.count}/m)
+      expect(page.at_css("a[href='#{admin_users_path}'] p.text-2xl").text).to eq(Admin::User.listed.count.to_s)
     end
 
     it 'asks the database the same number of questions for any number of users' do
@@ -146,6 +212,19 @@ RSpec.describe 'Admin::Users directory', :ci_guard, type: :request do
       expect(page.at_css("button[form='user-remove-#{membership.id}']")['aria-label']).to eq('Aus Werkstatt Nord entfernen')
       # Nothing was written, so the list keeps its row.
       expect(page.at_css('template')).to be_nil
+    end
+
+    it 'names the last sign-in, the failed ones of the last 24 hours and a missing confirmation' do
+      create(:user_activity, :login, user: person, created_at: 2.hours.ago)
+      create(:user_activity, :login_failed, user: person, created_at: 23.hours.ago)
+      create(:user_activity, :login_failed, user: person, created_at: 25.hours.ago)
+      person.update_columns(confirmed_at: nil, last_seen_at: nil)
+
+      get panel_admin_user_path(person), headers: frame
+
+      details = page.css('#dir-section-overview dl.details div').to_h { |entry| [entry.at_css('dt').text, entry.at_css('dd').text] }
+      expect(details).to include('Zuletzt gesehen' => 'Noch nie', 'Letzte Anmeldung' => 'vor etwa 2 Stunden',
+                                 'Fehlversuche (24 h)' => '1', 'E-Mail bestätigt' => 'Nein')
     end
 
     it 'stands on a page of its own without the frame' do
@@ -237,6 +316,15 @@ RSpec.describe 'Admin::Users directory', :ci_guard, type: :request do
 
       expect(response).to redirect_to(admin_users_path)
       expect(flash[:notice]).to include(person.display_name)
+    end
+
+    it 'answers a refused save without the frame with the panel on its page' do
+      patch admin_user_path(person), params: { user: { active: 'maybe' } }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(page.at_css('.admin-directory')['data-standalone']).to eq('true')
+      expect(page.at_css('#dir-errors')).to be_present
+      expect(person.reload).to be_active
     end
   end
 
