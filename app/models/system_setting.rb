@@ -29,10 +29,9 @@ class SystemSetting < ApplicationRecord
   # .founder_signup_console_url for why.
   FOUNDER_SIGNUP_ACCOUNT_PLACEHOLDER = '%{account_id}' # rubocop:disable Style/FormatStringToken
 
-  ASSISTANT_INSTRUCTION_KEYS = {
-    'de' => :assistant_additional_instructions_de,
-    'en' => :assistant_additional_instructions_en
-  }.freeze
+  # One setting per chat language (Lalabase::Languages owns the list), so a new
+  # chat language gets its field without a second list to keep in step.
+  ASSISTANT_INSTRUCTION_KEYS = Lalabase::Languages::SUPPORTED.index_with { |locale| :"assistant_additional_instructions_#{locale}" }.freeze
 
   SETTINGS = {
     allow_registration: {
