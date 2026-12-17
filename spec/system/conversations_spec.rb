@@ -175,6 +175,7 @@ RSpec.describe 'A conversation between two people', type: :system do
 
     expect(page).to have_css('[data-conversation-name]', text: 'Rückfrage')
     expect(page).to have_field(I18n.t('views.organisations.conversations.composer.label'))
+    expect(page).to have_css('#ticket_pane #conversation_reply:focus')
     # Enter opened it beside the list, as a click does: the address names it,
     # and the row it came from is still on the page.
     expect(page).to have_current_path(organisation_conversations_path(organisation, conversation: result.resource.id))
@@ -664,6 +665,7 @@ RSpec.describe 'A conversation between two people', type: :system do
 
       expect(page).to have_current_path(organisation_conversation_path(organisation, started), ignore_query: true)
       expect(page).to have_css('[data-conversation-name]', text: 'Budget Nord')
+      expect(page).to have_no_css('#conversation_reply:focus')
       expect(shown_texts).to eq(['Guten Morgen Ben'])
 
       # The "+" leads to the page of the form.
@@ -721,6 +723,7 @@ RSpec.describe 'A conversation between two people', type: :system do
 
       expect(page).to have_current_path(list_path(conversation: first.id, people: 1))
       expect(page).to have_css('#ticket_pane [data-conversation-people-panel]')
+      expect(page).to have_no_css('#conversation_reply:focus')
       expect(page).to have_no_css('#ticket_pane a.inbox-lane-actions__open', visible: :all)
       find('#ticket_pane [data-lane-close]').click
       expect(page).to have_current_path(list_path)
@@ -825,9 +828,9 @@ RSpec.describe 'A conversation between two people', type: :system do
       visit list_path
       open_row(first)
       expect(page).to have_css(lane_title, text: 'Messestand')
-      field = find_by_id('conversation_reply')
-      field.send_keys('Ein halber Gedanke')
-      expect(field.value).to eq('Ein halber Gedanke')
+      expect(page).to have_css('#ticket_pane #conversation_reply:focus')
+      page.send_keys('Ein halber Gedanke')
+      expect(find_by_id('conversation_reply').value).to eq('Ein halber Gedanke')
 
       # Another row: the question is asked, in the words of the page.
       expect(dismiss_confirm { find("#{row(second)} a").click }).to eq(question)
@@ -853,6 +856,7 @@ RSpec.describe 'A conversation between two people', type: :system do
       expect(page).to have_current_path(list_path(conversation: second.id))
       expect(page).to have_css("#{row(second)} a.selected-row")
       expect(page).to have_no_css("#{row(first)} a.selected-row")
+      expect(page).to have_css('#ticket_pane #conversation_reply:focus')
       expect(find_by_id('conversation_reply').value).to eq('')
 
       # The way out shuts the lane and takes the conversation out of the address.

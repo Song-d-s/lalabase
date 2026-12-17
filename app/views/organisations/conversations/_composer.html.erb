@@ -1,4 +1,4 @@
-<%# locals: (conversation:, seen_up_to:, after:, body:, error:, viewport_mode:, alone: nil) %>
+<%# locals: (conversation:, seen_up_to:, after:, body:, error:, viewport_mode:, alone: nil, autofocus: false) %>
 <%# The reply field at the foot of a conversation. On a desk Enter sends and
     Shift+Enter is a new line (never while a character is being composed); on
     a phone Enter is a new line and the button sends. The button shows once
@@ -50,6 +50,7 @@
       <% actions << 'keydown->neo-chat-composer#submitOnEnter' if conversation_enter_sends?(viewport_mode) %>
       <div class="message-files-box">
         <%= form.text_area :body, id: 'conversation_reply', value: body, rows: (body.present? ? 2 : 1),
+                                  autofocus: autofocus,
                                   placeholder: t('views.organisations.conversations.composer.placeholder'),
                                   class: 'people-input people-input--area message-files-field',
                                   aria: { describedby: ['conversation-composer-hint', ('conversation-composer-error' if error.present?)].compact.join(' '),
