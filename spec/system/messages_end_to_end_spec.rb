@@ -145,7 +145,8 @@ RSpec.describe 'A message reaches its reader in the place of the messages', :ci_
     find("#sidebar a[href='#{list_path}']").click
     expect(page).to have_current_path(list_path)
     expect(page).to have_css("#{row(conversation)}[data-unread] [data-conversation-dot]")
-    expect(page).to have_css("#{row(conversation)} [data-conversation-last]", text: 'Ben Schreiber: Wer baut am Montag auf?')
+    expect(page).to have_css("#{row(conversation)} .people-row__sub", exact_text: 'Ben Schreiber')
+    expect(page).to have_css("#{row(conversation)} [data-conversation-last]", exact_text: 'Wer baut am Montag auf?')
 
     # The row opens the conversation beside the list. Once the message stood on screen
     # the page books the read: the row is read, "Nachrichten" counts nothing, and

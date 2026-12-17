@@ -51,6 +51,7 @@ de:
           delete: Unterhaltung löschen
         index:
           title: Nachrichten
+          more_people: "%{count} weitere"
           list_label: Deine Unterhaltungen
           empty_title: Noch keine Nachrichten
           empty_text: Schreib jemandem aus dieser Organisation.

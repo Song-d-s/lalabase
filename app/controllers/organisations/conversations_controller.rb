@@ -366,7 +366,7 @@ module Organisations
     def render_list_alone
       load_list
       render partial: 'organisations/conversations/list', formats: [:html], layout: false,
-             locals: { conversations: @conversations, unread: @unread, last_messages: @last_messages,
+             locals: { conversations: @conversations, row_people: @row_people, unread: @unread, last_messages: @last_messages,
                        pagy: @pagy, viewport_mode: @viewport_mode, open: nil }
     end
 
@@ -391,6 +391,7 @@ module Organisations
       @pagy, @conversations = paginate(readable.with_people.order(last_post_at: :desc, id: :desc), past_end: :last)
       @unread = unread_counts(@conversations)
       @last_messages = last_messages(@conversations)
+      @row_people = Conversations::RowPeople.for_list(@conversations, viewer: current_user)
     end
 
     # The conversation as a row of the list, for the answer of a read: found through the
@@ -405,6 +406,7 @@ module Organisations
       @list_scope = read_list_scope
       @unread = unread_counts([@listed])
       @last_messages = last_messages([@listed])
+      @row_people = Conversations::RowPeople.for_list([@listed], viewer: current_user)
     end
 
     # The list beside the lane the read was sent from, by the token its page gave it

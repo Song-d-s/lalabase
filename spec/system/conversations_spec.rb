@@ -94,7 +94,8 @@ RSpec.describe 'A conversation between two people', type: :system do
       visit organisation_conversations_path(organisation)
       row = find("#conversation_row_#{conversation.id}")
       expect(row).to have_text('Budget Nord')
-      expect(row).to have_text('Ada Autorin: Guten Morgen Ben')
+      expect(row).to have_css('.people-row__sub', exact_text: 'Ada Autorin')
+      expect(row).to have_css('[data-conversation-last]', exact_text: 'Guten Morgen Ben')
 
       # A direct link opens the same lane as a row. The page says what it
       # showed once the message stood on screen.
@@ -660,8 +661,11 @@ RSpec.describe 'A conversation between two people', type: :system do
 
       # A row names the conversation and its last message, and leads to its page.
       row = find("#conversation_row_#{started.id} a")
-      expect(row).to have_text('Budget Nord').and have_text('Ada Autorin: Guten Morgen Ben')
-      row.click
+      expect(row).to have_text('Budget Nord')
+      expect(row).to have_css('.people-row__sub', exact_text: 'Ada Autorin')
+      expect(row).to have_css('[data-conversation-last]', exact_text: 'Guten Morgen Ben')
+      expect(row).to have_css('.neo-user-avatar', exact_text: ada.initials)
+      row.find('.neo-user-avatar').click
 
       expect(page).to have_current_path(organisation_conversation_path(organisation, started), ignore_query: true)
       expect(page).to have_css('[data-conversation-name]', text: 'Budget Nord')
@@ -744,7 +748,8 @@ RSpec.describe 'A conversation between two people', type: :system do
       expect(page).to have_css('.conversations-page .layout.hide-content')
       expect(page).to have_css("#{row(first)}[data-unread] [data-conversation-dot]")
       expect(page).to have_css("#{row(first)} [data-conversation-unread]", text: I18n.t('views.organisations.conversations.index.unread', count: 1))
-      expect(page).to have_css("#{row(first)} [data-conversation-last]", text: 'Ada Autorin: Guten Morgen Ben')
+      expect(page).to have_css("#{row(first)} .people-row__sub", exact_text: 'Ada Autorin')
+      expect(page).to have_css("#{row(first)} [data-conversation-last]", exact_text: 'Guten Morgen Ben')
       expect_sidebar_counts(notifications: '2', messages: '2')
 
       open_row(first)

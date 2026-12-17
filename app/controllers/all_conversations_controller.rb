@@ -247,7 +247,7 @@ class AllConversationsController < ApplicationController
   def render_list_alone
     load_list
     render partial: 'all_conversations/list', formats: [:html], layout: false,
-           locals: { conversations: @conversations, viewport_mode: @viewport_mode, open: nil }
+           locals: { conversations: @conversations, row_people: @row_people, viewport_mode: @viewport_mode, open: nil }
   end
 
   # The rows of the page, read per organisation under its own tenant and handed out as
@@ -259,6 +259,7 @@ class AllConversationsController < ApplicationController
                                                              page: params.permit(:page)[:page], per_page: items_per_page,
                                                              archived: ConversationsHelper.archived_list?(request))
     @pagy = @conversations.page
+    @row_people = Conversations::RowPeople.for_list(@conversations.rows, viewer: current_user)
   end
 
   def list_live?
