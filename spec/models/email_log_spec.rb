@@ -211,6 +211,18 @@ RSpec.describe EmailLog, type: :model do
           expect(described_class.last_sent).to eq([later, earlier])
         end
       end
+
+      # A run that claims a delivery writes `sent` before the mail leaves; only `sent_at`
+      # says it left, and a mail that was delivered or opened since keeps it.
+      it 'goes by sent_at, not by the status' do
+        with_tenant(organisation) do
+          create_log(status: :sent, sent_at: nil)
+          delivered = create_log(status: :delivered, sent_at: 2.hours.ago)
+          opened = create_log(status: :opened, sent_at: 1.hour.ago)
+
+          expect(described_class.last_sent).to eq([opened, delivered])
+        end
+      end
     end
 
     describe '.for_notification' do

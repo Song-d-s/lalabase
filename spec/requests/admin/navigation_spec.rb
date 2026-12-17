@@ -49,6 +49,13 @@ RSpec.describe 'Admin navigation', type: :request do
     expect(account.text).to include(admin_beuser.email)
   end
 
+  it 'names an operator without a first name by the address' do
+    admin_beuser.update_columns(firstname: '')
+    get admin_dashboard_path
+
+    expect(navigation.at_css('.admin-account summary').text.squish).to eq(admin_beuser.email)
+  end
+
   # Two entries share the controller of the users, two the one of the activities.
   {
     admin_dashboard: 'Dashboard',

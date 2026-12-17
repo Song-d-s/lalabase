@@ -98,6 +98,16 @@ RSpec.describe 'Admin::Dashboard', type: :request do
       first = section('emails').at_css('li a')
       expect(first.text.squish).to eq('Ohne Betreff a+b@example.com Werkstatt Nord vor einer Minute')
       expect(first['href']).to eq('/admin/email_logs?search=a%2Bb%40example.com')
+      expect(section('emails').css('.admin-overview__organisation').map(&:text)).to eq(['Werkstatt Nord', '–', '–', '–', '–'])
+    end
+
+    # Within a day the time alone would not say which day: the date stands beside it.
+    it 'names the date beside a deployment of the last hours' do
+      deployed_at = 2.hours.ago
+      allow(Lalabase::Deployment).to receive_messages(commit: 'abc123', deployed_at: deployed_at)
+      get admin_dashboard_path
+
+      expect(page.at_css('.admin-overview__deployment dd').text).to eq("vor etwa 2 Stunden · #{I18n.l(deployed_at.to_date)}")
     end
 
     it 'names the deployment that runs' do
