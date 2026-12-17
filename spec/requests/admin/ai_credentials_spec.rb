@@ -307,6 +307,15 @@ RSpec.describe 'Admin::AiCredentials', type: :request do
       panel.css(%(form[action="#{toggle_enabled_admin_ai_credential_path(credential)}"]))
     end
 
+    it 'asks for the sign-in of the backend' do
+      credential = create(:admin_ai_credential)
+      get admin_log_out_path
+
+      get panel_admin_ai_credential_path(credential), headers: frame
+
+      expect(response).to redirect_to(admin_log_in_path)
+    end
+
     it 'offers every action for a credential nothing holds on to, and asks before the delete' do
       credential = create(:admin_ai_credential, active: false)
 
@@ -314,6 +323,7 @@ RSpec.describe 'Admin::AiCredentials', type: :request do
 
       expect(panel.at_css('#dir-panel')['data-id']).to eq(credential.id)
       expect(panel.at_css('.admin-directory')).to be_nil
+      expect(response.body).not_to include('<body')
       expect(deletes(panel, credential).size).to eq(1)
       expect(deletes(panel, credential).first.parent['data-turbo-confirm']).to be_present
       expect(toggles(panel, credential).size).to eq(1)
@@ -341,6 +351,22 @@ RSpec.describe 'Admin::AiCredentials', type: :request do
       expect(panel.text).to include(I18n.t('admin.ai_credentials.panel.in_use'))
     end
 
+    # A credential that is off can be switched on again, whatever uses it: only
+    # switching it off is refused (AiCredentialDestroyProtection).
+    it 'offers to switch on what a package uses while it is off, and names the package before the default' do
+      credential = create(:admin_ai_credential, :active, region: 'eu')
+      create(:ai_package, embedding_credential_id: credential.id)
+      credential.update_column(:enabled, false)
+
+      panel = open_panel(credential)
+
+      expect(toggles(panel, credential).size).to eq(1)
+      expect(toggles(panel, credential).first.text).to include(I18n.t('admin.ai_credentials.panel.enable'))
+      expect(deletes(panel, credential)).to be_empty
+      expect(panel.text).to include(I18n.t('admin.ai_credentials.panel.in_use'))
+      expect(panel.text).not_to include(I18n.t('admin.ai_credentials.panel.default_kept'))
+    end
+
     %w[de en].each do |locale|
       it "never holds the key, and has every text in #{locale}" do
         credential = create(:admin_ai_credential, active: false, access_token: "sk-test-#{'x' * 24}")
@@ -350,6 +376,27 @@ RSpec.describe 'Admin::AiCredentials', type: :request do
         expect(response).to have_http_status(:ok)
         expect(response.body).not_to include(credential.access_token)
         expect(response.body).not_to match(/translation[ _]missing/i)
+      end
+    end
+  end
+
+  # The default of a provider that is switched off is what somebody has to see.
+  describe 'the state of a credential in the list' do
+    {
+      [true, true] => %i[default],
+      [true, false] => %i[default disabled],
+      [false, true] => %i[enabled],
+      [false, false] => %i[disabled]
+    }.each do |(active, enabled), states|
+      it "names #{states.join(' and ')} for a credential #{active ? 'that is the default' : 'beside the default'}, " \
+         "switched #{enabled ? 'on' : 'off'}" do
+        credential = create(:admin_ai_credential, active: active, enabled: enabled)
+        log_in_admin
+
+        get admin_ai_credentials_path
+
+        cell = Nokogiri::HTML(response.body).at_css(%(tr[data-id="#{credential.id}"] [data-column="status"]))
+        expect(cell.text.squish).to eq(states.map { |state| I18n.t("admin.ai_credentials.states.#{state}") }.join(', '))
       end
     end
   end

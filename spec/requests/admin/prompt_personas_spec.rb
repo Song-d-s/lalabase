@@ -160,6 +160,14 @@ RSpec.describe 'Admin::PromptPersonas', type: :request do
       expect(page.at_css('template tr')['data-id']).to eq(persona.id)
     end
 
+    it 'keeps the instructions of a language the form leaves out' do
+      patch admin_prompt_persona_path(persona), params: { prompt_persona: { prompt_fragments: { de: 'Plane genau.' } } }, headers: frame
+
+      expect(response).to have_http_status(:ok)
+      expect(persona.reload.prompt_fragments).to eq('de' => 'Plane genau.', 'en' => 'Plan.')
+      expect(persona.labels).to eq('de' => 'Planung', 'en' => 'Planning')
+    end
+
     it 'refuses an empty key without the row, and keeps the saved one in the head' do
       patch admin_prompt_persona_path(persona), params: { prompt_persona: { key: '' } }, headers: frame
 

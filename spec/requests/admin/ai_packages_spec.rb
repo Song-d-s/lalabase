@@ -92,6 +92,12 @@ RSpec.describe 'Admin::AiPackages', type: :request do
   end
 
   describe 'GET /admin/ai_packages/:id/panel' do
+    it 'asks for the sign-in of the backend' do
+      get panel_admin_ai_package_path(create(:ai_package))
+
+      expect(response).to redirect_to(admin_log_in_path)
+    end
+
     it 'holds the claims of the package, its tiers with their credential, and the way to its page' do
       package = create(:ai_package, :with_tiers, name: 'Europäisch', jurisdiction: 'eu_native', processing_region: 'Frankreich')
       log_in_admin
@@ -102,6 +108,7 @@ RSpec.describe 'Admin::AiPackages', type: :request do
       expect(response).to have_http_status(:ok)
       expect(panel.at_css('#dir-panel')['data-id']).to eq(package.id)
       expect(panel.at_css('.admin-directory')).to be_nil
+      expect(response.body).not_to include('<body')
       expect(panel.text).to include(I18n.t('views.admin.ai_packages.jurisdictions.eu_native'), 'Frankreich')
       expect(panel.css('#package-tiers li a').pluck('href'))
         .to eq(package.tiers.map { |tier| admin_ai_credential_path(tier.chat_credential) })

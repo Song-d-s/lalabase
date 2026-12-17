@@ -51,6 +51,26 @@ RSpec.describe 'Admin: deleted users', :ci_guard, type: :request do
     expect(response.body).not_to match(/translation[ _]missing/i)
   end
 
+  it 'counts the deletions by when and by how, and nothing it does not show' do
+    today = create(:user, deleted_at: Time.current, active: false)
+    this_week = create(:user, deleted_at: 3.days.ago, active: false)
+    create(:user, deleted_at: 20.days.ago, active: false)
+    create(:user, deleted_at: 40.days.ago, active: false)
+    create(:user)
+    create(:user_deletion, :backend_deletion, deleted_user_id: today.id, deleter: operator)
+    create(:user_deletion, deleted_user_id: this_week.id, deleter: this_week, deleted_at: 3.days.ago)
+    log_in
+
+    get deleted_admin_users_path
+
+    counts = page.css('dl.distribution div').to_h { |entry| [entry.at_css('dt').text.strip, entry.at_css('dd').text.strip] }
+    expect(counts).to eq(
+      %w[deleted_today deleted_this_week deleted_this_month backend_deletions selfservice_deletions]
+        .zip(%w[1 2 3 1 1]).to_h { |key, count| [I18n.t("admin.deleted_users.statistics.#{key}"), count] }
+    )
+    expect(page.at_css('#dir-count').text.strip).to eq('4')
+  end
+
   it 'says so when nobody was deleted' do
     log_in
 

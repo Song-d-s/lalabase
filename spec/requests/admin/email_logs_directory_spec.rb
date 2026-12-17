@@ -5,6 +5,8 @@ require 'rails_helper'
 # GET /admin/email_logs as the shared list that the server searches, filters and
 # pages, and one mail as the panel beside it (GET :id).
 RSpec.describe 'Admin::EmailLogs directory', :ci_guard, type: :request do
+  include ActiveSupport::Testing::TimeHelpers
+
   let(:operator) { create(:beuser) }
   let(:organisation) { create(:organisation, name: 'Werkstatt Nord') }
   let(:frame) { { 'Turbo-Frame' => Admin::DirectoryHelper::DIRECTORY_FRAME } }
@@ -49,9 +51,11 @@ RSpec.describe 'Admin::EmailLogs directory', :ci_guard, type: :request do
     # Date.parse refuses a text over 128 characters with a plain ArgumentError, not a Date::Error.
     long_date = "#{Date.current.iso8601}#{' ' * 130}"
 
-    [{ status: 'nonsense' }, { status: ['failed'] }, { date_from: 'someday' }, { date_to: { a: 'b' } },
-     { date_from: long_date }, { search: ['x'] }, { search: '   ' }].each do |params|
-      it "takes #{params.transform_values { |value| value.is_a?(String) ? value.strip : value }} for no filter" do
+    { 'an unknown status' => { status: 'nonsense' }, 'a list of statuses' => { status: ['failed'] },
+      'a word for a date' => { date_from: 'someday' }, 'a hash for a date' => { date_to: { a: 'b' } },
+      'a date padded past 128 characters' => { date_from: long_date },
+      'a list to search for' => { search: ['x'] }, 'blanks to search for' => { search: '   ' } }.each do |name, params|
+      it "takes #{name} for no filter" do
         log = mail(:delivered)
 
         get admin_email_logs_path, params: params
@@ -69,6 +73,50 @@ RSpec.describe 'Admin::EmailLogs directory', :ci_guard, type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(response.body).to include(log.id)
+    end
+
+    EmailLog.statuses.each_key do |status|
+      it "filters by the status #{status}" do
+        logs = EmailLog.statuses.keys.index_with { |each| mail(status: each) }
+
+        get admin_email_logs_path, params: { status: status }
+
+        expect(listed).to eq([logs.fetch(status).id])
+      end
+    end
+
+    it 'searches for the first hundred characters of what was typed' do
+      wanted = mail(:delivered, recipient_email: "#{'a' * 100}@example.com")
+
+      get admin_email_logs_path, params: { search: "#{'a' * 100}b" }
+
+      expect(listed).to eq([wanted.id])
+      expect(page.at_css('#dir-query')['value']).to eq('a' * 100)
+    end
+
+    describe 'a range of dates' do
+      let(:limit) { Admin::EmailLogsController::MAX_DATE_RANGE_DAYS }
+      let(:warning) { I18n.t('flash.admin.email_logs.date_range_limited', days: limit) }
+
+      def exported_from
+        Rack::Utils.parse_query(URI(page.at_css('#email-export')['href']).query)['date_from']
+      end
+
+      it "keeps a range of #{Admin::EmailLogsController::MAX_DATE_RANGE_DAYS} days" do
+        from = Date.current - limit
+
+        get admin_email_logs_path, params: { date_from: from.iso8601, date_to: Date.current.iso8601 }
+
+        expect(response.body).not_to include(warning)
+        expect(exported_from).to eq(from.iso8601)
+      end
+
+      it 'shortens a longer one to that many days back, and says so' do
+        get admin_email_logs_path, params: { date_from: (Date.current - limit - 1).iso8601, date_to: Date.current.iso8601 }
+
+        expect(response.body).to include(warning)
+        expect(exported_from).to eq(limit.days.ago.to_date.iso8601)
+      end
     end
 
     it 'reads a percent sign in a search as itself' do
@@ -104,6 +152,27 @@ RSpec.describe 'Admin::EmailLogs directory', :ci_guard, type: :request do
 
       get link['href']
       expect(listed.size).to eq(2)
+    end
+
+    it 'counts the failures from the start of the first day of the window' do
+      freeze_time do
+        since = (Admin::EmailLogsController::STATISTICS_DAYS - 1).days.ago.beginning_of_day
+        mail(:failed, created_at: since)
+        mail(:failed, created_at: since - 1.second)
+
+        get admin_email_logs_path
+
+        expect(page.at_css('#email-failures a').text).to eq("#{I18n.t('admin.email_logs.statuses.failed')} (1)")
+      end
+    end
+
+    it 'names as failures what did not arrive, and nothing that is still on its way' do
+      EmailLog.statuses.each_key { |status| mail(status: status) }
+
+      get admin_email_logs_path
+
+      named = page.css('#email-failures a').map { |link| Rack::Utils.parse_query(URI(link['href']).query)['status'] }
+      expect(named).to match_array(%w[bounced complaint failed])
     end
 
     it 'says nothing of failures where there are none' do
