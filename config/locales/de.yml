@@ -2543,6 +2543,14 @@ de:
       # Kontingent ist gar kein Verfügbarkeits-Grund — es hat seine eigene UI
       # (quota.* unten), sonst verschwände der Button statt das Banner zu zeigen.
       unavailable:
+        missing_model: "Wähle ein Chatmodell, bevor du diese Funktion verwendest."
+        missing_tier: "Die gewählte Leistungsstufe ist nicht verfügbar. Wähle eine verfügbare Stufe."
+        missing_utility_tier: "Für diese Aufgabe fehlt die Stufe „Schnell & günstig“. Bitte prüfe das Paket."
+        missing_provider: "Wähle den Anbieter und bestätige den zugehörigen Schlüssel."
+        unsuitable_access: "Dieser Zugang ist für Chat nicht nutzbar. Prüfe das Paket oder die eigene Konfiguration."
+        own_vertex: "Für Vertex fehlen Projekt und Region. Wähle ein passend eingerichtetes Paket."
+        access_changed: "Der KI-Zugang wurde geändert. Starte die Anfrage erneut."
+        no_chat_access: "Wähle ein KI-Paket oder richte einen eigenen Zugang ein."
         no_credential: "Für %{provider} ist kein nutzbarer Zugang hinterlegt. Ein Administrator kann ihn in den KI-Einstellungen ergänzen."
         provider_incapable: "%{provider} kann diese Funktion nicht bereitstellen — für die semantische Suche und die Indexierung ist ein Anbieter mit Embedding-Unterstützung nötig."
         unsupported_provider: "Der eingetragene Anbieter %{provider} wird nicht mehr unterstützt. Bitte in den KI-Einstellungen einen aktuellen Anbieter wählen."

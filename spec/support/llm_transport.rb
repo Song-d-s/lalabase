@@ -38,9 +38,9 @@ module LlmTransport
     end
   end
 
-  def llm_response(payload, status: '200 OK')
-    json = JSON.generate(payload)
-    wire = "HTTP/1.1 #{status}\r\nContent-Type: application/json\r\nContent-Length: #{json.bytesize}\r\n\r\n#{json}"
+  def llm_response(payload, status: '200 OK', content_type: 'application/json')
+    body = content_type == 'application/json' ? JSON.generate(payload) : payload
+    wire = "HTTP/1.1 #{status}\r\nContent-Type: #{content_type}\r\nContent-Length: #{body.bytesize}\r\n\r\n#{body}"
     socket = Net::BufferedIO.new(StringIO.new(wire))
     response = Net::HTTPResponse.read_new(socket)
     response.reading_body(socket, true) { yield response }

@@ -88,6 +88,12 @@ RSpec.describe Lalabase::Llm::Gate do
   end
 
   describe 'fail-closed hierarchy via the Factory (test 5)' do
+    before do
+      package = create(:ai_package, :with_tiers)
+      package.tier_for('fast').update!(chat_credential: credential, chat_model: 'gpt-test')
+      organisation.update!(ai_package: package, ai_package_tier_key: 'fast')
+    end
+
     it 'raises AiDisabledError (not Quota) for an AI-off org, even over the limit' do
       book(50)
       organisation.update!(ai_enabled: false)

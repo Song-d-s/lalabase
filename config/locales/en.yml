@@ -2465,6 +2465,14 @@ en:
       # an availability reason at all — it has its own UI (quota.* below), otherwise
       # the button would vanish instead of showing the banner.
       unavailable:
+        missing_model: "Choose a chat model before using this feature."
+        missing_tier: "The selected tier is unavailable. Choose an available tier."
+        missing_utility_tier: "This task requires the “Fast & affordable” tier. Please check the package."
+        missing_provider: "Choose the provider and confirm its key."
+        unsuitable_access: "This access cannot serve chat. Check the package or your own configuration."
+        own_vertex: "Vertex requires a project and region. Choose a package configured for Vertex."
+        access_changed: "AI access has changed. Start the request again."
+        no_chat_access: "Choose an AI package or set up your own access."
         no_credential: "No usable access is configured for %{provider}. An administrator can add it in the AI settings."
         provider_incapable: "%{provider} cannot serve this feature — semantic search and indexing need a provider that supports embeddings."
         unsupported_provider: "The configured provider %{provider} is no longer supported. Please pick a current provider in the AI settings."

@@ -11,7 +11,6 @@ module Lalabase
     # (so they talk to the configured uri_base) — and only overrides:
     #   - #build_client            → injects the configured uri_base
     #   - #default_embedding_model → the configured model (no ada-002 default)
-    #   - #default_chat_model      → the configured model (no gpt-4o-mini default)
     #   - .provider_name           → "openai_compatible" routing key (the honest
     #                                DISPLAY name is carried separately via
     #                                Provider#effective_provider_name)
@@ -32,16 +31,6 @@ module Lalabase
 
       def self.provider_name
         ::AiCredential::PROVIDER_OPENAI_COMPATIBLE
-      end
-
-      # An endpoint of the customer's own has no model we could name for it.
-      def self.fallback_chat_model
-        nil
-      end
-
-      def default_chat_model
-        configured_chat_model.presence ||
-          raise(Provider::Error, 'openai_compatible provider requires a chat model (none configured)')
       end
 
       # What the endpoint lists, in its order. No family filter: the names are the

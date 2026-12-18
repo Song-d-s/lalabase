@@ -8,49 +8,50 @@ RSpec.describe Lalabase::Llm::Factory, :ci_guard do
   before { ActsAsTenant.current_tenant = organisation }
   after  { ActsAsTenant.current_tenant = nil }
 
+  def select_access(credential)
+    plan = create(:ai_package, :with_tiers)
+    plan.tier_for('fast').update!(chat_credential: credential, chat_model: nil)
+    organisation.update!(ai_package: plan, ai_package_tier_key: 'fast')
+  end
+
   describe '.for_chat' do
     it 'returns OpenAiProvider when org.ai_provider is openai' do
-      organisation.update!(ai_provider: 'openai', ai_access_token: 'sk-test')
+      organisation.update!(ai_provider: 'openai', ai_access_token: 'sk-test-1234567890abcdef', preferred_chat_model: 'gpt-test')
       provider = described_class.for_chat(organisation)
       expect(provider).to be_a(Lalabase::Llm::OpenAiProvider)
     end
 
     it 'returns AnthropicProvider when org.ai_provider is anthropic' do
-      organisation.update!(ai_provider: 'anthropic', ai_access_token: 'sk-ant-' + 'a' * 95)
+      organisation.update!(preferred_chat_model: 'claude-test', ai_provider: 'anthropic', ai_access_token: 'sk-ant-' + 'a' * 95)
       provider = described_class.for_chat(organisation)
       expect(provider).to be_a(Lalabase::Llm::AnthropicProvider)
     end
 
-    it 'defaults to openai when ai_provider is blank' do
-      organisation.update!(ai_provider: nil, ai_access_token: 'sk-test')
-      provider = described_class.for_chat(organisation)
-      expect(provider).to be_a(Lalabase::Llm::OpenAiProvider)
+    it 'refuses chat when ai_provider is blank' do
+      organisation.update!(ai_provider: nil, ai_access_token: 'sk-test-1234567890abcdef', preferred_chat_model: 'gpt-test')
+      expect { described_class.for_chat(organisation) }.to raise_error(described_class::MissingCredentialError)
     end
 
-    it 'defaults to openai when ai_provider is an empty string (presence? boundary)' do
-      organisation.update!(ai_provider: '', ai_access_token: 'sk-test')
-      expect(described_class.for_chat(organisation)).to be_a(Lalabase::Llm::OpenAiProvider)
+    it 'refuses chat when ai_provider is an empty string (presence? boundary)' do
+      organisation.update!(ai_provider: '', ai_access_token: 'sk-test-1234567890abcdef', preferred_chat_model: 'gpt-test')
+      expect { described_class.for_chat(organisation) }.to raise_error(described_class::MissingCredentialError)
     end
 
     # NOTE: Organisation validates ai_provider against its own whitelist before
     # data reaches the Factory. These tests bypass that validation to prove the
     # Factory's *own* defensive normalisation works — defense in depth.
-    # NB: org#has_own_ai_credentials? is case-sensitive — so when ai_provider is
-    # mixed-case we DON'T get BYOK match and the Factory falls through to system
-    # credentials. The class-resolution path is what we're testing here.
+    # A legacy spelling still has to use the organisation's key.
     it 'normalises ai_provider case-insensitively (`OPENAI` → openai)' do
-      organisation.assign_attributes(ai_provider: 'OPENAI', ai_access_token: 'sk-test')
+      organisation.assign_attributes(ai_provider: 'OPENAI', ai_access_token: 'sk-test-1234567890abcdef', preferred_chat_model: 'gpt-test')
       organisation.save!(validate: false)
-      allow(AiCredential).to receive(:active_for_provider).with('openai')
-                                                          .and_return(build_stubbed(:ai_credential, provider: 'openai', enabled: true, access_token: 'k'))
+      expect(AiCredential).not_to receive(:active_for_provider)
       expect(described_class.for_chat(organisation)).to be_a(Lalabase::Llm::OpenAiProvider)
     end
 
     it 'normalises ai_provider case-insensitively (`Anthropic` → anthropic)' do
-      organisation.assign_attributes(ai_provider: 'Anthropic', ai_access_token: 'sk-ant-' + 'a' * 95)
+      organisation.assign_attributes(preferred_chat_model: 'claude-test', ai_provider: 'Anthropic', ai_access_token: 'sk-ant-' + 'a' * 95)
       organisation.save!(validate: false)
-      allow(AiCredential).to receive(:active_for_provider).with('anthropic')
-                                                          .and_return(build_stubbed(:ai_credential, provider: 'anthropic', enabled: true, access_token: 'k'))
+      expect(AiCredential).not_to receive(:active_for_provider)
       expect(described_class.for_chat(organisation)).to be_a(Lalabase::Llm::AnthropicProvider)
     end
 
@@ -58,7 +59,7 @@ RSpec.describe Lalabase::Llm::Factory, :ci_guard do
       organisation.assign_attributes(ai_provider: 'cohere', ai_access_token: 'k')
       organisation.save!(validate: false)
       expect { described_class.for_chat(organisation) }
-        .to raise_error(Lalabase::Llm::Provider::Error, /Unknown LLM provider/)
+        .to raise_error(described_class::MissingCredentialError) { |error| expect(error.reason).to eq(:unsupported_provider) }
     end
 
     it 'includes the offending provider name in the error message (diagnostic)' do
@@ -383,24 +384,22 @@ RSpec.describe Lalabase::Llm::Factory, :ci_guard do
 
   describe 'credential resolution' do
     it "uses the org's own BYOK token when present" do
-      organisation.update!(ai_provider: 'openai', ai_access_token: 'sk-byok')
+      organisation.update!(preferred_chat_model: 'gpt-test', ai_provider: 'openai', ai_access_token: 'sk-test-0000000000000000')
       provider = described_class.for_chat(organisation)
-      expect(provider.api_key).to eq('sk-byok')
+      expect(provider.api_key).to eq('sk-test-0000000000000000')
     end
 
-    it 'falls back to system AiCredential when org has no BYOK' do
+    it 'refuses an unselected system account when org has no BYOK' do
       organisation.update!(ai_provider: 'openai', ai_access_token: nil)
-      allow(AiCredential).to receive(:active_for_provider)
-        .with('openai').and_return(build_stubbed(:ai_credential, provider: 'openai', enabled: true, access_token: 'sk-system'))
-      provider = described_class.for_chat(organisation)
-      expect(provider.api_key).to eq('sk-system')
+      create(:ai_credential, :active)
+      expect { described_class.for_chat(organisation) }.to raise_error(described_class::MissingCredentialError)
     end
 
     it 'raises MissingCredentialError when neither BYOK nor system credential exists' do
       organisation.update!(ai_provider: 'openai', ai_access_token: nil)
-      allow(AiCredential).to receive(:active_for_provider).with('openai').and_return(nil)
+      expect(AiCredential).not_to receive(:active_for_provider)
       expect { described_class.for_chat(organisation) }
-        .to raise_error(described_class::MissingCredentialError, /No active credential/)
+        .to raise_error(described_class::MissingCredentialError) { |error| expect(error.reason).to eq(:no_credential) }
     end
 
     it 'raises MissingCredentialError when system credential exists but is disabled' do
@@ -415,26 +414,18 @@ RSpec.describe Lalabase::Llm::Factory, :ci_guard do
       expect(described_class::MissingCredentialError.ancestors).to include(Lalabase::Llm::Provider::Error)
     end
 
-    it 'falls back to system credential when organisation does not respond to has_own_ai_credentials?' do
+    it 'refuses chat when organisation does not respond to has_own_ai_credentials?' do
       bare_org = Object.new
       def bare_org.ai_provider = 'openai'
-      # The GDPR opt-in gate runs first and is fail-closed, so even this bare
-      # duck-type must answer ai_enabled? affirmatively to get past it.
       def bare_org.ai_enabled? = true
-      # included_in_quota: false keeps the S3 quota gate inert here — this test is
-      # about credential resolution, not quota, and the bare duck-type has no ai_usages.
-      allow(AiCredential).to receive(:active_for_provider)
-        .with('openai').and_return(build_stubbed(:ai_credential, provider: 'openai', enabled: true,
-                                                                 included_in_quota: false, access_token: 'sk-system'))
-      provider = described_class.for_chat(bare_org)
-      expect(provider.api_key).to eq('sk-system')
+
+      create(:ai_credential, :active)
+      expect { described_class.for_chat(bare_org) }.to raise_error(described_class::MissingCredentialError)
     end
 
     it 'forwards the OpenAI organization_id header from system credential when set' do
       organisation.update!(ai_provider: 'openai', ai_access_token: nil)
-      cred = build_stubbed(:ai_credential, provider: 'openai', enabled: true,
-                                           access_token: 'sk-system', organization_id: 'org-abc')
-      allow(AiCredential).to receive(:active_for_provider).with('openai').and_return(cred)
+      select_access(create(:ai_credential, organization_id: 'org-abc'))
       provider = described_class.for_chat(organisation)
       expect(provider.organisation_id_param).to eq('org-abc')
     end
@@ -443,10 +434,10 @@ RSpec.describe Lalabase::Llm::Factory, :ci_guard do
   describe '.for_chat — openai_compatible routing (S2)' do
     it 'builds an OpenAiCompatibleProvider with the credential uri_base, model and effective name' do
       organisation.update!(ai_provider: 'openai_compatible', ai_access_token: nil)
-      cred = build_stubbed(:ai_credential, provider: 'openai_compatible', enabled: true,
-                                           access_token: 'sk-mistral', default_model: 'mistral-small',
-                                           api_base: 'https://mistral.eu/v1', display_name: 'Mistral EU')
-      allow(AiCredential).to receive(:active_for_provider).with('openai_compatible').and_return(cred)
+      cred = create(:ai_credential, provider: 'openai_compatible', enabled: true,
+                                    default_model: 'mistral-small',
+                                    api_base: 'https://mistral.eu/v1', display_name: 'Mistral EU')
+      select_access(cred)
 
       provider = described_class.for_chat(organisation)
       expect(provider).to be_a(Lalabase::Llm::OpenAiCompatibleProvider)
@@ -459,19 +450,19 @@ RSpec.describe Lalabase::Llm::Factory, :ci_guard do
 
     it 'falls back to the legacy additional_config uri_base when api_base is blank' do
       organisation.update!(ai_provider: 'openai_compatible', ai_access_token: nil)
-      cred = build_stubbed(:ai_credential, provider: 'openai_compatible', enabled: true,
-                                           access_token: 'sk-x', default_model: 'm', api_base: nil,
-                                           additional_config: { 'uri_base' => 'https://legacy.internal/v1' })
-      allow(AiCredential).to receive(:active_for_provider).with('openai_compatible').and_return(cred)
+      cred = create(:ai_credential, provider: 'openai_compatible', enabled: true,
+                                    default_model: 'm', api_base: nil,
+                                    additional_config: { 'uri_base' => 'https://legacy.internal/v1' })
+      select_access(cred)
       expect(described_class.for_chat(organisation).api_base).to eq('https://legacy.internal/v1')
     end
 
     it 'prefers the api_base column over the legacy uri_base when BOTH are set (precedence, not either/or)' do
       organisation.update!(ai_provider: 'openai_compatible', ai_access_token: nil)
-      cred = build_stubbed(:ai_credential, provider: 'openai_compatible', enabled: true,
-                                           access_token: 'sk-x', default_model: 'm', api_base: 'https://new.eu/v1',
-                                           additional_config: { 'uri_base' => 'https://legacy.eu/v1' })
-      allow(AiCredential).to receive(:active_for_provider).with('openai_compatible').and_return(cred)
+      cred = create(:ai_credential, provider: 'openai_compatible', enabled: true,
+                                    default_model: 'm', api_base: 'https://new.eu/v1',
+                                    additional_config: { 'uri_base' => 'https://legacy.eu/v1' })
+      select_access(cred)
       expect(described_class.for_chat(organisation).api_base).to eq('https://new.eu/v1')
     end
   end
@@ -481,8 +472,8 @@ RSpec.describe Lalabase::Llm::Factory, :ci_guard do
   # is not: a model server next to a self-hosted app is a legitimate place for it.
   describe 'who chose the endpoint' do
     let(:system_credential) do
-      build_stubbed(:ai_credential, provider: 'openai_compatible', enabled: true,
-                                    access_token: 'sk-sys', default_model: 'm', api_base: 'https://sys.internal/v1')
+      create(:ai_credential, provider: 'openai_compatible', enabled: true,
+                             default_model: 'm', api_base: 'https://sys.internal/v1')
     end
 
     it "treats the organisation's own chat endpoint as the customer's" do
@@ -494,7 +485,7 @@ RSpec.describe Lalabase::Llm::Factory, :ci_guard do
 
     it "treats the system credential's chat endpoint as the operator's" do
       organisation.update!(ai_provider: 'openai_compatible', ai_access_token: nil)
-      allow(AiCredential).to receive(:active_for_provider).with('openai_compatible').and_return(system_credential)
+      select_access(system_credential)
 
       expect(described_class.for_chat(organisation).operator_endpoint?).to be(true)
     end
@@ -514,46 +505,37 @@ RSpec.describe Lalabase::Llm::Factory, :ci_guard do
     end
   end
 
-  # ⚠️ REWRITTEN in the review of S7, and the old title was the defect: there was no
-  # single "precedence", there were two branches, and the org column had a meaning in
-  # exactly one of them. The examples below used to PIN the wrong behaviour — three of
-  # them set `ai_access_token: nil` (i.e. the SYSTEM branch) and then asserted that the
-  # org's column won there.
-  #
-  # The rule now: whoever owns the key names the model.
-  #   BYOK      → organisation.preferred_chat_model, else the provider constant
-  #   system    → credential.default_model, else the provider constant
-  #   package   → the rung (AiPackageTier#effective_chat_model) — see 'curated package
-  #               routing (P2)', which always said so
+  # Own access requires a preference. A tier may inherit its linked
+  # credential's model and cannot borrow an organisation preference.
   describe 'which model runs on which key' do
     let(:system_credential) do
-      build_stubbed(:ai_credential, provider: 'openai', enabled: true,
-                                    access_token: 'sk-operator-system-key', default_model: 'gpt-4o')
+      create(:ai_credential, provider: 'openai', enabled: true,
+                             access_token: 'sk-operator-system-key', default_model: 'gpt-4o')
     end
 
     context 'on the organisation\'s OWN key (BYOK)' do
       it 'uses organisation.preferred_chat_model — the column belongs to this branch' do
-        organisation.update!(ai_provider: 'openai', ai_access_token: 'sk-byok', preferred_chat_model: 'gpt-4-turbo')
+        organisation.update!(ai_provider: 'openai', ai_access_token: 'sk-test-0000000000000000', preferred_chat_model: 'gpt-4-turbo')
         expect(described_class.for_chat(organisation).default_chat_model).to eq('gpt-4-turbo')
       end
 
-      it 'falls back to the provider constant without a preference' do
-        organisation.update!(ai_provider: 'openai', ai_access_token: 'sk-byok', preferred_chat_model: nil)
-        expect(described_class.for_chat(organisation).default_chat_model)
-          .to eq(Lalabase::Llm::OpenAiProvider::DEFAULT_CHAT_MODEL)
+      it 'refuses chat without a preference' do
+        organisation.update!(ai_provider: 'openai', ai_access_token: 'sk-test-0000000000000000', preferred_chat_model: nil)
+        expect { described_class.for_chat(organisation) }.to raise_error(described_class::MissingCredentialError) do |error|
+          expect(error.reason).to eq(:missing_model)
+        end
       end
 
-      # Kills a mutation dropping `.presence`: a bare `preferred_chat_model` would pass ""
-      # through (truthy in Ruby) and the provider would receive an empty model name.
       it 'treats a BLANK preference as no preference (empty string is truthy in Ruby)' do
-        organisation.update!(ai_provider: 'openai', ai_access_token: 'sk-byok', preferred_chat_model: '')
-        expect(described_class.for_chat(organisation).default_chat_model)
-          .to eq(Lalabase::Llm::OpenAiProvider::DEFAULT_CHAT_MODEL)
+        organisation.update!(ai_provider: 'openai', ai_access_token: 'sk-test-0000000000000000', preferred_chat_model: '')
+        expect { described_class.for_chat(organisation) }.to raise_error(described_class::MissingCredentialError) do |error|
+          expect(error.reason).to eq(:missing_model)
+        end
       end
     end
 
-    context 'on the OPERATOR\'s key (system credential)' do
-      before { allow(AiCredential).to receive(:active_for_provider).with('openai').and_return(system_credential) }
+    context 'on a selected package credential' do
+      before { select_access(system_credential) }
 
       it 'uses credential.default_model' do
         organisation.update!(ai_provider: 'openai', ai_access_token: nil, preferred_chat_model: nil)
@@ -567,10 +549,9 @@ RSpec.describe Lalabase::Llm::Factory, :ci_guard do
                              ai_api_base: 'https://api.mistral.ai/v1',
                              preferred_chat_model: 'o3-pro-expensive')
 
-        creds = described_class.resolve_credentials('openai', organisation)
-
-        expect(creds[:api_key]).to eq('sk-operator-system-key')
-        expect(creds[:chat_model]).to eq('gpt-4o')
+        provider = described_class.for_chat(organisation)
+        expect(provider.api_key).to eq(system_credential.access_token)
+        expect(provider.default_chat_model).to eq('gpt-4o')
       end
     end
   end
@@ -595,12 +576,12 @@ RSpec.describe Lalabase::Llm::Factory, :ci_guard do
   # fail-fast config check fires on the first call.
   describe '.for_chat — google routing (Slice 3)' do
     let(:google_credential) do
-      build_stubbed(:ai_credential, :google, enabled: true, display_name: 'Google Vertex AI (EU)')
+      create(:ai_credential, :google, enabled: true, display_name: 'Google Vertex AI (EU)')
     end
 
     before do
       organisation.update!(ai_provider: 'google', ai_access_token: nil)
-      allow(AiCredential).to receive(:active_for_provider).with('google').and_return(google_credential)
+      select_access(google_credential)
     end
 
     it 'builds a GoogleVertexProvider with the SA JSON and threads additional_config through' do
@@ -648,7 +629,7 @@ RSpec.describe Lalabase::Llm::Factory, :ci_guard do
   # factory entry point — regardless of which credentials would be available.
   describe 'GDPR AI opt-in gate' do
     let(:disabled_org) do
-      create(:organisation, :ai_disabled, ai_provider: 'openai', ai_access_token: 'sk-test')
+      create(:organisation, :ai_disabled, ai_provider: 'openai', ai_access_token: 'sk-setup-1234567890abcdef', preferred_chat_model: 'gpt-test')
     end
 
     it 'raises AiDisabledError from .for_chat when the org has not opted in' do
@@ -692,7 +673,7 @@ RSpec.describe Lalabase::Llm::Factory, :ci_guard do
     end
 
     it 'still resolves a provider for an opted-in org (regression guard)' do
-      organisation.update!(ai_provider: 'openai', ai_access_token: 'sk-test')
+      organisation.update!(ai_provider: 'openai', ai_access_token: 'sk-test-1234567890abcdef', preferred_chat_model: 'gpt-test')
       expect(described_class.for_chat(organisation)).to be_a(Lalabase::Llm::OpenAiProvider)
     end
 
@@ -750,13 +731,14 @@ RSpec.describe Lalabase::Llm::Factory, :ci_guard do
   describe 'billing credential carried on the provider (P0)' do
     it 'carries the resolved system credential on the customer description provider' do
       credential = create(:ai_credential, :active, provider: 'openai')
+      select_access(credential)
       provider = described_class.for_feature(:customer_description, organisation)
       expect(provider.billing_credential).to eq(credential)
     end
 
     it '.for_chat carries nil for a BYOK org (we do not bill that call)' do
       create(:ai_credential, :active, provider: 'openai')
-      organisation.update!(ai_provider: 'openai', ai_access_token: 'sk-org-own-key-123456789')
+      organisation.update!(preferred_chat_model: 'gpt-test', ai_provider: 'openai', ai_access_token: 'sk-org-own-key-123456789')
       provider = described_class.for_chat(organisation)
       expect(provider.billing_credential).to be_nil
     end
@@ -818,7 +800,7 @@ RSpec.describe Lalabase::Llm::Factory, :ci_guard do
 
     # ai_provider stays 'openai' on purpose: a package that only worked for orgs
     # whose columns already agreed with it would prove nothing.
-    def put_on_package(tier_key: nil)
+    def put_on_package(tier_key: 'fast')
       organisation.update!(ai_package: package, ai_package_tier_key: tier_key,
                            ai_provider: 'openai', embedding_provider: 'openai')
       organisation
@@ -848,10 +830,10 @@ RSpec.describe Lalabase::Llm::Factory, :ci_guard do
         expect(described_class.own_chat_probe(organisation)).to be_nil
       end
 
-      it 'reads a key without a provider as an OpenAI access' do
+      it 'refuses to probe a key without a provider' do
         organisation.update_columns(ai_provider: nil, ai_access_token: 'sk-org-own-key-123456789')
 
-        expect(described_class.own_chat_probe(organisation)).to be_a(Lalabase::Llm::OpenAiProvider)
+        expect(described_class.own_chat_probe(organisation)).to be_nil
       end
 
       it 'is nil for a provider nothing here builds' do
@@ -886,11 +868,11 @@ RSpec.describe Lalabase::Llm::Factory, :ci_guard do
       end
 
       it 'is true when the org routes on its own token' do
-        organisation.update!(ai_provider: 'anthropic', ai_access_token: 'sk-ant-' + ('a' * 95))
+        organisation.update!(preferred_chat_model: 'claude-test', ai_provider: 'anthropic', ai_access_token: 'sk-ant-' + ('a' * 95))
         expect(described_class.own_chat_access?(organisation)).to be(true)
       end
 
-      it 'is false when the request would fall through to the system credential' do
+      it 'is false without an own key' do
         organisation.update!(ai_provider: 'openai', ai_access_token: nil)
         expect(described_class.own_chat_access?(organisation)).to be(false)
       end
@@ -927,18 +909,15 @@ RSpec.describe Lalabase::Llm::Factory, :ci_guard do
           .to eq('mistral-large-latest')
       end
 
-      it 'falls back to the fast rung for a blank tier_key (P3 ships the switch)' do
-        expect(described_class.for_chat(put_on_package).default_chat_model).to eq('mistral-small-latest')
+      it 'refuses a blank tier key' do
+        expect { described_class.for_chat(put_on_package(tier_key: nil)) }.to raise_error(described_class::MissingCredentialError)
       end
 
-      # Data drift, not user input: the actor validates the key on write. Falling
-      # back is a COST decision and cannot break a jurisdiction promise, so it
-      # may degrade quietly where the credential resolution may not.
-      it 'falls back to the fast rung for a key the package does not offer' do
+      it 'refuses a key the package does not offer' do
         organisation.update!(ai_package: package)
         organisation.update_columns(ai_package_tier_key: 'legacy_premium')
 
-        expect(described_class.for_chat(organisation.reload).default_chat_model).to eq('mistral-small-latest')
+        expect { described_class.for_chat(organisation.reload) }.to raise_error(described_class::MissingCredentialError)
       end
 
       # The refusal now covers three conditions (enabled, purpose, endpoint — the
@@ -951,7 +930,7 @@ RSpec.describe Lalabase::Llm::Factory, :ci_guard do
         mistral_chat.update_columns(enabled: false)
 
         expect { described_class.for_chat(organisation) }
-          .to raise_error(described_class::MissingCredentialError, /cannot serve chat.*enabled: false/)
+          .to raise_error(described_class::MissingCredentialError) { |error| expect(error.reason).to eq(:unsuitable_access) }
       end
 
       it 'keeps customer descriptions on the selected package tier with a competing system credential' do
@@ -1193,7 +1172,7 @@ RSpec.describe Lalabase::Llm::Factory, :ci_guard do
     it 'treats a custom package like no package at all' do
       create(:ai_credential, :active, provider: 'openai')
       custom = AiPackage.create!(kind: 'custom', name: 'Eigene Konfiguration')
-      organisation.update!(ai_package: custom, ai_provider: 'anthropic')
+      organisation.update!(ai_package: custom, ai_provider: 'anthropic', ai_access_token: 'own-anthropic', preferred_chat_model: 'claude-test')
 
       expect(described_class.chat_provider_name(organisation)).to eq('anthropic')
       expect(described_class.embedding_provider_name(organisation)).to eq('openai')
@@ -1236,16 +1215,13 @@ RSpec.describe Lalabase::Llm::Factory, :ci_guard do
         expect(disclosure.search_on_package_lane).to be(true)
       end
 
-      # §3.4: on a package the provider NAME is 'openai_compatible' for every EU
-      # preset — the credential's display_label is what tells a Mistral customer
-      # they talk to Mistral, and it is the same string the package card shows.
-      # The embedding row carries no display_name, so its label falls back to
-      # `name` — display_label's own chain, shared with the card's tier list.
+      # Only the chat credential has a public label. The embedding
+      # recipient must stay identifiable without exposing its account name.
       it 'labels the recipients off the resolved credentials, not the provider name' do
         disclosure = described_class.routing_disclosure(put_on_package)
 
-        expect(disclosure.chat_provider_label).to eq('Mistral (EU)')
-        expect(disclosure.embedding_provider_label).to eq('Mistral FR embed')
+        expect(disclosure.chat_provider_label).to eq('Mistral (EU) (api.mistral.ai)')
+        expect(disclosure.embedding_provider_label).to eq("#{AiCredential.provider_display_names['openai_compatible']} (api.mistral.ai)")
       end
 
       # A `kind: custom` row must not surface as a curated jurisdiction claim:
@@ -1254,7 +1230,7 @@ RSpec.describe Lalabase::Llm::Factory, :ci_guard do
       it 'hands the notice NO package under custom semantics' do
         create(:ai_credential, :active, provider: 'openai')
         custom = AiPackage.create!(kind: 'custom', name: 'Eigene Konfiguration')
-        organisation.update!(ai_package: custom, ai_provider: 'anthropic')
+        organisation.update!(ai_package: custom, ai_provider: 'anthropic', ai_access_token: 'own-anthropic', preferred_chat_model: 'claude-test')
 
         disclosure = described_class.routing_disclosure(organisation)
 
@@ -1296,7 +1272,7 @@ RSpec.describe Lalabase::Llm::Factory, :ci_guard do
           # The label follows the space row's own pinned credential.
           expect(disclosure.embedding_provider_label).to eq('OpenAI (System)')
           # The chat side is untouched by the switch window.
-          expect(disclosure.chat_provider_label).to eq('Mistral (EU)')
+          expect(disclosure.chat_provider_label).to eq('Mistral (EU) (api.mistral.ai)')
           # The serving space is NOT the package lane — the notice must drop
           # the jurisdiction line (pre-landing review, KRITISCH 1).
           expect(disclosure.search_on_package_lane).to be(false)
@@ -1320,7 +1296,7 @@ RSpec.describe Lalabase::Llm::Factory, :ci_guard do
         disclosure = described_class.routing_disclosure(organisation.reload)
 
         expect(disclosure.search_on_package_lane).to be(true)
-        expect(disclosure.embedding_provider_label).to eq('Mistral FR embed')
+        expect(disclosure.embedding_provider_label).to eq("#{AiCredential.provider_display_names['openai_compatible']} (api.mistral.ai)")
       end
 
       # Pre-landing review, point 2: ONE row lookup per disclosure — the
@@ -1435,16 +1411,15 @@ RSpec.describe Lalabase::Llm::Factory, :ci_guard do
 
       it 'raises instead of building the org column’s provider' do
         expect { described_class.for_chat(organisation) }
-          .to raise_error(Lalabase::Llm::Provider::Error, /Unknown LLM provider/)
+          .to raise_error(described_class::MissingCredentialError) { |error| expect(error.reason).to eq(:missing_tier) }
       end
 
-      # Gate and routing agree on the fault: the surface says "unsupported
-      # provider" instead of offering a button that raises at the seam.
+      # Gate and routing both identify the missing tier.
       it 'is refused by the gate for the same reason' do
         availability = organisation.ai_available_for?(:chat)
 
         expect(availability).not_to be_available
-        expect(availability.reason).to eq(:unsupported_provider)
+        expect(availability.reason).to eq(:missing_tier)
       end
     end
 
@@ -1585,9 +1560,6 @@ RSpec.describe Lalabase::Llm::Factory, :ci_guard do
       end
     end
 
-    # A package predating the fast key, or one an operator built with a single
-    # rung. Answering "no rung" here would take a working helper path off chat
-    # to save money on it.
     context 'when the package carries no fast rung' do
       # reload, or the in-memory association still holds the destroyed rung and
       # the example passes for the wrong reason.
@@ -1596,32 +1568,24 @@ RSpec.describe Lalabase::Llm::Factory, :ci_guard do
         package.tiers.reload
       end
 
-      it 'falls back to the lowest rung the package does offer' do
-        provider = described_class.for_feature(:ticket_summary, org_on_thorough)
-
-        expect(provider.billing_credential).to eq(mistral_thorough)
+      it 'refuses helper work and preserves the selected thorough tier' do
+        expect { described_class.for_feature(:ticket_summary, org_on_thorough) }.to raise_error(described_class::MissingCredentialError)
+        expect(described_class.for_chat(org_on_thorough).billing_credential).to eq(mistral_thorough)
       end
     end
 
-    # THE neutrality claim of P3 (DoD): an org without a curated package has no
-    # ladder, so a utility row must route exactly as it did before the flag
-    # existed — the same credential the org's own chat lane resolves.
     context 'for an organisation without a package (NULL / custom)' do
       let!(:openai_standard) { create(:ai_credential, :active, provider: 'openai') }
 
-      it 'inherits the chat credential, exactly like for_chat' do
+      it 'refuses the unselected credential for both utility and regular work' do
         expect(organisation.ai_package_id).to be_nil
-
-        utility = described_class.for_feature(:ticket_summary, organisation)
-        chat = described_class.for_chat(organisation)
-
-        expect(utility.billing_credential).to eq(openai_standard)
-        expect(utility.billing_credential).to eq(chat.billing_credential)
-        expect(utility.default_chat_model).to eq(chat.default_chat_model)
+        expect(openai_standard).to be_active
+        expect { described_class.for_feature(:ticket_summary, organisation) }.to raise_error(described_class::MissingCredentialError)
+        expect { described_class.for_chat(organisation) }.to raise_error(described_class::MissingCredentialError)
       end
 
       it 'inherits the BYOK token too' do
-        organisation.update!(ai_provider: 'openai', ai_access_token: 'sk-org-own-key-123456789')
+        organisation.update!(preferred_chat_model: 'gpt-test', ai_provider: 'openai', ai_access_token: 'sk-org-own-key-123456789')
 
         provider = described_class.for_feature(:document_summary, organisation)
 

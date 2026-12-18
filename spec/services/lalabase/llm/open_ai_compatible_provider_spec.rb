@@ -109,16 +109,16 @@ RSpec.describe Lalabase::Llm::OpenAiCompatibleProvider do
     end
   end
 
-  describe '#default_chat_model (no gpt-4o-mini default)' do
+  describe '#default_chat_model' do
     it 'returns the configured chat model' do
       provider = described_class.new(api_key: 'k', uri_base: 'https://x/v1', chat_model: 'mistral-small')
       expect(provider.default_chat_model).to eq('mistral-small')
     end
 
-    it 'raises when no chat model is configured (unlike the parent OpenAiProvider)' do
+    it 'raises when no chat model is configured' do
       provider = described_class.new(api_key: 'k', uri_base: 'https://x/v1')
       expect { provider.default_chat_model }
-        .to raise_error(Lalabase::Llm::Provider::Error, /requires a chat model/)
+        .to raise_error(Lalabase::Llm::Provider::Error, I18n.t('shared.ai.unavailable.missing_model'))
     end
   end
 
@@ -152,10 +152,13 @@ RSpec.describe Lalabase::Llm::OpenAiCompatibleProvider do
     end
   end
 
-  describe '.fallback_chat_model' do
-    it 'is none: an endpoint of the customer has no model we could name' do
-      expect(described_class.fallback_chat_model).to be_nil
-    end
+  it 'does not select a model from a compatible endpoint list' do
+    allow(OpenAI::Client).to receive(:new).and_return(fake_client)
+    allow(fake_client).to receive(:models).and_return(double(list: { 'data' => [{ 'id' => 'local-chat' }] }))
+    access = build_provider
+
+    expect(access.chat_models.map(&:id)).to eq(['local-chat'])
+    expect { access.answer_check }.to raise_error(Lalabase::Llm::Provider::Error, I18n.t('shared.ai.unavailable.missing_model'))
   end
 
   # The model choice of an organisation's own access reads this list.

@@ -106,14 +106,14 @@ RSpec.describe 'AI gates vs. the routing they predict', type: :model do
       chat_credential.update!(purpose: 'embedding')
 
       expect { Lalabase::Llm::Factory.for_chat(organisation.reload) }
-        .to raise_error(Lalabase::Llm::Factory::MissingCredentialError, /cannot serve chat/)
+        .to raise_error(Lalabase::Llm::Factory::MissingCredentialError) { |error| expect(error.reason).to eq(:unsuitable_access) }
     end
 
     it 'and refuses the cleared endpoint the same way' do
       chat_credential.update!(api_base: nil, additional_config: {})
 
       expect { Lalabase::Llm::Factory.for_chat(organisation.reload) }
-        .to raise_error(Lalabase::Llm::Factory::MissingCredentialError, /cannot serve chat/)
+        .to raise_error(Lalabase::Llm::Factory::MissingCredentialError) { |error| expect(error.reason).to eq(:unsuitable_access) }
     end
   end
 

@@ -144,6 +144,15 @@ RSpec.describe AiPackageTier do
   end
 
   describe '#effective_chat_model' do
+    it 'allows a tier model without a credential model and refuses two blank values' do
+      tier = build(:ai_package_tier, chat_model: 'gpt-test',
+                                     chat_credential: build(:ai_credential, default_model: ' '))
+      expect(tier).to be_usable_for_chat
+      tier.chat_model = ' '
+      expect(tier.effective_chat_model).to be_nil
+      expect(tier.chat_failure).to eq(:missing_model)
+    end
+
     it 'prefers the tier override over the credential default (§6.1)' do
       tier = build(:ai_package_tier, chat_model: 'claude-sonnet-4',
                                      chat_credential: create(:ai_credential, default_model: 'gpt-4'))

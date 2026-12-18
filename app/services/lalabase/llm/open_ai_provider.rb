@@ -5,7 +5,6 @@ require 'openai'
 module Lalabase
   module Llm
     class OpenAiProvider < Provider
-      DEFAULT_CHAT_MODEL      = 'gpt-4o-mini'
       # System-wide embedding default. text-embedding-3-small is ~5x cheaper than
       # the former ada-002 ($0.02 vs $0.10 / 1M tokens), scores slightly higher on
       # MTEB, and returns 1536 dims natively — so it drops straight into the
@@ -115,14 +114,6 @@ module Lalabase
       # The list is asked while a settings page is drawn: it answers fast or not at all.
       MODEL_LIST_TIMEOUT_SECONDS = 5
 
-      def self.fallback_chat_model
-        DEFAULT_CHAT_MODEL
-      end
-
-      def default_chat_model
-        configured_chat_model.presence || DEFAULT_CHAT_MODEL
-      end
-
       # GET /v1/models, cut to the chat models (see CHAT_MODEL_FAMILIES), the newest
       # first by the date the list gives.
       def chat_models
@@ -137,11 +128,12 @@ module Lalabase
       end
 
       def chat(messages:, tools: nil, model: nil, max_tokens: 1500, temperature: 0.7, provider_options: {})
-        model ||= default_chat_model
+        model = chat_model_for(model)
         params = chat_parameters(messages: translate_messages(messages), model:, max_tokens:, temperature:,
                                  provider_options:)
         add_tools(params, tools, model) if tools.present?
 
+        verify_chat_access!
         response = with_mapped_errors { client.chat(parameters: params) }
         msg = response.dig('choices', 0, 'message') || {}
         content = msg['content']
@@ -174,7 +166,7 @@ module Lalabase
         # into OpenAI wire format.
         messages = translate_messages(messages)
 
-        model ||= default_chat_model
+        model = chat_model_for(model)
         start_time = Time.current
         estimated_input = estimate_tokens(messages.sum { |m| m[:content].to_s.length })
         estimated_output = 0
@@ -206,6 +198,7 @@ module Lalabase
 
         params = chat_parameters(messages:, model:, max_tokens:, temperature:, provider_options:)
                  .merge(stream: streaming_proc, stream_options: { include_usage: true })
+        verify_chat_access!
         with_mapped_errors { client.chat(parameters: params) }
 
         # Prefer the provider's real counts; fall back to the estimate when the
@@ -276,6 +269,7 @@ module Lalabase
       # with at least one model; an answer with an error status is raised as the
       # provider error of its status (#with_mapped_errors), so the caller can say why.
       def connectivity_check
+        verify_chat_access!
         response = with_mapped_errors { client.models.list }
         response['data'].is_a?(Array) && response['data'].any?
       end
@@ -366,6 +360,7 @@ module Lalabase
       end
 
       def listed_models
+        verify_chat_access!
         response = with_mapped_errors { build_client(request_timeout: MODEL_LIST_TIMEOUT_SECONDS).models.list }
         Array(response['data']).select { |model| model.is_a?(Hash) && model['id'].present? }
       end

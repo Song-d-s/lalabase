@@ -4,7 +4,7 @@ require 'rails_helper'
 
 RSpec.describe Lalabase::Llm::OpenAiProvider do
   let(:fake_client) { instance_double(OpenAI::Client) }
-  let(:provider)    { described_class.new(api_key: 'sk-test', organisation_id_param: nil) }
+  let(:provider)    { described_class.new(api_key: 'sk-test', organisation_id_param: nil, chat_model: 'gpt-test-selected') }
   let(:messages)    { [{ role: 'system', content: 'Du bist ein Assistent.' }, { role: 'user', content: 'Hallo' }] }
 
   before { allow(OpenAI::Client).to receive(:new).and_return(fake_client) }
@@ -19,9 +19,13 @@ RSpec.describe Lalabase::Llm::OpenAiProvider do
   end
 
   describe '#default_chat_model' do
-    it { expect(provider.default_chat_model).to eq('gpt-4o-mini') }
-    it 'matches the constant (so renaming the constant only is caught)' do
-      expect(described_class::DEFAULT_CHAT_MODEL).to eq('gpt-4o-mini')
+    it 'uses the configured model' do
+      expect(provider.default_chat_model).to eq('gpt-test-selected')
+    end
+
+    it 'requires a model even for a native access' do
+      expect { described_class.new(api_key: 'sk-test').default_chat_model }
+        .to raise_error(Lalabase::Llm::Provider::Error, I18n.t('shared.ai.unavailable.missing_model'))
     end
   end
 
@@ -62,10 +66,12 @@ RSpec.describe Lalabase::Llm::OpenAiProvider do
     end
   end
 
-  describe '.fallback_chat_model' do
-    it 'is the model a chat runs on while none is chosen' do
-      expect(described_class.fallback_chat_model).to eq(described_class::DEFAULT_CHAT_MODEL)
-    end
+  it 'does not select a model by listing it' do
+    allow(fake_client).to receive(:models).and_return(double(list: { 'data' => [{ 'id' => 'gpt-4o' }] }))
+    access = described_class.new(api_key: 'k')
+
+    expect(access.chat_models.map(&:id)).to eq(['gpt-4o'])
+    expect { access.answer_check }.to raise_error(Lalabase::Llm::Provider::Error, I18n.t('shared.ai.unavailable.missing_model'))
   end
 
   # The model choice of an organisation's own access reads this list.
@@ -158,7 +164,7 @@ RSpec.describe Lalabase::Llm::OpenAiProvider do
     it 'returns content stripped and provider-neutral hash' do
       result = provider.chat(messages: messages)
       expect(result[:content]).to eq('Berlin.')
-      expect(result[:model_used]).to eq('gpt-4o-mini')
+      expect(result[:model_used]).to eq('gpt-test-selected')
       expect(result[:token_usage]).to include(input_tokens: 12, output_tokens: 4, total_tokens: 16, estimated: false)
     end
 

@@ -215,7 +215,7 @@ RSpec.describe Lalabase::Llm::FeatureRegistry, :ci_guard do
     end
 
     it 'asks the factory instead — the same derivation the routing uses' do
-      expect(module_source).to include('Factory.chat_provider_name', 'Factory.embedding_provider_name')
+      expect(module_source).to include('Factory.chat_failure', 'Factory.embedding_provider_name')
     end
 
     # Door 2 of provider_pin_guard_spec: a module naming PROVIDER_CLASSES would need

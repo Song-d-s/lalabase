@@ -61,7 +61,8 @@ RSpec.describe 'Organisation-scoped AI transport', :ci_guard, :aggregate_failure
                                 ai_organization_id: 'chosen-account', preferred_chat_model: 'own-model')
     other = create(:organisation, ai_provider: 'openai', ai_access_token: 'sk-test-1234567890abcdef',
                                   preferred_chat_model: 'other-model')
-    [org, other].each { |tenant| factory.for_feature(:chat, tenant).chat(messages: messages) }
+    factory.for_feature(:chat, org).chat(messages: messages)
+    factory.for_feature(:chat, other).chat(messages: messages)
 
     expect(llm_requests).to eq([['POST', 'api.openai.com', '/v1/chat/completions', 'own-model'],
                                 ['POST', 'api.openai.com', '/v1/chat/completions', 'other-model']])

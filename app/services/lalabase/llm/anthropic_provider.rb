@@ -6,8 +6,6 @@ require 'json'
 module Lalabase
   module Llm
     class AnthropicProvider < Provider
-      DEFAULT_CHAT_MODEL = 'claude-haiku-4-5-20251001'
-
       # Hard bound on the connectivity probe so a hanging endpoint cannot stall
       # the synchronous "test connection" request. Mirrors
       # GoogleVertexProvider::MINT_TIMEOUT_SECONDS.
@@ -44,14 +42,6 @@ module Lalabase
       # all, and is not asked a second time by the client's own retries.
       MODEL_LIST_OPTIONS = { timeout: 5, max_retries: 0 }.freeze
 
-      def self.fallback_chat_model
-        DEFAULT_CHAT_MODEL
-      end
-
-      def default_chat_model
-        configured_chat_model.presence || DEFAULT_CHAT_MODEL
-      end
-
       # GET /v1/models, the request #connectivity_check sends: every model there takes
       # a chat, and the API lists the newest first. Without a `lifecycle` filter it
       # leaves retired models out.
@@ -71,7 +61,7 @@ module Lalabase
 
       # `temperature` is the Provider contract and goes nowhere here: see SAMPLING_PARAMS.
       def chat(messages:, tools: nil, model: nil, max_tokens: 1500, temperature: 0.7, provider_options: {}) # rubocop:disable Lint/UnusedMethodArgument
-        model ||= default_chat_model
+        model = chat_model_for(model)
         system_prompt, conversation = split_system(messages)
         params = build_params(model:, conversation:, system_prompt:, max_tokens:, provider_options:)
         params[:tools] = tools.map { |t| anthropic_tool_schema(t) } if tools.present?
@@ -102,7 +92,7 @@ module Lalabase
       def stream_chat(messages:, model: nil, max_tokens: 1500, temperature: 0.7, provider_options: {}, &on_chunk) # rubocop:disable Lint/UnusedMethodArgument
         raise ArgumentError, 'stream_chat requires a block' unless block_given?
 
-        model ||= default_chat_model
+        model = chat_model_for(model)
         system_prompt, conversation = split_system(messages)
         params = build_params(model:, conversation:, system_prompt:, max_tokens:, provider_options:)
 
@@ -141,8 +131,10 @@ module Lalabase
       # for a synchronous diagnostic button (same reasoning as the Vertex
       # provider's MINT_TIMEOUT_SECONDS).
       def connectivity_check
-        client.models.list(limit: 1, request_options: { timeout: PROBE_TIMEOUT_SECONDS })
-        true
+        page = client.models.list(limit: 1, request_options: { timeout: PROBE_TIMEOUT_SECONDS })
+        # A standalone operator check verifies only the key. An organisation
+        # must distinguish an empty list from an invitation to test an answer.
+        organisation.nil? || page.data.present?
       rescue Anthropic::Errors::APIError => e
         raise mapped_error(e)
       end
@@ -167,6 +159,8 @@ module Lalabase
         # On a 307/308 the SDK strips the key but replays the full body.
         raise RequestRefusedError, I18n.t('services.llm.redirect_blocked') if request.metadata[:cross_origin_redirect]
 
+        # The SDK invokes this middleware again on every retry and redirect.
+        verify_chat_access!
         next_handler.call(request)
       end
 

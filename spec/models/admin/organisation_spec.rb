@@ -306,14 +306,14 @@ RSpec.describe Admin::Organisation, type: :model do
       expect(organisation.ai_provider_display_name).to eq('Google (Gemini)')
     end
 
-    it 'capitalizes unknown providers' do
+    it 'shows no provider label for an unknown identifier' do
       organisation.ai_provider = 'cohere'
-      expect(organisation.ai_provider_display_name).to eq('Cohere')
+      expect(organisation.ai_provider_display_name).to be_nil
     end
 
-    it 'returns Standard when provider is nil' do
+    it 'shows no provider label without a selection' do
       organisation.ai_provider = nil
-      expect(organisation.ai_provider_display_name).to eq('Standard')
+      expect(organisation.ai_provider_display_name).to be_nil
     end
   end
 
