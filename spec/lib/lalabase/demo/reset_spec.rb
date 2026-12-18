@@ -8,15 +8,19 @@ require 'rails_helper'
 # No tenant and no bypass around the examples: the job, the rake task and the setup
 # call the reset that way, and a callback that needs a tenant has to fail here too.
 RSpec.describe Lalabase::Demo::Reset, :ci_guard do
+  include LlmTransport
+
   let(:fiction) { Lalabase::Demo::Fiction }
   let(:demo_on) { true }
 
   around do |example|
     flag_was = ENV.fetch(Lalabase::Demo::ENV_FLAG, nil)
+    package_was = ENV.delete('LALABASE_DEMO_AI_PACKAGE_ID')
     ENV[Lalabase::Demo::ENV_FLAG] = demo_on ? Lalabase::Demo::ENABLED_VALUE : nil
     example.run
   ensure
     ENV[Lalabase::Demo::ENV_FLAG] = flag_was
+    ENV['LALABASE_DEMO_AI_PACKAGE_ID'] = package_was
   end
 
   # What visitors left behind yesterday, and what the operator configured.
@@ -24,7 +28,14 @@ RSpec.describe Lalabase::Demo::Reset, :ci_guard do
   let!(:visitor_persona) { create(:prompt_persona, organisation: visitor_organisation) }
   let!(:visitor_file) { ActiveStorage::Blob.create_and_upload!(io: StringIO.new('a file'), filename: 'visitor.txt') }
   let!(:admin) { create(:beuser) }
-  let!(:credential) { create(:ai_credential) }
+  let!(:credential) { create(:ai_credential, :active, default_model: 'system-chat') }
+  let(:package) do
+    endpoint = create(:ai_credential, :openai_compatible, api_base: 'https://demo.example.org/eu/v1')
+    create(:ai_package, :with_tiers, active: true, embedding_credential: endpoint,
+                                     embedding_model: 'demo-embed', embedding_dims: 1536).tap do |choice|
+      choice.default_selection_tier.update!(chat_credential: endpoint, chat_model: 'demo-chat')
+    end
+  end
   let!(:price_list) { create(:price_list) }
   let!(:product_knowledge) { create(:product_knowledge_entry) }
   # A kept record with a file: its attachment and blob sit in wiped tables.
@@ -34,7 +45,15 @@ RSpec.describe Lalabase::Demo::Reset, :ci_guard do
     end
   end
 
-  before { allow(Embeddings::ActivationBackfill).to receive(:call) }
+  before { intercept_llm_transport }
+
+  def chat(organisation)
+    Lalabase::Llm::Factory.for_feature(:chat, organisation).chat(messages: [{ role: 'user', content: 'Demo' }])
+  end
+
+  def embed(organisation)
+    Lalabase::Llm::Factory.for_feature(:content_indexing, organisation, space: :configured).embed(text: 'Demo')
+  end
 
   def mark = SystemSetting.set(Lalabase::Demo::MARKER_KEY, true)
 
@@ -55,13 +74,61 @@ RSpec.describe Lalabase::Demo::Reset, :ci_guard do
       expect(PromptPersona.exists?(visitor_persona.id)).to be(false)
       expect(ActiveStorage::Blob.exists?(visitor_file.id)).to be(false)
       expect(stored?(visitor_file)).to be(false)
-      expect(Embeddings::ActivationBackfill).to have_received(:call).with(world.organisation)
+      expect(world.organisation.active_embedding_space_id).to be_nil
     end
 
-    it 'gives the world the assistant and the published login' do
+    it 'leaves AI off without a demo choice, even with a system credential and a published package', :aggregate_failures do
+      package
       world = reset
 
-      expect(world.organisation).to have_attributes(described_class::ORGANISATION)
+      expect { chat(world.organisation) }.to raise_error(Lalabase::Llm::AiDisabledError)
+      expect { embed(world.organisation) }.to raise_error(Lalabase::Llm::AiDisabledError)
+      expect(llm_requests).to be_empty
+      expect(world.organisation).to have_attributes(ai_enabled: false, assistant_enabled: false, ai_package_id: nil)
+      expect(world.notes).to all(have_attributes(create_embeddings: false))
+    end
+
+    shared_examples 'an unavailable demo package' do
+      it 'does not activate a substitute or start a backfill', :aggregate_failures do
+        ENV['LALABASE_DEMO_AI_PACKAGE_ID'] = package.id
+        world = reset
+
+        expect { chat(world.organisation) }.to raise_error(Lalabase::Llm::AiDisabledError)
+        expect { embed(world.organisation) }.to raise_error(Lalabase::Llm::AiDisabledError)
+        expect(llm_requests).to be_empty
+        expect(world.organisation.active_embedding_space_id).to be_nil
+      end
+    end
+
+    context 'when the chosen package has been withdrawn' do
+      before { package.update!(active: false) }
+
+      include_examples 'an unavailable demo package'
+    end
+
+    context 'when the chosen package has lost its default tier' do
+      before { package.default_selection_tier.destroy! }
+
+      include_examples 'an unavailable demo package'
+    end
+
+    context 'when the chosen package has lost its embedding credential' do
+      before { package.update_column(:embedding_credential_id, nil) }
+
+      include_examples 'an unavailable demo package'
+    end
+
+    it 'gives the world the published login and uses only the chosen package for AI', :aggregate_failures do
+      ENV['LALABASE_DEMO_AI_PACKAGE_ID'] = package.id
+      world = reset
+
+      chat(world.organisation)
+      embed(world.organisation)
+      expect(llm_requests).to eq([['POST', 'demo.example.org', '/eu/v1/chat/completions', 'demo-chat'],
+                                  ['POST', 'demo.example.org', '/eu/v1/embeddings', 'demo-embed']])
+      expect(world.organisation).to have_attributes(ai_enabled: true, assistant_enabled: true,
+                                                    ai_package_id: package.id, ai_package_tier_key: AiPackageTier::DEFAULT_KEY)
+      expect(world.organisation.active_embedding_space_id).to be_present
       expect(world.signed_in.email).to eq(Lalabase::Demo.login_email)
       expect(world.signed_in.valid_password?(Lalabase::Demo::PASSWORD)).to be(true)
       expect(world.notes).to all(have_attributes(create_embeddings: true))
@@ -102,10 +169,11 @@ RSpec.describe Lalabase::Demo::Reset, :ci_guard do
     end
 
     it 'still starts the embeddings when a file cannot be deleted' do
+      ENV['LALABASE_DEMO_AI_PACKAGE_ID'] = package.id
       allow_any_instance_of(ActiveStorage::Service::DiskService).to receive(:delete).and_raise(Errno::EACCES)
 
       world = reset
-      expect(Embeddings::ActivationBackfill).to have_received(:call).with(world.organisation)
+      expect(world.organisation.active_embedding_space_id).to be_present
     end
 
     it 'leaves yesterday in place when the world fails to build' do

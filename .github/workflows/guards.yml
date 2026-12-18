@@ -919,6 +919,7 @@ jobs:
           spec/services/lalabase/iso_timestamp_spec.rb
           spec/services/lalabase/llm/action_registry_guard_spec.rb
           spec/services/lalabase/llm/direct_client_guard_spec.rb
+          spec/services/lalabase/llm/provider_isolation_spec.rb
           spec/services/lalabase/llm/feature_registry_guard_spec.rb
           spec/services/lalabase/llm/provider_pin_guard_spec.rb
           spec/services/actors/save_post_privacy_embedding_spec.rb

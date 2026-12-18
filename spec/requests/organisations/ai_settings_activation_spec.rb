@@ -310,6 +310,85 @@ RSpec.describe 'Organisations::AiSettings activation (GDPR AI opt-in)', type: :r
       expect(organisation.ai_connection_checked_at).to be_present
     end
 
+    describe 'recipients before activation', :ci_guard, :aggregate_failures do
+      include LlmTransport
+
+      before { intercept_llm_transport }
+
+      def activation_notice(locale = :de)
+        get organisation_ai_overview_path(organisation, locale: locale)
+        expect(response).to have_http_status(:ok)
+        expect(llm_requests).to be_empty
+        Nokogiri::HTML(response.body).at_css('#ai_activation').text.squish
+      end
+
+      def endpoint(name)
+        create(:ai_credential, :openai_compatible, :eu_company, :not_metered,
+               display_name: "Service #{name}", api_base: "https://#{name}.invalid/v1")
+      end
+
+      def exercise_routes
+        organisation.update!(ai_enabled: true)
+        factory = Lalabase::Llm::Factory
+        %i[chat ticket_summary].each do |feature|
+          factory.for_feature(feature, organisation).chat(messages: [{ role: 'user', content: 'Test' }])
+        end
+        factory.for_feature(:semantic_search, organisation, space: :active).embed_with_usage(text: 'Test')
+        factory.for_feature(:content_indexing, organisation, space: :configured).embed_with_usage(text: 'Test')
+      end
+
+      %i[de en].each do |locale|
+        it "names both chat tiers, live search, new indexing and dictation in #{locale}" do
+          package = create(:ai_package, :with_tiers, embedding_credential: endpoint('index'),
+                                                     embedding_model: 'new-index', embedding_dims: 1536)
+          package.tier_for('thorough').update!(chat_credential: endpoint('full'), chat_model: 'thorough-chat')
+          package.tier_for('fast').update!(chat_credential: endpoint('quick'), chat_model: 'fast-chat')
+          create(:ai_credential, :speech, display_name: 'Voice service')
+          space = ActsAsTenant.with_tenant(organisation) { create(:embedding_space, :byok, organisation: organisation) }
+          organisation.update!(ai_package: package, ai_package_tier_key: 'thorough', active_embedding_space_id: space.id)
+
+          notice = activation_notice(locale)
+          exercise_routes
+
+          routes = [
+            %w[POST full.invalid /v1/chat/completions thorough-chat],
+            %w[POST quick.invalid /v1/chat/completions fast-chat],
+            %w[POST vectors.example.test /v1/embeddings bge-1536],
+            %w[POST index.invalid /v1/embeddings new-index]
+          ]
+          expect(llm_requests).to eq(routes)
+          tasks = locale == :de ? %w[Chat Hilfsaufgaben Suche Indexierung] : ['Chat', 'Helper tasks', 'Search', 'Indexing']
+          rows = Nokogiri::HTML(response.body).css('#ai_activation li').map { |item| item.text.squish }
+          tasks.zip(llm_requests).each do |task, request|
+            expect(rows).to include(a_string_including(task, request.second))
+          end
+          expect(notice).to include('Service full', 'Service quick', 'Service index', 'Voice service')
+          expect(notice).not_to match(/Anthropic|USA/)
+        end
+      end
+
+      it 'shows only hosts of own endpoints, excluding paths, secrets and an unrelated system credential' do
+        endpoint('other').update!(active: true)
+        organisation.update!(ai_provider: 'openai_compatible', ai_api_base: 'https://chat.invalid/private/v1',
+                             ai_access_token: 'own-chat-token', preferred_chat_model: 'own-chat',
+                             embedding_provider: 'openai_compatible', embedding_api_base: 'https://embed.invalid/private/v1',
+                             embedding_access_token: 'own-embed-token', embedding_model: 'own-embed')
+        notice = activation_notice
+        exercise_routes
+
+        expect(llm_requests).to eq([%w[POST chat.invalid /private/v1/chat/completions own-chat]] * 2 +
+                                   [%w[POST embed.invalid /private/v1/embeddings own-embed]] * 2)
+        expect(notice).to include('chat.invalid', 'embed.invalid')
+        expect(notice).not_to match(%r{private/v1|own-chat-token|own-embed-token|other.invalid|Service other})
+      end
+
+      it 'names no recipient when there is no access' do
+        notice = activation_notice
+        expect(notice).to include('Kein Empfänger')
+        expect(notice).not_to match(/OpenAI|Anthropic|USA/)
+      end
+    end
+
     # ⚠️ The switch is rendered on the HUB since doc/ki_zugang_umbau_plan.md D1, not on
     # this controller's own page. Both surfaces are pinned here rather than split across
     # two files: the point of the move is that exactly ONE of them carries the buttons,
