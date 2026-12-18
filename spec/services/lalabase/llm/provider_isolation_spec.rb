@@ -70,6 +70,32 @@ RSpec.describe 'Organisation-scoped AI transport', :ci_guard, :aggregate_failure
     expect(llm_headers.pluck('x-account')).to eq([nil, nil])
   end
 
+  # ruby-openai fills every setting a client is not given from its process-wide
+  # configuration. The list is the gem's: a key it adds later is read from the process
+  # until the adapter names it, and this example turns red on the update.
+  # Read from the process on purpose: request_timeout (no account, no address),
+  # admin_token (only its admin client sends it, which no adapter builds) and
+  # organization_id (its header is removed by extra_headers, see the examples above).
+  {
+    Lalabase::Llm::OpenAiProvider => {},
+    Lalabase::Llm::OpenAiCompatibleProvider => { uri_base: 'https://compatible.invalid/v1' }
+  }.each do |adapter, access|
+    it "builds the #{adapter.name.demodulize} client from its access, not from the process" do
+      process = { access_token: 'process-token', admin_token: 'process-admin', api_type: :azure,
+                  api_version: 'process-version', extra_headers: { 'X-Process' => 'yes' }, log_errors: true,
+                  organization_id: 'process-account', request_timeout: 999, uri_base: 'https://process.invalid' }
+      expect(process.keys).to match_array(OpenAI::Client::CONFIG_KEYS)
+      OpenAI.configuration = OpenAI::Configuration.new.tap do |config|
+        process.each { |key, value| config.public_send(:"#{key}=", value) }
+      end
+
+      client = adapter.new(api_key: 'own-key', chat_model: 'chosen', **access).send(:build_client)
+
+      expect(OpenAI::Client::CONFIG_KEYS.select { |key| client.public_send(key) == process[key] })
+        .to match_array(%i[admin_token organization_id request_timeout])
+    end
+  end
+
   it 'does not offer chat on a process token when the system lookup fails' do
     org = create(:organisation, ai_provider: 'openai', ai_access_token: nil)
     # Force a real failed SELECT, isolated to this savepoint.

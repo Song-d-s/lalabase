@@ -450,6 +450,16 @@ RSpec.describe 'Organisations::AiSettings activation (GDPR AI opt-in)', type: :r
         expect(notice).not_to match(/unreadable|vectors.example.test|OpenAI/)
       end
 
+      it 'names a provider once when its access carries the provider name as its label' do
+        create(:ai_credential, :active, :anthropic, :not_metered, display_name: 'Anthropic (Claude)',
+                                                                  default_model: 'system-chat')
+        organisation.update!(ai_provider: 'anthropic')
+        activation_notice
+
+        rows = Nokogiri::HTML(response.body).css('#ai_activation li').map { |item| item.text.squish }
+        expect(rows).to contain_exactly(a_string_ending_with('· Anthropic (Claude)'))
+      end
+
       it 'names no recipient when there is no access' do
         notice = activation_notice
         expect(notice).to include('Kein Empfänger')

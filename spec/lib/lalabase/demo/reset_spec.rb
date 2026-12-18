@@ -185,6 +185,69 @@ RSpec.describe Lalabase::Demo::Reset, :ci_guard do
     end
   end
 
+  # What the operator's variable selects, case by case. Read without building a world:
+  # each case is one condition of #demo_package, and the resets above already show that
+  # the settings reach the organisation and its routes.
+  describe 'the package the demo variable selects', :aggregate_failures do
+    let(:now) { Time.zone.local(2026, 12, 18, 3, 0) }
+    let(:without_ai) do
+      { ai_provider: nil, ai_enabled: false, assistant_enabled: false, ai_package: nil,
+        ai_package_tier_key: nil, ai_package_selected_at: nil }
+    end
+
+    def settings(value)
+      ENV[described_class::AI_PACKAGE_ENV] = value
+      described_class.new(now: now).send(:organisation_settings)
+    end
+
+    # Chat on its own credential, so one condition can fail while the other lane works.
+    def separate_chat
+      create(:ai_credential, :openai_compatible, purpose: 'chat', api_base: 'https://chat.example.org/v1').tap do |chat|
+        package.default_selection_tier.update!(chat_credential: chat, chat_model: 'demo-chat')
+      end
+    end
+
+    it 'takes the published package by its id, also with the blanks an env file leaves around it' do
+      expect(settings(" #{package.id}\n")).to eq(
+        ai_provider: nil, ai_enabled: true, assistant_enabled: true, ai_package: package,
+        ai_package_tier_key: AiPackageTier::DEFAULT_KEY, ai_package_selected_at: now
+      )
+    end
+
+    it 'leaves AI off for an id that names no package, says why in the log and keeps the reset going' do
+      allow(Rails.logger).to receive(:warn)
+
+      expect(settings('not-a-package')).to eq(without_ai)
+      expect(Rails.logger).to have_received(:warn).with(a_string_including(described_class::AI_PACKAGE_ENV))
+    end
+
+    it 'does not take a package of an organisation of its own, which the operator never published' do
+      package.update_column(:kind, 'custom')
+
+      expect(settings(package.id)).to eq(without_ai)
+    end
+
+    it 'does not take a package whose default tier can no longer chat, while its indexing still works' do
+      separate_chat.update_column(:enabled, false)
+
+      expect(settings(package.id)).to eq(without_ai)
+    end
+
+    it 'does not take a package whose default tier names no chat model' do
+      separate_chat.update_column(:default_model, nil)
+      package.default_selection_tier.update_column(:chat_model, nil)
+
+      expect(settings(package.id)).to eq(without_ai)
+    end
+
+    it 'does not take a package whose indexing access can no longer embed, while its chat still works' do
+      separate_chat
+      package.embedding_credential.update_column(:enabled, false)
+
+      expect(settings(package.id)).to eq(without_ai)
+    end
+  end
+
   describe 'refuses and touches nothing' do
     def expect_refused
       expect { reset }.to raise_error(described_class::Refused)
