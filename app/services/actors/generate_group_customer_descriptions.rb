@@ -10,7 +10,7 @@
 # Refuses billed groups BEFORE any LLM call or enqueue (plan §9.8-5): no paid
 # calls for guaranteed prevent_changes_when_billed failures. Defense-in-depth
 # twin: BulkCustomerDescriptionGenerator#generate_all carries the same billed
-# refuse for the async job path (enqueue-then-billed race, retry_on replays).
+# refuse for the async job path (enqueue-then-billed race).
 #
 # Check the organisation's chat availability before enqueue or synchronous
 # generation. The bulk generator checks again when a queued job runs.

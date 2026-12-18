@@ -62,7 +62,7 @@ class BulkCustomerDescriptionGenerator
     # Billed guard — deliberate defense-in-depth twin of the primary, coded
     # refuse in Actors::GenerateGroupCustomerDescriptions (plan §5-E3): protects
     # the ASYNC job path, where a job enqueued before the group was invoiced
-    # (race, retry_on replay) would burn LLM budget on guaranteed
+    # (race) would burn LLM budget on guaranteed
     # prevent_changes_when_billed failures. Same early-return shape as the
     # GDPR gate above; unify when a third batch-refuse appears.
     if group.billed?

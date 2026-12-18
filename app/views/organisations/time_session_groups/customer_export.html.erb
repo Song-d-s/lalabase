@@ -37,8 +37,9 @@
             <%= t("#{ce}.regenerate_descriptions_button") %>
           <% end %>
         <% end %>
-      <%# Hide AI actions without opt-in. Show an actionable hint for a broken chat configuration. %>
-      <% elsif %i[no_credential unsupported_provider].include?(descriptions.reason) %>
+      <%# Hide AI actions without opt-in. Every other reason is a broken chat
+          configuration, explained next to the disabled button. %>
+      <% elsif descriptions.reason != :ai_disabled %>
         <%# Disabled rather than absent: the action stays visible where the
             user looks for it, and the sentence next to it answers "why can
             I not click this?" on the spot. No title: attribute — the

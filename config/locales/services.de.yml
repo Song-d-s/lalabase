@@ -528,8 +528,6 @@ de:
       missing: Diese Mitgliedschaft gibt es nicht
       not_permitted: Du hast keine Berechtigung, Mitgliedschaften dieser Organisation zu entfernen
       own_membership: Du kannst deine eigene Mitgliedschaft nicht entfernen
-    customer_description:
-      fallback: Arbeiten am Projekt durchgeführt
   jobs:
     ai_chat:
       unauthorized: "Entschuldigung, der AI-Service ist derzeit nicht verfügbar. Bitte versuchen Sie es später erneut."

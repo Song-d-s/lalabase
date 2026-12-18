@@ -528,8 +528,6 @@ en:
       missing: Membership does not exist
       not_permitted: You do not have permission to remove memberships from this organisation
       own_membership: You cannot remove your own membership
-    customer_description:
-      fallback: Work carried out on the project
   jobs:
     ai_chat:
       unauthorized: "Sorry, the AI service is currently unavailable. Please try again later."

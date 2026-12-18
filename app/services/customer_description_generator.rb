@@ -26,7 +26,8 @@ class CustomerDescriptionGenerator
     Rails.logger.debug { "CustomerDescriptionGenerator: skipping TimeSession #{@time_session.id} — AI quota exhausted" }
     nil
   rescue StandardError => e
-    Rails.logger.error("CustomerDescriptionGenerator failed for TimeSession #{@time_session.id}: #{e.class}")
+    Rails.logger.error("CustomerDescriptionGenerator failed for TimeSession #{@time_session.id}: " \
+                       "#{Lalabase::Llm::Provider.error_kind(e)}")
     nil
   end
 
