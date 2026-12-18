@@ -1,8 +1,14 @@
 # frozen_string_literal: true
 
-# The model choice of "Eigene Konfiguration": how the answer of
-# Lalabase::Llm::ModelCatalogue reads on the page.
+# Display of the organisation's AI settings.
 module AiConfigurationHelper
+  # One line per recipient, even when it handles several tasks.
+  def ai_activation_recipients(organisation)
+    Lalabase::Llm::Factory.activation_recipients(organisation).group_by(&:last).transform_values do |pairs|
+      pairs.map { |task, _| t("views.organisations.ai_overview.activation.tasks.#{task}") }.join(', ')
+    end
+  end
+
   # The options of the model select. First the provider's default (an empty value:
   # nothing is stored, and the default follows the application), then a stored choice
   # the list does not name, so saving the form never changes it unasked, then the list.

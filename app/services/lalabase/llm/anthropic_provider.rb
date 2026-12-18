@@ -24,10 +24,14 @@ module Lalabase
         'tool_use' => 'tool_calls'
       }.freeze
 
+      # The API version every request names, set by this adapter rather than by the
+      # SDK or the process (#client).
+      API_VERSION = '2026-10-21'
+
       # Sampling settings the Messages API refuses since API version 2026-10-21: a
       # request that carries any of them is answered with a 400 on every model, its
       # default value included ("temperature: Extra inputs are not permitted"). The
-      # gem sends that version since anthropic 2.0 and passes an unknown key through
+      # adapter uses that version (API_VERSION). The SDK passes an unknown key through
       # unchanged, so leaving them out is this provider's job. The callers keep their
       # `temperature:` argument: OpenAI and Gemini still read it.
       SAMPLING_PARAMS = %i[temperature top_p top_k].freeze
@@ -146,7 +150,24 @@ module Lalabase
       private
 
       def client
-        @client ||= Anthropic::Client.new(api_key: api_key)
+        raise AuthError, I18n.t('services.llm.missing_api_key') if api_key.blank?
+
+        @client ||= Anthropic::Client.new(
+          api_key: api_key, base_url: 'https://api.anthropic.com',
+          middleware: method(:guard_recipient), open_telemetry: false
+        ).tap do |sdk|
+          # The SDK merges ANTHROPIC_CUSTOM_HEADERS even with an explicit URL and key.
+          # Replace only this client's defaults. It still adds auth and streaming headers per request.
+          sdk.headers.replace('anthropic-version' => API_VERSION, 'accept' => 'application/json',
+                              'content-type' => 'application/json')
+        end
+      end
+
+      def guard_recipient(request, next_handler)
+        # On a 307/308 the SDK strips the key but replays the full body.
+        raise RequestRefusedError, I18n.t('services.llm.redirect_blocked') if request.metadata[:cross_origin_redirect]
+
+        next_handler.call(request)
       end
 
       def build_params(model:, conversation:, system_prompt:, max_tokens:, provider_options: {})

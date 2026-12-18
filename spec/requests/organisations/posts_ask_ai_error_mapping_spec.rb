@@ -116,7 +116,7 @@ RSpec.describe 'Organisations::Posts ask_ai code→flash mapping', type: :reques
       it 'answers also where a page refused the request on the organisation\'s Anthropic access' do
         organisation.update!(ai_provider: AiCredential::PROVIDER_ANTHROPIC, ai_access_token: "sk-ant-#{'a' * 48}")
         sdk_messages = instance_double(Anthropic::Resources::Messages)
-        allow(Anthropic::Client).to receive(:new).and_return(instance_double(Anthropic::Client, messages: sdk_messages))
+        allow(Anthropic::Client).to receive(:new).and_return(instance_double(Anthropic::Client, headers: {}, messages: sdk_messages))
         allow(sdk_messages).to receive(:create).and_raise(
           Anthropic::Errors::APIStatusError.for(
             url: URI('https://api.anthropic.com/v1/messages'), status: 403, headers: {},

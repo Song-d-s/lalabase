@@ -135,11 +135,8 @@ RSpec.describe Lalabase::Llm::OpenAiProvider, 'the HTTP status of an answer', :c
   # the message above leaves out on purpose: the characters of a key in the sentence of
   # a 401, and whatever an endpoint a customer typed chose to write.
   describe 'what the client writes by itself' do
-    it 'is nothing: its own error log is off' do
-      expect(OpenAI.configuration.log_errors).to be(false)
-    end
-
-    it 'leaves standard output empty for a key that was not taken' do
+    it 'leaves standard output empty for a key that was not taken, whatever the process-wide setting says' do
+      allow(OpenAI.configuration).to receive(:log_errors).and_return(true)
       open_ai_answers(:post, '/v1/chat/completions', status: 401, body: {
                         error: { message: 'Incorrect API key provided: sk-test-********cret.' }
                       })

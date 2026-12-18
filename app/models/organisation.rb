@@ -699,16 +699,7 @@ class Organisation < ApplicationRecord
     end
   end
 
-  # System-credential tier for the embedding lane. Two differences from the chat twin,
-  # both load-bearing:
-  # * PURPOSE: a credential serves this lane only when its purpose includes embeddings
-  #   (AiCredentialPricing::EMBEDDING_PURPOSES). A chat-only credential is a perfectly
-  #   good chat credential and no embedding configuration at all — and it is the one
-  #   question the chat predicate structurally cannot ask.
-  # * NO ENV fallback: the chat twin's rescue falls back to the OpenAI ENV token
-  #   because Organisation#ai_client once did. The embedding path
-  #   (Factory#resolve_embedding_credentials) has never read ENV, so promising it here
-  #   would open a gate on a credential the request cannot use.
+  # Embedding access must have a purpose that includes embeddings.
   def system_embedding_credential_usable?(provider)
     credential = AiCredential.active_for_provider(provider)
     return false unless credential&.usable_for?(:embedding)
@@ -756,11 +747,6 @@ class Organisation < ApplicationRecord
     false
   end
 
-  # System-credential tier. The ENV fallback below is reached ONLY when the
-  # credential lookup RAISES — that was already true before S1c (the old code did
-  # an unconditional `return system_credential&.enabled?`), and it is preserved
-  # rather than "fixed": making ENV a real fallback would silently re-open an
-  # OpenAI lane for orgs whose system credential was deliberately deactivated.
   def system_ai_credential_usable?(provider)
     credential = AiCredential.active_for_provider(provider)
     return false unless credential&.enabled?
@@ -786,12 +772,6 @@ class Organisation < ApplicationRecord
     true
   rescue StandardError
     # Credential lookup itself failed (cache/DB) — a view gate must not raise.
-    provider == AiCredential::PROVIDER_OPENAI && openai_env_token_usable?
-  end
-
-  def openai_env_token_usable?
-    token = Rails.application.credentials.openai&.access_token || ENV['OPENAI_ACCESS_TOKEN']
-    token.present? && token.length > 20 &&
-      (token.start_with?('sk-') || token.start_with?('org-'))
+    false
   end
 end

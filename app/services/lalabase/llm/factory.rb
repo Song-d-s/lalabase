@@ -434,6 +434,61 @@ module Lalabase
       end
       private_class_method :recipient_host
 
+      # Name the routes before opt-in without sending anything. Helper tasks may
+      # have a separate tier. During a switch the live index still serves search.
+      def activation_recipients(organisation)
+        {
+          chat: activation_chat_label(organisation, utility: false),
+          utility: activation_chat_label(organisation, utility: true),
+          search: activation_embedding_label(organisation, :active),
+          indexing: activation_embedding_label(organisation, :configured),
+          dictation: activation_speech_label(organisation)
+        }.compact
+      end
+
+      def activation_chat_label(organisation, utility:)
+        name = chat_provider_name(organisation, utility: utility)
+        return unless PROVIDER_CLASSES.key?(name)
+
+        access = resolve_credentials(name, organisation, utility: utility)
+        activation_label(name, access[:credential], access[:api_base])
+      rescue MissingCredentialError, ActiveRecord::Encryption::Errors::Decryption
+        nil
+      end
+      private_class_method :activation_chat_label
+
+      def activation_embedding_label(organisation, space)
+        access = embedding_descriptor(organisation, space)
+        activation_label(access.provider_name, access.credential, access.api_base)
+      rescue MissingCredentialError, ActiveRecord::Encryption::Errors::Decryption
+        nil
+      end
+      private_class_method :activation_embedding_label
+
+      def activation_speech_label(organisation)
+        speech = speech_access(organisation)
+        activation_label(speech.provider_name, speech.credential, speech.protocol::ADDRESS) unless speech.refusal
+      rescue ActiveRecord::Encryption::Errors::Decryption
+        nil
+      end
+      private_class_method :activation_speech_label
+
+      # A credential's internal name can identify an account. Show only its public
+      # label and, for compatible services, the actual host without URL parameters.
+      def activation_label(name, credential, endpoint)
+        label = credential&.display_name.presence
+        if name == AiCredential::PROVIDER_OPENAI_COMPATIBLE
+          host = recipient_host(endpoint) if endpoint.present?
+          return if host.blank?
+
+          label ? "#{label} (#{host})" : host
+        else
+          # Two accounts with the same display name can be at different providers.
+          [disclosure_label(nil, name), label].compact.uniq.join(' – ')
+        end
+      end
+      private_class_method :activation_label
+
       # The search recipient for the disclosure: the held active row when one
       # exists (same space choice as the :active read path), else the
       # configured lane. Returns [provider_name, label_credential, row].
