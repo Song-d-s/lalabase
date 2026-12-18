@@ -228,6 +228,25 @@ RSpec.describe CustomerDescriptionGenerator, type: :service do
       expect(requests.sole.last.keys).not_to include('max_tokens', 'temperature', 'reasoning_effort')
     end
 
+    it 'sends the localised system prompt and the session context as the user message' do
+      expect(generate).to eq(answer)
+      messages = requests.sole.last.fetch('messages')
+      expect(messages.pluck('role')).to eq(%w[system user])
+      expect(messages.first['content']).to eq(Lalabase::Llm::Prompts.text('customer_description.system'))
+      expect(messages.last['content']).to include(ticket.title, 'Test description')
+    end
+
+    it 'skips an exhausted quota without logging an error' do
+      allow(Rails.logger).to receive(:error)
+      organisation.update!(ai_access_token: nil, ai_quota_credits_override: 10, ai_quota_buffer_override: 5)
+      credential = create(:ai_credential, :active, provider: 'openai', included_in_quota: true)
+      AiUsage.create!(organisation: organisation, provider: 'openai', ai_credential: credential,
+                      credits_used: 20, used_at: Time.current)
+
+      expect(generate).to be_nil
+      expect(Rails.logger).not_to have_received(:error)
+    end
+
     it 'routes by the customer description feature key' do
       expect(Lalabase::Llm::Factory).to receive(:for_feature).with(:customer_description, organisation).once.and_call_original
       expect(generate).to eq(answer)
@@ -305,6 +324,16 @@ RSpec.describe CustomerDescriptionGenerator, type: :service do
     context 'when the selected model is no longer served' do
       let(:status) { 404 }
       let(:reply) { { error: { message: 'Model is unavailable' } } }
+
+      it 'logs the error class and status without the provider sentence' do
+        logged = []
+        allow(Rails.logger).to receive(:error) { |message| logged << message }
+
+        expect(generate).to be_nil
+        failure = logged.grep(/CustomerDescriptionGenerator failed for TimeSession #{time_session.id}/).sole
+        expect(failure).to include('Lalabase::Llm::Provider::RequestRefusedError (HTTP 404)')
+        expect(failure).not_to include('Model is unavailable')
+      end
 
       it 'keeps the existing description and makes no attempt on another model or tier' do
         group = create(:time_session_group, organisation: organisation, creator: user)
