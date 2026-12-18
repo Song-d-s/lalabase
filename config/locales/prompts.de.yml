@@ -1,7 +1,9 @@
 # The instructions the AI features send to a model. Each file asks for an answer in its own
-# language; which of the two is sent is decided in one place, Lalabase::Llm::Prompts (English
-# since 2026-12-17), and for the index of a repository by Lalabase::Languages. Both files say
-# the same, rule by rule, so that a change of that decision changes the language alone.
+# language; which of the two is sent is decided in one place, Lalabase::Llm::Prompts (the
+# language of the person who asked; a job keeps the language of the request that enqueued it),
+# and for the index of a repository by Lalabase::Languages. Both files say the same, rule by
+# rule: a rule that stands in one language only makes the feature answer differently by
+# language.
 ---
 de:
   prompts:

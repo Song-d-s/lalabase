@@ -12,7 +12,7 @@
 # - Generates descriptions up to 160 characters
 # - Includes ticket title, content, and relevant posts
 # - Excludes private posts and personal names
-# - Professional, factual tone, in English (Lalabase::Llm::Prompts decides the language)
+# - Professional, factual tone, in the language of the person who asked (Lalabase::Llm::Prompts)
 # - Fallback to user description on errors
 # - Retry mechanism for API timeouts
 #

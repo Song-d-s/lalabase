@@ -61,7 +61,7 @@ RSpec.describe PromptBuildingService do
       embedded_fragment(query_vector, 'Reproduktionsschritte fuer den Login-Bug')
 
       prompt = prompt_for
-      expect(prompt).to include('Context:')
+      expect(prompt).to include('Kontext:')
       expect(prompt).to include('Reproduktionsschritte fuer den Login-Bug')
       expect(prompt).to include('Wie ist der Stand beim Login-Bug?')
     end
@@ -84,9 +84,18 @@ RSpec.describe PromptBuildingService do
       expect(included).to eq(described_class::RELEVANT_FRAGMENTS_LIMIT)
     end
 
+    it 'asks in English for a person who reads English' do
+      embedded_fragment(query_vector, 'Reproduktionsschritte fuer den Login-Bug')
+
+      prompt = I18n.with_locale(:en) { prompt_for }
+      expect(prompt).to include('Context:')
+      expect(prompt).not_to include('Kontext:')
+      expect(prompt).to include('Reproduktionsschritte fuer den Login-Bug')
+    end
+
     it 'yields an empty context section when nothing is embedded (no crash)' do
       prompt = prompt_for
-      expect(prompt).to include('Context:')
+      expect(prompt).to include('Kontext:')
       expect(prompt).to include('Wie ist der Stand beim Login-Bug?')
     end
 
@@ -110,7 +119,7 @@ RSpec.describe PromptBuildingService do
         .and_raise(Lalabase::Llm::Provider::AuthError.new('unauthorised'))
 
       prompt = prompt_for
-      expect(prompt).not_to include('Context:')
+      expect(prompt).not_to include('Kontext:')
       expect(prompt).to include('Wie ist der Stand beim Login-Bug?')
     end
 
@@ -121,12 +130,12 @@ RSpec.describe PromptBuildingService do
         .and_raise(Lalabase::Llm::Factory::MissingCredentialError.new('no creds'))
 
       expect { prompt_for }.not_to raise_error
-      expect(prompt_for).not_to include('Context:')
+      expect(prompt_for).not_to include('Kontext:')
     end
 
     it 'falls back when the org quota is exhausted' do
       allow(Lalabase::QueryEmbedding).to receive(:embed).and_raise(Lalabase::Llm::QuotaExceededError)
-      expect(prompt_for).not_to include('Context:')
+      expect(prompt_for).not_to include('Kontext:')
     end
   end
 
