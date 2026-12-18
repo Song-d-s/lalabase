@@ -94,10 +94,16 @@ class ChatResponseJob < ApplicationJob
     @analysis_revision_answer = Assistant::AnalysisRevision.call(chat: chat, user: asker, context: question&.analysis_context)
     return update_or_create_error(chat, nil, I18n.t('assistant_analysis.revision_unavailable', locale: chat_locale(chat))) if question&.analysis_context&.dig('revision_answer_id').present? && !@analysis_revision_answer
 
-    # Keep the previous source numbering for revisions. Fresh semantic retrieval
-    # could assign [1] to a different object; tools remain available for additions.
-    rag_result = retrieve_rag_context(chat, before: cutoff, asker: asker) unless @analysis_revision_answer
+    # Check chat before paying for retrieval. Revisions skip retrieval and
+    # validate their history budget before resolving a provider.
+    message = target
+    @regenerate_restore = target && answer_snapshot(target)
+    unless @analysis_revision_answer
+      provider = resolve_provider(chat.organisation)
+      rag_result = retrieve_rag_context(chat, before: cutoff, asker: asker) if provider
+    end
     messages = build_messages(chat, rag_result, before: cutoff, acting_user: acting_user)
+    provider = resolve_provider(chat.organisation) if @analysis_revision_answer
     @analysis_question = @analysis_history.reverse.find { |post| !post.assistant? }
     initial_citations = if @analysis_revision_answer
                           @analysis_revision_answer.source_citations.map(&:symbolize_keys)
@@ -110,7 +116,6 @@ class ChatResponseJob < ApplicationJob
     # it instead of overwriting a good answer with an error — the pills (gated on
     # model_used) would otherwise never return. nil on the normal path, so the
     # error helpers below behave exactly as before there.
-    @regenerate_restore = target && answer_snapshot(target)
     message = target ? reset_for_regeneration(target, initial_citations) : create_assistant_placeholder(chat, initial_citations)
     # a1 (Plan §6): the asker drives the gated live stream. Set AFTER the placeholder is
     # created — its first broadcast goes to the shared stream as an empty placeholder
@@ -119,7 +124,6 @@ class ChatResponseJob < ApplicationJob
     # others get a single page-refresh at completion (see Chatpost#broadcast_updated).
     message.streaming_asker = asker
 
-    provider = resolve_provider(chat.organisation)
     return mark_service_unavailable(message, chat) if provider.nil?
 
     generate_answer(chat, message, provider, messages, initial_citations,
@@ -138,6 +142,9 @@ class ChatResponseJob < ApplicationJob
   rescue Lalabase::Llm::QuotaExceededError => e
     Rails.logger.info "ChatResponseJob: AI quota exhausted: #{e.message}"
     update_or_create_error(chat, message, I18n.t('shared.ai.quota_exhausted_member_hint', locale: chat_locale(chat)))
+  rescue Lalabase::Llm::Factory::MissingCredentialError => e
+    hint = e.hint(locale: chat_locale(chat))
+    hint ? update_or_create_error(chat, message, hint) : mark_service_unavailable(message, chat)
   rescue Lalabase::Llm::Provider::AuthError => e
     Rails.logger.error "ChatResponseJob: provider unauthorized: #{e.message}"
     update_or_create_error(chat, message, I18n.t('jobs.ai_chat.unauthorized', locale: chat_locale(chat)))
@@ -264,19 +271,8 @@ class ChatResponseJob < ApplicationJob
       provider: provider,
       messages: messages,
       citations: initial_citations,
-      # nil, NOT the org's preferred_chat_model. Two reasons, both measured:
-      #
-      # The provider does `model ||= default_chat_model`, so any non-nil value here wins
-      # over what Lalabase::Llm::Factory resolved. Since S7 gave preferred_chat_model its
-      # first UI, that is a customer-editable field naming the model that runs on the
-      # OPERATOR's key — the same door the factory closed one layer down (the branch that
-      # reads the column now lives in the BYOK path only).
-      #
-      # It also overrode the rung's effective_chat_model, which §6.1 of
-      # doc/ki_pakete_plan.md rules out: a package tier decides which model its
-      # jurisdiction runs, not a column the customer types into.
-      #
-      # nil hands the decision back to the factory, which already knows the BYOK case.
+      # The factory selected the model for this access. An own preference
+      # must never override a package tier.
       model: nil,
       max_tokens: MAX_TOKENS,
       temperature: TEMPERATURE,
@@ -350,7 +346,11 @@ class ChatResponseJob < ApplicationJob
       analysis_context: analysis_context,
       token_usage: usage.transform_keys(&:to_s)
     )
-    track_ai_usage(chat.organisation, provider, result, chat: chat, acting_user: acting_user)
+  ensure
+    # A later round can be refused or time out after an earlier one was
+    # served. Book the completed rounds once, to the original access.
+    billable = result || runner&.completed_usage
+    track_ai_usage(chat.organisation, provider, billable, chat: chat, acting_user: acting_user) if billable
   end
 
   # L7: an answer wears the NARROWEST reach of what fed it — the content
@@ -837,9 +837,6 @@ class ChatResponseJob < ApplicationJob
 
   def resolve_provider(organisation)
     Lalabase::Llm::Factory.for_feature(:chat, organisation)
-  rescue Lalabase::Llm::Factory::MissingCredentialError => e
-    Rails.logger.error "ChatResponseJob: no credential: #{e.message}"
-    nil
   end
 
   # Tracks usage for billing/attribution. The model_used + token_usage columns

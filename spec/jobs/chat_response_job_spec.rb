@@ -836,7 +836,7 @@ RSpec.describe ChatResponseJob, type: :job do
     context 'when the organisation runs on its OWN access' do
       before do
         organisation.update!(ai_provider: AiCredential::PROVIDER_ANTHROPIC,
-                             ai_access_token: 'sk-ant-test-token-that-is-long-enough')
+                             ai_access_token: 'sk-ant-test-token-that-is-long-enough', preferred_chat_model: 'claude-test')
       end
 
       # Factory.own_chat_access? is NOT stubbed here: the point of the test is that the
@@ -866,7 +866,7 @@ RSpec.describe ChatResponseJob, type: :job do
 
       before do
         allow(Lalabase::Llm::Factory).to receive(:for_feature).and_call_original
-        organisation.update!(ai_provider: AiCredential::PROVIDER_OPENAI, ai_access_token: "sk-#{'a' * 48}")
+        organisation.update!(ai_provider: AiCredential::PROVIDER_OPENAI, ai_access_token: "sk-#{'a' * 48}", preferred_chat_model: 'gpt-test')
         answer_open_ai_clients_from_the_socket
         refusal = { error: { message: 'The model `gpt-x` does not exist or you do not have access to it.' } }
         open_ai_answers(:post, '/v1/chat/completions', status: 404, body: refusal)
