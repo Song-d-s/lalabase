@@ -133,7 +133,7 @@ GEM
     connection_pool (3.0.3)
     countries (8.1.0)
       unaccent (~> 0.3)
-    crass (1.0.8)
+    crass (1.0.10)
     csv (3.3.7)
     database_cleaner-active_record (2.2.2)
       activerecord (>= 5.a)
