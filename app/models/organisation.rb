@@ -518,8 +518,9 @@ class Organisation < ApplicationRecord
 
   # Feature-keyed availability: "can this org use THIS feature?" — the question the
   # provider-keyed gates could not express (plan §3), because the answer hangs on
-  # three axes: LANE (chat and embeddings route independently), PIN (does the path
-  # follow the org's choice at all) and CAPABILITY (can that provider do the lane).
+  # three axes: LANE (chat and embeddings route independently), TIER (a utility path
+  # runs on the package's cheapest tier, every other chat path on the org's chosen
+  # one) and CAPABILITY (can that provider do the lane).
   # Every surface that approximated one of them built its own answer; this is the one
   # answer, and Lalabase::Llm::Factory.for_feature routes on the same registry row.
   #
