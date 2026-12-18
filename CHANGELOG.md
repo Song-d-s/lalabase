@@ -163,10 +163,11 @@ starts (`db:prepare lalabase:data_backfills`). Without Docker, run
 - A person who signs up without a name for the organisation gets one in the language of the
   form, "Organisation von ..." in German.
 - Before AI is switched on, the overview names where the organisation's content would go
-  under its current settings: one line each for chat and analyses, the helper tasks, search,
-  indexing and dictation, by the name the access was given and, for a compatible endpoint,
-  by its host. Nothing is sent to a provider to draw the list. The fixed sentence that named
-  OpenAI and Anthropic in the USA is gone.
+  under its current settings: one line per recipient, with the tasks it would serve (chat and
+  analyses, the helper tasks, search, indexing, dictation). A recipient is named by its
+  provider and the public label of the access, a compatible endpoint by that label and its
+  host. A task without a usable access has no line. Nothing is sent to a provider to draw
+  the list. The fixed sentence that named OpenAI and Anthropic in the USA is gone.
 - The public demo switches its AI on only through a published package named by
   `LALABASE_DEMO_AI_PACKAGE_ID`. Without one, or when the package is withdrawn or cannot
   serve chat and search, the demo starts each night with AI, the assistant and the indexing
