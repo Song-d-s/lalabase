@@ -1002,6 +1002,7 @@ jobs:
           spec/services/dictations/slots_spec.rb
           spec/services/lalabase/llm/factory_speech_spec.rb
           spec/services/lalabase/speech/protocols_spec.rb
+          spec/models/ai_package_admits_spec.rb
           spec/requests/conversation_invitation_throttle_spec.rb
           spec/requests/conversation_live_throttle_spec.rb
           spec/requests/conversation_list_live_spec.rb

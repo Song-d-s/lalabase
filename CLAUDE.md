@@ -1626,7 +1626,7 @@ guard stood before the first reader did.
 `spec/channels/application_cable/connection_messages_spec.rb`,
 `spec/services/dictations/{session,incoming_audio,slots}_spec.rb`,
 `spec/services/lalabase/llm/factory_speech_spec.rb`, `spec/services/lalabase/speech/protocols_spec.rb`,
-`spec/policies/dictation_policy_spec.rb`, `spec/system/dictation_spec.rb`):
+`spec/models/ai_package_admits_spec.rb`, `spec/policies/dictation_policy_spec.rb`, `spec/system/dictation_spec.rb`):
 
 Since 2026-12-17 a person can speak into a field, and the words appear at the caret while they do:
 the reply field and the form of a conversation, a comment, the description of a ticket, the

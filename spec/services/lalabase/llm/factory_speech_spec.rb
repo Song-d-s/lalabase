@@ -105,6 +105,17 @@ RSpec.describe Lalabase::Llm::Factory, :ci_guard do
         expect(reason).to eq(:speech_outside_choice)
       end
 
+      it 'reads where Vertex processes from its location, not from its region' do
+        organisation.update_columns(ai_provider: 'google')
+        vertex = create(:ai_credential, :google, :active, :not_metered, company_domicile: 'non_eu', region: nil)
+        openai_speech
+
+        expect(reason).to eq(:speech_outside_choice)
+
+        vertex.update!(additional_config: vertex.additional_config.merge('location' => 'us-central1'))
+        expect_available
+      end
+
       it 'keeps nothing a chat outside the EU never promised' do
         chats_on(company_domicile: 'non_eu', region: 'us')
         speech = openai_speech
