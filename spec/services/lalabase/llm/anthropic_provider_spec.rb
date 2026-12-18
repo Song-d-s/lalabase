@@ -3,7 +3,7 @@
 require 'rails_helper'
 
 RSpec.describe Lalabase::Llm::AnthropicProvider do
-  let(:fake_client)   { double('Anthropic::Client') }
+  let(:fake_client)   { double('Anthropic::Client', headers: {}) }
   let(:fake_messages) { double('messages-resource') }
   let(:provider)      { described_class.new(api_key: 'sk-ant-test') }
   let(:messages)      do
@@ -479,9 +479,8 @@ RSpec.describe Lalabase::Llm::AnthropicProvider do
   end
 
   # The examples above read the hash handed to a double. This one reads what the gem
-  # puts on the wire: the gem decides the API version and passes an unknown key through
-  # unchanged, and a double sees neither. Until 2026-12-10 every double was satisfied
-  # while Anthropic answered every chat with a 400.
+  # puts on the wire. The SDK passes an unknown key through unchanged. Until
+  # 2026-12-10 every double was satisfied while Anthropic answered every chat with a 400.
   describe 'the request on the wire' do
     let(:server) { TCPServer.new('127.0.0.1', 0) }
     let(:requests) { Queue.new }

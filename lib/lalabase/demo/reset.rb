@@ -38,8 +38,9 @@ module Lalabase
       # Solid Queue runs this very job; its tables are the scheduler's, not the visitors'.
       KEPT_PREFIX = 'solid_queue_'
 
-      # AI on, through the instance's system credential: no own key, no package.
-      ORGANISATION = { ai_enabled: true, assistant_enabled: true, ai_provider: 'openai' }.freeze
+      # Only the operator can opt the public demo into AI. Visitor changes to
+      # yesterday's organisation must never decide where the new world is sent.
+      AI_PACKAGE_ENV = 'LALABASE_DEMO_AI_PACKAGE_ID'
 
       def self.call(**) = new(**).call
 
@@ -72,14 +73,37 @@ module Lalabase
           wipe
           files.restore_kept
           reseed
-          World.new(locale: Demo::LOCALE, now: @now, organisation: ORGANISATION, embeddings: true,
+          settings = organisation_settings
+          World.new(locale: Demo::LOCALE, now: @now, organisation: settings, embeddings: settings[:ai_enabled],
                     password: PASSWORD).build
         end
         # After the commit: a world that failed to build keeps its files. The
         # embeddings first, so a file that cannot be deleted costs nothing else.
-        Embeddings::ActivationBackfill.call(world.organisation)
+        Embeddings::ActivationBackfill.call(world.organisation) if world.organisation.ai_enabled?
         files.delete_wiped
         world
+      end
+
+      def organisation_settings
+        package = demo_package
+        { ai_provider: nil, ai_enabled: package.present?, assistant_enabled: package.present?,
+          ai_package: package, ai_package_tier_key: package&.default_selection_tier&.key,
+          ai_package_selected_at: package && @now }
+      end
+
+      # Keep the reset running even when a package was withdrawn. The new
+      # organisation then starts without AI, just as on an unconfigured demo.
+      def demo_package
+        id = ENV[AI_PACKAGE_ENV].to_s.strip
+        return if id.empty?
+
+        package = AiPackage.published.find_by(id: id)
+        return package if package && !package.selection_tier_unusable? &&
+                          package.default_selection_tier.effective_chat_model.present? &&
+                          package.embedding_credential&.usable_for?(:embedding) && package.embedding_model.present?
+
+        Rails.logger.warn("[Demo] #{AI_PACKAGE_ENV} does not select a usable published package. AI stays off.")
+        nil
       end
 
       def wipe

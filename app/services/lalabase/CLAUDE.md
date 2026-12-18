@@ -1,4 +1,4 @@
-# Map: app/services/lalabase (as of 2026-12-12)
+# Map: app/services/lalabase (as of 2026-12-18)
 
 AI/RAG domain (product name “Lalabase”): everything related to LLM calls, embeddings and
 codebase understanding.
@@ -7,6 +7,19 @@ codebase understanding.
   in the allowlisted seams (guard:
   `spec/services/lalabase/llm/direct_client_guard_spec.rb`). Reason: the GDPR opt-in gate
   (`organisation.ai_enabled`) + BYOK routing through `AiCredential` must not be bypassed.
+  The factory resolves the account per request. Keep tokens, organisation IDs and
+  endpoints out of process defaults. OpenAI and compatible endpoints share one
+  client builder. The latter retain their connection checks. Anthropic uses an
+  explicit API origin, isolated headers and refuses redirects to another origin.
+  `spec/services/lalabase/llm/provider_isolation_spec.rb` captures the HTTP requests
+  with competing process settings, including probes and embeddings.
+  Before opt-in, `Factory.activation_recipients` resolves chat, utility work, search
+  on the serving space, indexing on the configured space and dictation without
+  making requests. Show only public labels and hosts. During a switch the search
+  and indexing recipients can differ.
+  The public demo reset reads `LALABASE_DEMO_AI_PACKAGE_ID`. Set it for both setup
+  and the scheduled worker to opt in with a published package. Without a usable
+  selection the demo starts with AI, the assistant and embedding backfill off.
 * `tools/` — tool classes for Chat/MCP; convention `Klass.execute(args:, context:)`,
   sets (`:assistant`, `:assistant_with_code`, `:mcp`; `Registry::SETS` is the single list of all
   sets) in `tools/registry.rb`, guard `spec/services/lalabase/tools/registry_spec.rb`.
@@ -379,8 +392,8 @@ Important:
    `provider_options` wins). The assistant therefore runs on GPT-6 without reasoning.
    ⚠️ `gpt-6.1-sol` refuses `none` as well: it takes no tools on this endpoint, and the assistant
    on it answers `RequestRefusedError` until the provider speaks the Responses API.
-9. **Anthropic gets no sampling settings** (2026-12-10). The gem sends API version
-   2026-10-21 since anthropic 2.0, and that version refuses `temperature`, `top_p` and
+9. **Anthropic gets no sampling settings** (2026-12-10). The adapter sends API version
+   2026-10-21 explicitly. That version refuses `temperature`, `top_p` and
    `top_k` with a 400 on every model; `AnthropicProvider::SAMPLING_PARAMS` drops them,
    from `provider_options` too. Every Anthropic chat failed until then, while the
    connection test, which only listed models, stayed green. So "Verbindung testen" now

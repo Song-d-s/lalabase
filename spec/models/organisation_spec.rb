@@ -571,14 +571,6 @@ RSpec.describe Organisation, type: :model do
 
       it 'is false when opted in but no usable configuration exists' do
         org = create(:organisation, ai_enabled: true, ai_provider: 'openai', ai_access_token: nil)
-        allow(AiCredential).to receive(:active_for_provider).and_return(nil)
-        # has_valid_ai_configuration? falls back to credentials/ENV — pin BOTH
-        # to absent, or this test flips red on any machine that exports
-        # OPENAI_ACCESS_TOKEN (review finding: environment coupling).
-        allow(Rails.application.credentials).to receive(:openai).and_return(nil)
-        allow(ENV).to receive(:[]).and_call_original
-        allow(ENV).to receive(:[]).with('OPENAI_ACCESS_TOKEN').and_return(nil)
-
         expect(org.ai_available?('openai')).to be(false)
       end
     end
@@ -591,9 +583,7 @@ RSpec.describe Organisation, type: :model do
     # positive AND a negative case: restoring the `else false` kills every
     # positive one, dropping the checks kills every negative one.
     describe '#has_valid_ai_configuration? (provider-neutral since S1c)' do
-      # No BYOK and no system credential unless an example sets one up — without
-      # this the results would depend on whatever credentials the machine happens
-      # to have (the environment-coupling finding one describe above).
+      # Each example chooses its own access or a specific system credential.
       before { allow(AiCredential).to receive(:active_for_provider).and_return(nil) }
 
       def active_credential_for(provider, **attrs)

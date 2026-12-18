@@ -42,11 +42,23 @@ de:
           action: "Zur Übersicht"
         # Der Einwilligungs-Langtext des KI-Schalters (doc/ki_zugang_umbau_plan.md D1/D2),
         # gerendert von organisations/shared/_opt_in_explanation auf der Übersicht, solange
-        # die KI aus ist. Unverändert übernommen: er ist die rechtliche Grundlage jeder
-        # KI-Übertragung. Statussatz und Aktionen des Schalters stehen unter status: und
+        # die KI aus ist. Statussatz und Aktionen des Schalters stehen unter status: und
         # actions: (doc/ki_uebersicht_zeilenliste_plan.md).
         activation:
-          explanation: Mit der Aktivierung werden Inhalte Ihrer Organisation (Tickets, Notizen, Kommentare, Dokumente, Meetings (z. B. für KI-Zusammenfassungen, KI-Analysen mit wählbaren Prompts, die Teilnehmer-Erkennung aus Transkripten, das Ableiten von Ticket-Vorschlägen sowie, bei Freigabe, für Suche und Chat) und verbundene Repositories) zur Verarbeitung an den gewählten KI-Anbieter (OpenAI bzw. Anthropic, USA) übertragen.
+          explanation: >-
+            Nach der Aktivierung übermittelt Lalabase je nach KI-Funktion Inhalte Ihrer Organisation zur Verarbeitung.
+            Dazu können Tickets, Notizen, Kommentare, Dokumente, Meetings und verbundene Repositories gehören.
+            Die KI kann Meeting-Transkripte zusammenfassen und analysieren, Teilnehmende erkennen und Tickets vorschlagen.
+            Freigegebene Transkripte kann sie auch für Suche und Chat nutzen.
+            Beim Diktieren wird Ihre Stimme live übertragen.
+          recipients: Empfänger laut aktueller Konfiguration
+          no_recipient: Kein Empfänger verfügbar. Prüfen Sie den KI-Zugang Ihrer Organisation.
+          tasks:
+            chat: Chat und Analysen
+            utility: Hilfsaufgaben
+            search: Suche
+            indexing: Indexierung
+            dictation: Diktat
           privacy_link: Details in der Datenschutzerklärung.
           usage_note: Zur Nachvollziehbarkeit des monatlichen KI-Kontingents wird pro KI-Aktion festgehalten, wer sie ausgelöst hat, wann und wie viele Credits sie gekostet hat. Diese Nutzungsübersicht ist für Administratoren Ihrer Organisation einsehbar.
         # „Eigene Konfiguration" (S7, E6-A). Eigener Block wie `usage:` und `protocol:`

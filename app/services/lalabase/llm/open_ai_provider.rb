@@ -344,11 +344,19 @@ module Lalabase
       # One place that builds a client, so the one that lists the models with a short
       # timeout goes to the same address with the same key (OpenAiCompatibleProvider
       # overrides it with its endpoint and its address check).
-      def build_client(**options)
+      def build_client(uri_base: OpenAI::Configuration::DEFAULT_URI_BASE, **options, &)
+        raise AuthError, I18n.t('services.llm.missing_api_key') if api_key.blank?
+
+        # ruby-openai fills nil options from its process-wide configuration.
+        # Its last merge is extra_headers, where nil removes the header entirely.
         OpenAI::Client.new(
           access_token: api_key,
-          organization_id: organisation_id_param.presence,
-          **options
+          uri_base: uri_base,
+          api_type: :openai,
+          api_version: OpenAI::Configuration::DEFAULT_API_VERSION,
+          extra_headers: { 'OpenAI-Organization' => organisation_id_param.presence },
+          log_errors: false,
+          **options, &
         )
       end
 

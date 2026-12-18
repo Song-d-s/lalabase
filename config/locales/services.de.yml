@@ -171,6 +171,8 @@ de:
     # note or a meeting, the status of a repository index, its history and its mail. With
     # the status where the provider answered; the provider's own words stay in the log.
     llm:
+      missing_api_key: "Für diesen KI-Zugang fehlt der API-Schlüssel."
+      redirect_blocked: "Die Weiterleitung an einen anderen Empfänger wurde blockiert."
       error_for_readers:
         answered: "Der KI-Anbieter hat die Anfrage nicht erfüllt (HTTP %{status})."
         failed: "Die Anfrage an die KI ist fehlgeschlagen. Der Grund steht im Protokoll des Servers."

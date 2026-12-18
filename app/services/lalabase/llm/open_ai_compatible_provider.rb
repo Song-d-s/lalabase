@@ -96,12 +96,7 @@ module Lalabase
       def build_client(**options)
         base = api_base.presence ||
                raise(Provider::Error, 'openai_compatible provider requires an api_base (uri_base) — none configured')
-        OpenAI::Client.new(
-          access_token: api_key,
-          uri_base: base,
-          organization_id: organisation_id_param.presence,
-          **options
-        ) do |connection|
+        super(uri_base: base, **options) do |connection|
           connection.adapter(PublicEndpointAdapter) unless operator_endpoint?
         end
       end

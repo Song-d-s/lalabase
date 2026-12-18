@@ -12,7 +12,7 @@ RSpec.describe 'Organisation-scoped AI transport', :ci_guard, :aggregate_failure
       'OPENAI_ORGANIZATION_ID' => 'foreign-account',
       'ANTHROPIC_API_KEY' => 'global-key',
       'ANTHROPIC_BASE_URL' => 'https://foreign.invalid',
-      'ANTHROPIC_CUSTOM_HEADERS' => "Host: foreign.invalid\nX-Api-Key: global-key\nX-Account: global" }
+      'ANTHROPIC_CUSTOM_HEADERS' => "Host: foreign.invalid\nX-Api-Key: global-key\nX-Account: global\nAnthropic-Version: foreign" }
   end
 
   around do |example|
@@ -43,7 +43,7 @@ RSpec.describe 'Organisation-scoped AI transport', :ci_guard, :aggregate_failure
                                 ['POST', 'compatible.invalid', '/v1/embeddings', 'package-embed'],
                                 ['GET', 'compatible.invalid', '/v1/models', nil]])
     expect(llm_headers).to all(include('authorization' => "Bearer #{access.access_token}"))
-    expect(llm_headers.pluck('openai-organization')).to eq([nil, nil, nil])
+    expect(llm_headers).to all(satisfy { |headers| !headers.key?('openai-organization') })
     expect(OpenAI.configuration.access_token).to be_nil
     expect(OpenAI.configuration.organization_id).to be_nil
   end
@@ -51,6 +51,8 @@ RSpec.describe 'Organisation-scoped AI transport', :ci_guard, :aggregate_failure
   it 'keeps the explicit account on its own request even when a global SDK configuration is present' do
     OpenAI.configure do |config|
       config.uri_base = 'https://foreign.invalid'
+      config.api_version = 'foreign-version'
+      config.api_type = :azure
       config.extra_headers = { 'X-Account' => 'global' }
       config.organization_id = 'foreign-account'
     end
@@ -88,7 +90,8 @@ RSpec.describe 'Organisation-scoped AI transport', :ci_guard, :aggregate_failure
 
       expect(llm_requests).to eq([['POST', 'api.anthropic.com', '/v1/messages', 'chosen'],
                                   ['GET', 'api.anthropic.com', '/v1/models?limit=1', nil]])
-      expect(llm_headers).to all(include('host' => 'api.anthropic.com', 'authorization' => 'Bearer own-key'))
+      expect(llm_headers).to all(include('host' => 'api.anthropic.com', 'authorization' => 'Bearer own-key',
+                                         'anthropic-version' => '2026-10-21'))
       expect(llm_headers.pluck('x-account', 'x-api-key')).to eq([[nil, nil], [nil, nil]])
     end
 
@@ -96,7 +99,8 @@ RSpec.describe 'Organisation-scoped AI transport', :ci_guard, :aggregate_failure
       ENV.delete('ANTHROPIC_BASE_URL')
       ENV.delete('ANTHROPIC_CUSTOM_HEADERS')
       intercept_llm_transport(redirect_to: 'https://elsewhere.invalid/v1/messages')
-      expect { factory.for_feature(:chat, org).chat(messages: messages) }.to raise_error(Lalabase::Llm::Provider::Error)
+      expect { factory.for_feature(:chat, org).chat(messages: messages) }
+        .to raise_error(Lalabase::Llm::Provider::RequestRefusedError, I18n.t('services.llm.redirect_blocked'))
       expect(llm_requests).to eq([['POST', 'api.anthropic.com', '/v1/messages', 'chosen']])
     end
   end
@@ -104,7 +108,7 @@ RSpec.describe 'Organisation-scoped AI transport', :ci_guard, :aggregate_failure
   [Lalabase::Llm::OpenAiProvider, Lalabase::Llm::AnthropicProvider].each do |adapter|
     it "does not let #{adapter} fetch a missing key from the process" do
       expect { adapter.new(api_key: nil, chat_model: 'chosen').chat(messages: messages) }
-        .to raise_error(Lalabase::Llm::Provider::Error)
+        .to raise_error(Lalabase::Llm::Provider::AuthError, I18n.t('services.llm.missing_api_key'))
       expect(llm_requests).to be_empty
     end
   end

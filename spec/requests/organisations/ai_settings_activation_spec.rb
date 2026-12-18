@@ -363,7 +363,7 @@ RSpec.describe 'Organisations::AiSettings activation (GDPR AI opt-in)', type: :r
             expect(rows).to include(a_string_including(task, request.second))
           end
           expect(notice).to include('Service full', 'Service quick', 'Service index', 'Voice service')
-          expect(notice).not_to match(/Anthropic|USA/)
+          expect(notice).not_to match(/OpenAI|Anthropic|USA/)
         end
       end
 
@@ -379,7 +379,75 @@ RSpec.describe 'Organisations::AiSettings activation (GDPR AI opt-in)', type: :r
         expect(llm_requests).to eq([%w[POST chat.invalid /private/v1/chat/completions own-chat]] * 2 +
                                    [%w[POST embed.invalid /private/v1/embeddings own-embed]] * 2)
         expect(notice).to include('chat.invalid', 'embed.invalid')
-        expect(notice).not_to match(%r{private/v1|own-chat-token|own-embed-token|other.invalid|Service other})
+        expect(notice).not_to match(%r{OpenAI|private/v1|own-chat-token|own-embed-token|other.invalid|Service other})
+      end
+
+      it 'keeps two providers with identical display names separate' do
+        package = create(:ai_package, :with_tiers, embedding_credential: endpoint('index'))
+        full = create(:ai_credential, :anthropic, :not_metered, display_name: 'Standard')
+        fast = create(:ai_credential, :not_metered, display_name: 'Standard')
+        package.tier_for('thorough').update!(chat_credential: full, chat_model: 'full-chat')
+        package.tier_for('fast').update!(chat_credential: fast, chat_model: 'quick-chat')
+        organisation.update!(ai_package: package, ai_package_tier_key: 'thorough')
+
+        activation_notice
+        organisation.update!(ai_enabled: true)
+        %i[chat ticket_summary].each do |feature|
+          Lalabase::Llm::Factory.for_feature(feature, organisation).chat(messages: [{ role: 'user', content: 'Test' }])
+        end
+        expect(llm_requests).to eq([%w[POST api.anthropic.com /v1/messages full-chat],
+                                    %w[POST api.openai.com /v1/chat/completions quick-chat]])
+        rows = Nokogiri::HTML(response.body).css('#ai_activation li').map { |item| item.text.squish }
+        expect(rows).to include(a_string_including('Chat', 'Anthropic'), a_string_including('Hilfsaufgaben', 'OpenAI'))
+      end
+
+      it 'names the recipient of the live dictation connection without connecting during the GET' do
+        service = FakeSpeechService.new
+        stub_const('Lalabase::Speech::MistralProtocol::ADDRESS', service.address)
+        create(:ai_credential, :speech, display_name: 'Voice service', default_model: 'speech-model')
+        notice = activation_notice
+        expect(service.requests).to be_empty
+
+        organisation.update!(ai_enabled: true)
+        _, connection = Lalabase::Llm::Factory.for_feature(:dictation, organisation).connection
+        raise 'Non-local speech target' unless connection.url.start_with?("#{service.address}?")
+
+        Timeout.timeout(5) { connection.run { |frame| connection.stop if frame } }
+        expect(service.requests.pluck(:path)).to eq(['/v1/audio/transcriptions/realtime?model=speech-model'])
+        expect(notice).to include('Diktat', 'Voice service', URI(connection.url).host)
+      ensure
+        service&.stop
+      end
+
+      it 'names the provider of a system access without exposing its internal account name' do
+        create(:ai_credential, :active, :anthropic, :not_metered, name: 'Private account', display_name: nil,
+                                                                  default_model: 'system-chat')
+        organisation.update!(ai_provider: 'anthropic')
+        notice = activation_notice
+        organisation.update!(ai_enabled: true)
+        Lalabase::Llm::Factory.for_feature(:chat, organisation).chat(messages: [{ role: 'user', content: 'Test' }])
+
+        expect(llm_requests).to eq([%w[POST api.anthropic.com /v1/messages system-chat]])
+        expect(notice).to include('Anthropic (Claude)')
+        expect(notice).not_to match(/Private account|OpenAI|USA/)
+      end
+
+      it 'keeps the working chat recipient visible if the held search key cannot be decrypted' do
+        space = ActsAsTenant.with_tenant(organisation) { create(:embedding_space, :byok, organisation: organisation) }
+        # Damage only the synthetic ciphertext, bypassing the encrypting attribute writer.
+        ActsAsTenant.with_tenant(organisation) do
+          EmbeddingSpace.where(id: space.id).update_all("access_token = 'unreadable'")
+        end
+        organisation.update!(ai_provider: 'anthropic', ai_access_token: 'own-key', preferred_chat_model: 'own-model',
+                             active_embedding_space_id: space.id)
+
+        notice = activation_notice
+        organisation.update!(ai_enabled: true)
+        Lalabase::Llm::Factory.for_feature(:chat, organisation).chat(messages: [{ role: 'user', content: 'Test' }])
+
+        expect(llm_requests).to eq([%w[POST api.anthropic.com /v1/messages own-model]])
+        expect(notice).to include('Anthropic (Claude)')
+        expect(notice).not_to match(/unreadable|vectors.example.test|OpenAI/)
       end
 
       it 'names no recipient when there is no access' do

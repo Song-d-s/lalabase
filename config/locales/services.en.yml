@@ -171,6 +171,8 @@ en:
     # note or a meeting, the status of a repository index, its history and its mail. With
     # the status where the provider answered; the provider's own words stay in the log.
     llm:
+      missing_api_key: "This AI access has no API key."
+      redirect_blocked: "A redirect to another recipient was blocked."
       error_for_readers:
         answered: "The AI provider did not fulfil the request (HTTP %{status})."
         failed: "The request to the AI failed. The log of the server says why."
