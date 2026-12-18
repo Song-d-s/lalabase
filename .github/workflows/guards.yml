@@ -921,6 +921,12 @@ jobs:
           spec/services/lalabase/llm/direct_client_guard_spec.rb
           spec/services/lalabase/llm/feature_registry_guard_spec.rb
           spec/services/lalabase/llm/provider_pin_guard_spec.rb
+          spec/services/lalabase/llm/factory_spec.rb
+          spec/models/organisation_spec.rb
+          spec/models/organisation_ai_availability_spec.rb
+          spec/services/customer_description_generator_spec.rb
+          spec/services/bulk_customer_description_generator_spec.rb
+          spec/services/actors/generate_group_customer_descriptions_spec.rb
           spec/services/actors/save_post_privacy_embedding_spec.rb
           spec/jobs/post_document_processing_job_spec.rb
           spec/services/lalabase/project_rag/content_area_registry_spec.rb
