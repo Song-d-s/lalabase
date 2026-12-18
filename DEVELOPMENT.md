@@ -16,6 +16,16 @@ instance, start with the [README](README.md#two-ways-to-run-it) instead.
 
 ## Setup
 
+### Prerequisites
+
+Before running `bin/setup`, make sure the following are installed and running locally:
+
+- **Ruby**: see [`.ruby-version`](.ruby-version) (currently `4.0.10`).
+- **PostgreSQL 14+** with the [`pgvector`](https://github.com/pgvector/pgvector) extension installed (`db/schema.rb` enables `vector` and creates HNSW indexes).
+- **A PostgreSQL role**: without `DATABASE_URL`, `config/database.yml` connects in development and test as user `postgres` with password `postgres`. Create that role or set `DATABASE_USERNAME` and `DATABASE_PASSWORD` in your environment.
+- **Node.js and npm**: required for `npm install && npm run copy:fonts` and asset tooling.
+- **Redis-compatible cache (optional)**: e.g. Valkey or Redis; optional in development.
+
 ```bash
 bin/setup                           # dependencies, create the DB, load the schema, seeds (incl. demo)
 npm install && npm run copy:fonts   # Bootstrap Icons into public/fonts (once)
