@@ -16,8 +16,7 @@
 module Meetings
   class ParticipantDetectionService
     # NO model constant on purpose (doc/ki_provider_reichweite_plan.md, E2): the
-    # model comes from the org's chat choice via the factory precedence
-    # (org.preferred_chat_model > credential.default_model > provider constant).
+    # factory supplies the model selected on the own access or package tier.
     # A literal 'gpt-4o-mini' would be a runtime 404 on a Mistral/IONOS endpoint,
     # and the task profile is provider-neutral anyway: short prompt in, small
     # JSON array out — every chat model can do that.
@@ -29,7 +28,7 @@ module Meetings
     MAX_PARTICIPANTS = 50
     MAX_NAME_LENGTH = 100
 
-    Result = Struct.new(:status, :participants, keyword_init: true) do
+    Result = Struct.new(:status, :participants, :hint, keyword_init: true) do
       def success?
         status == :success
       end
@@ -72,8 +71,8 @@ module Meetings
       return failure(:parse_error) if names.nil?
 
       Result.new(status: :success, participants: names)
-    rescue Lalabase::Llm::Factory::MissingCredentialError
-      failure(:not_configured)
+    rescue Lalabase::Llm::Factory::MissingCredentialError => e
+      failure(:not_configured, hint: e.hint)
     rescue Lalabase::Llm::QuotaExceededError
       # S3 KI-Kontingent: the gated seam blocks when the quota is exhausted —
       # its own status so the controller shows the quota copy, not a generic error.
@@ -139,8 +138,8 @@ module Meetings
 
     attr_reader :organisation, :transcript, :user
 
-    def failure(status)
-      Result.new(status: status, participants: [])
+    def failure(status, hint: nil)
+      Result.new(status: status, participants: [], hint: hint)
     end
 
     # No `model:` argument — see the constants block. max_tokens/temperature are

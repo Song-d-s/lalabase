@@ -2,8 +2,7 @@
 
 class SummaryProcessingService
   # NO model constant on purpose (doc/ki_provider_reichweite_plan.md, E2): the
-  # model comes from the org's chat choice via the factory precedence
-  # (org.preferred_chat_model > credential.default_model > provider constant).
+  # factory supplies the model selected on the own access or package tier.
   # A literal 'gpt-4o-mini' would be a runtime 404 on a Mistral/IONOS endpoint.
   MAX_TOKENS = 500
   TEMPERATURE = 0.7
@@ -56,6 +55,9 @@ class SummaryProcessingService
   # Ordered AFTER QuotaExceededError on purpose: QuotaExceededError and
   # AiDisabledError both inherit from Provider::Error, and Ruby takes the first
   # matching clause — the quiet skip must keep winning.
+  rescue Lalabase::Llm::Factory::MissingCredentialError => e
+    Rails.logger.error('No LLM provider available for summary processing')
+    record.update!(summary_creation_flag: false, summary_creation_error: e.hint || I18n.t('services.summary_processing.ai_unavailable'))
   rescue Lalabase::Llm::Provider::Error => e
     handle_provider_error(e)
   rescue StandardError => e
@@ -68,7 +70,7 @@ class SummaryProcessingService
   # P3, Factory.for_chat before) instead of the removed
   # Organisation#ai_client_with_usage_tracking. The ai_enabled? guard in #process
   # runs first, so the AiDisabledError path is not normally reached here; a
-  # missing SYSTEM credential still degrades gracefully to the unavailable copy.
+  # missing chat access still degrades gracefully to the unavailable copy.
   def resolve_provider
     # Follows the org's chat provider (S1 of doc/ki_provider_reichweite_plan.md).
     # The summarised text is arbitrary customer content from an upload, and the call
@@ -80,10 +82,6 @@ class SummaryProcessingService
     # path where the cheap rung pays off most. The package, and with it the
     # jurisdiction this comment is about, is untouched by that.
     Lalabase::Llm::Factory.for_feature(:document_summary, record.organisation)
-  rescue Lalabase::Llm::Factory::MissingCredentialError
-    Rails.logger.error('No LLM provider available for summary processing')
-    record.update!(summary_creation_error: I18n.t('services.summary_processing.ai_unavailable'))
-    nil
   end
 
   # No `model:` (see the constants block) and no `provider_options:` either.

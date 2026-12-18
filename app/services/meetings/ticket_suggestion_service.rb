@@ -18,8 +18,7 @@ module Meetings
   # error status on the meeting — accepted/dismissed rows always stay as history.
   class TicketSuggestionService < BaseLlmService
     # NO model constant on purpose (doc/ki_provider_reichweite_plan.md, E2): the
-    # model comes from the org's chat choice via the factory precedence
-    # (org.preferred_chat_model > credential.default_model > provider constant).
+    # factory supplies the model selected on the own access or package tier.
     # A literal 'gpt-4o-mini' would be a runtime 404 on a Mistral/IONOS endpoint,
     # and the task profile is provider-neutral anyway: a prompt in, a small JSON
     # array out — every chat model can do that. The defensive parse below already

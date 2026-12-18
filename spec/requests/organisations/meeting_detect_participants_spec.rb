@@ -38,6 +38,10 @@ RSpec.describe 'Organisations::Meetings detect_participants', type: :request do
   let(:detect_path) { detect_participants_organisation_project_meetings_path(organisation, project) }
   let(:transcript) { "**Anna Ananas:** Hallo.\n**Bert Bauer:** Guten Morgen." }
 
+  def configure_chat
+    organisation.update!(ai_enabled: true, ai_provider: 'openai', ai_access_token: 'sk-meeting-synthetic-test', preferred_chat_model: 'gpt-test')
+  end
+
   def post_detect(text = transcript)
     post detect_path, params: { transcript: text }, headers: { 'Accept' => 'application/json' }
   end
@@ -52,18 +56,18 @@ RSpec.describe 'Organisations::Meetings detect_participants', type: :request do
 
       expect(response).to have_http_status(:forbidden)
       expect(response.parsed_body['error'])
-        .to eq(I18n.t('services.meetings.participant_detection.ai_unavailable'))
+        .to eq(I18n.t('shared.ai.disabled_member_hint'))
     end
 
     it 'answers 403 when the org opted in but has no usable configuration (ai_available? is the gate)' do
       organisation.update!(ai_enabled: true)
-      allow_any_instance_of(Organisation).to receive(:has_valid_ai_configuration?).and_return(false)
       expect(Lalabase::Llm::Factory).not_to receive(:for_feature)
 
       sign_in writer
       post_detect
 
       expect(response).to have_http_status(:forbidden)
+      expect(response.parsed_body['error']).to eq(I18n.t('shared.ai.unavailable.no_credential', provider: AiCredential.provider_display_names.fetch('openai')))
     end
   end
 
@@ -82,8 +86,7 @@ RSpec.describe 'Organisations::Meetings detect_participants', type: :request do
 
   describe 'payload cap (plan trio 2)' do
     before do
-      organisation.update!(ai_enabled: true)
-      allow_any_instance_of(Organisation).to receive(:has_valid_ai_configuration?).and_return(true)
+      configure_chat
     end
 
     it 'answers 422 with a readable message and no LLM call for an oversized transcript' do
@@ -108,8 +111,7 @@ RSpec.describe 'Organisations::Meetings detect_participants', type: :request do
 
   describe 'authorization' do
     before do
-      organisation.update!(ai_enabled: true)
-      allow_any_instance_of(Organisation).to receive(:has_valid_ai_configuration?).and_return(true)
+      configure_chat
     end
 
     it 'denies a reader (meetings read-only) before any LLM work' do
@@ -138,8 +140,7 @@ RSpec.describe 'Organisations::Meetings detect_participants', type: :request do
     let(:provider) { double('llm_provider', provider_name: 'openai') }
 
     before do
-      organisation.update!(ai_enabled: true)
-      allow_any_instance_of(Organisation).to receive(:has_valid_ai_configuration?).and_return(true)
+      configure_chat
       allow(Lalabase::Llm::Factory).to receive(:for_feature).and_return(provider)
       allow(Lalabase::Llm::UsageTracking).to receive(:record)
     end
@@ -208,7 +209,6 @@ RSpec.describe 'Organisations::Meetings detect_participants', type: :request do
 
     it 'renders a disabled AI button plus setup hint when opted in but not configured' do
       organisation.update!(ai_enabled: true)
-      allow_any_instance_of(Organisation).to receive(:has_valid_ai_configuration?).and_return(false)
 
       get_new_form(writer)
 
@@ -219,8 +219,7 @@ RSpec.describe 'Organisations::Meetings detect_participants', type: :request do
 
     context 'when AI is available' do
       before do
-        organisation.update!(ai_enabled: true)
-        allow_any_instance_of(Organisation).to receive(:has_valid_ai_configuration?).and_return(true)
+        configure_chat
       end
 
       it 'renders the active AI button (offline mode) without setup hint or transmission hint' do
@@ -329,8 +328,7 @@ RSpec.describe 'Organisations::Meetings detect_participants', type: :request do
   # one row makes the key visible even without a multi-tier package.
   describe 'feature key (R2)' do
     before do
-      organisation.update!(ai_enabled: true)
-      allow_any_instance_of(Organisation).to receive(:has_valid_ai_configuration?).and_return(true)
+      configure_chat
     end
 
     def refuse_only(feature_key)
@@ -368,9 +366,7 @@ RSpec.describe 'Organisations::Meetings detect_participants', type: :request do
   end
 
   # S1c (doc/ki_provider_reichweite_plan.md §2.1b) — the end-to-end proof, and the
-  # only block here that stubs NEITHER the gate NOR the Factory. Everything above
-  # stubs has_valid_ai_configuration?, so none of it would notice that the gate
-  # answered for the wrong provider.
+  # only block here that changes the provider and exercises the real factory.
   #
   # Before S1c this org got a 403 and an empty DOM although S1 had already pointed
   # the routing at its endpoint: has_valid_ai_configuration? was `case provider …

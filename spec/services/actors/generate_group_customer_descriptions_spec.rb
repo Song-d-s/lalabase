@@ -220,7 +220,7 @@ RSpec.describe Actors::GenerateGroupCustomerDescriptions, :ci_guard, type: :serv
       expect(CustomerDescriptionGenerator).not_to have_received(:new)
     end
 
-    it 'names the configured provider alone when its access is unusable' do
+    it 'asks for the missing model on an otherwise configured endpoint' do
       sessions_without_description(1)
       configure_chat_endpoint(model: nil)
       expect(CustomerDescriptionGenerator).not_to receive(:new)
@@ -228,9 +228,7 @@ RSpec.describe Actors::GenerateGroupCustomerDescriptions, :ci_guard, type: :serv
       result = build_actor.call
 
       expect(result.code).to eq(:feature_unavailable)
-      expect(result.errors.first).to eq(
-        I18n.t('shared.ai.unavailable.no_credential', provider: AiCredential.provider_display_names.fetch('openai_compatible'))
-      )
+      expect(result.errors.first).to eq(I18n.t('shared.ai.unavailable.missing_model'))
     end
 
     it 'allows the configured endpoint even when an OpenAI system credential exists' do
@@ -265,11 +263,13 @@ RSpec.describe Actors::GenerateGroupCustomerDescriptions, :ci_guard, type: :serv
       expect(CustomerDescriptionGenerator).not_to have_received(:new)
     end
 
-    it 'allows Vertex through a usable system credential without any OpenAI access' do
+    it 'allows Vertex through the selected package tier without an own key' do
       sessions_without_description(1)
       stub_llm_seam
-      create(:ai_credential, :google, :active, :not_metered)
-      organisation.update!(ai_provider: 'google', ai_access_token: nil, preferred_chat_model: nil)
+      credential = create(:ai_credential, :google, :active, :not_metered)
+      package = create(:ai_package, :with_tiers, active: true, jurisdiction: AiPackage::EU_REGION_FOREIGN_PROVIDER)
+      package.tier_for('thorough').update!(chat_credential: credential)
+      organisation.update!(ai_package: package, ai_package_tier_key: 'thorough', ai_access_token: nil, preferred_chat_model: nil)
 
       expect(build_actor.call).to be_success
       expect(CustomerDescriptionGenerator).to have_received(:new).once

@@ -9,7 +9,7 @@ require 'rails_helper'
 # success; and prove every gate/LLM failure maps to a readable
 # summary_creation_error while the pending flag is ALWAYS cleared (never a stuck
 # spinner, never a 500). All LLM traffic is stubbed at the Factory/provider seam.
-RSpec.describe Meetings::SummaryService do
+RSpec.describe Meetings::SummaryService, :ci_guard do
   let(:organisation) { create(:organisation, ai_enabled: true) }
   let(:project) { create(:project, organisation: organisation) }
   let(:user) { create(:user, organisation: organisation) }
@@ -28,6 +28,8 @@ RSpec.describe Meetings::SummaryService do
 
   before do
     ActsAsTenant.current_tenant = organisation
+    next if RSpec.current_example.metadata[:chat_wire]
+
     allow(Lalabase::Llm::Factory).to receive(:for_feature).with(:meeting_summary, organisation).and_return(provider)
     allow(provider).to receive(:chat).and_return(chat_result)
     allow(Lalabase::Llm::UsageTracking).to receive(:record)
@@ -256,6 +258,7 @@ RSpec.describe Meetings::SummaryService do
     let(:transcript) { 'Some transcript' }
     let(:run_service) { -> { described_class.call(meeting: meeting) } }
     let(:metered_subject) { meeting }
+    let(:service_error) { meeting.reload.summary_creation_error }
     let(:assert_run_succeeded) do
       -> { expect(meeting.reload.generated_summary).to eq('Kurzfassung des Gesprächs.') }
     end

@@ -19,7 +19,7 @@ RSpec.describe Actors::CreateAiPost, type: :service do
   let(:ticket) { create(:ticket, project: project, organisation: organisation, creator: user) }
   let!(:ai_user) { create(:user, is_ai: true) }
 
-  let(:provider) { instance_double(Lalabase::Llm::OpenAiProvider) }
+  let(:provider) { instance_double(Lalabase::Llm::OpenAiProvider, billing_credential: nil) }
   let(:chat_result) do
     { content: '<strong>AI answer</strong>', token_usage: { total_tokens: 42 }, model_used: 'gpt-4o-mini' }
   end
@@ -27,7 +27,7 @@ RSpec.describe Actors::CreateAiPost, type: :service do
   before do
     ActsAsTenant.current_tenant = organisation
     create(:membership, user: user, organisation: organisation)
-    allow(Lalabase::Llm::UsageTracking).to receive(:record)
+    allow(Lalabase::Llm::UsageTracking).to receive(:record) unless RSpec.current_example.metadata[:chat_wire]
   end
 
   def call
@@ -94,6 +94,8 @@ RSpec.describe Actors::CreateAiPost, type: :service do
   # routing decision.
   describe '#call — provider routing follows the org choice (S2)' do
     before do
+      next if RSpec.current_example.metadata[:chat_wire]
+
       allow(Lalabase::Llm::OpenAiProvider).to receive(:new).and_return(provider)
       allow(Lalabase::Llm::OpenAiCompatibleProvider).to receive(:new).and_return(provider)
       allow(provider).to receive(:chat).and_return(chat_result)
@@ -140,21 +142,18 @@ RSpec.describe Actors::CreateAiPost, type: :service do
       end
     end
 
-    # Regression for an org that never made a choice (ai_provider default
-    # 'openai'): same provider class, same credential resolution, same post.
-    context 'with an org without an own choice (default openai)' do
-      before { organisation.update!(ai_provider: 'openai', ai_access_token: 'sk-org-own-1234567890') }
-
-      it 'routes to OpenAI with no configured model — i.e. the old gpt-4o-mini literal' do
-        expect { expect(call).to be_success }.to change(Post, :count).by(1)
-
-        expect(Lalabase::Llm::OpenAiProvider).to have_received(:new).with(hash_including(chat_model: nil))
-        expect(Lalabase::Llm::OpenAiCompatibleProvider).not_to have_received(:new)
-        # chat_model: nil -> OpenAiProvider#default_chat_model -> DEFAULT_CHAT_MODEL,
-        # which is exactly the model this actor used to pass by hand.
-        expect(Lalabase::Llm::OpenAiProvider::DEFAULT_CHAT_MODEL).to eq('gpt-4o-mini')
+    let(:service_reply) { chat_result[:content] }
+    let(:post_result) { call }
+    let(:run_service) { -> { post_result } }
+    let(:service_error) { post_result.errors.first }
+    let(:assert_run_succeeded) do
+      lambda do
+        expect(post_result).to be_success
+        expect(ticket.posts.where(user: ai_user).count).to eq(1)
       end
     end
+
+    it_behaves_like 'a chat service with explicit access', 'thorough'
   end
 
   describe '#call — empty LLM content' do
@@ -258,7 +257,7 @@ RSpec.describe Actors::CreateAiPost, type: :service do
     # access it was is the factory's answer, not whether a token is there.
     context 'on a package of the operator, with a token of its own left over' do
       before do
-        organisation.update!(ai_provider: AiCredential::PROVIDER_OPENAI, ai_access_token: "sk-#{'a' * 48}")
+        organisation.update!(ai_provider: AiCredential::PROVIDER_OPENAI, ai_access_token: "sk-#{'a' * 48}", preferred_chat_model: 'gpt-test')
         allow(Lalabase::Llm::Factory).to receive(:own_chat_access?).and_return(false)
       end
 
@@ -273,8 +272,28 @@ RSpec.describe Actors::CreateAiPost, type: :service do
       end
     end
 
+    it 'keeps operator details private if the package is deselected during the call', :chat_wire, :ci_guard do
+      package = create(:ai_package, :with_tiers, active: true)
+      package.tier_for('thorough').chat_credential.update!(access_token: wire.key('package'))
+      organisation.update!(ai_provider: 'openai', ai_access_token: wire.key('own'), preferred_chat_model: 'gpt-own',
+                           ai_package: package, ai_package_tier_key: 'thorough')
+      wire.status = '403 Forbidden'
+      wire.on_request = lambda do |_call|
+        organisation.update!(ai_package: nil, ai_package_tier_key: nil)
+        { error: { message: 'operator-private' } }
+      end
+
+      result = call
+
+      expect(wire.calls.map(&:last)).to eq(['package'])
+      expect(Lalabase::Llm::Factory.own_chat_access?(organisation)).to be(true)
+      expect(result.code).to eq(:provider_refused)
+      expect(result.errors.join(' ')).not_to include('operator-private')
+      expect(AiUsage.count).to be_zero
+    end
+
     context 'on the own access of the organisation' do
-      before { organisation.update!(ai_provider: AiCredential::PROVIDER_OPENAI, ai_access_token: "sk-#{'a' * 48}") }
+      before { organisation.update!(ai_provider: AiCredential::PROVIDER_OPENAI, ai_access_token: "sk-#{'a' * 48}", preferred_chat_model: 'gpt-test') }
 
       it 'maps a chat RequestRefusedError → :provider_error and preserves the message' do
         refuse_with('HTTP 400: refused')
@@ -298,7 +317,7 @@ RSpec.describe Actors::CreateAiPost, type: :service do
                                request: { method: :post, url: URI('https://api.openai.com/v1/chat/completions') } })
           )
           allow(Lalabase::Llm::Factory).to receive(:for_feature).and_call_original
-          real_provider = Lalabase::Llm::OpenAiProvider.new(api_key: 'sk-test')
+          real_provider = Lalabase::Llm::OpenAiProvider.new(api_key: 'sk-test', chat_model: 'gpt-test')
           allow(Lalabase::Llm::Factory).to receive(:for_feature).with(:ask_ai_post, anything).and_return(real_provider)
 
           result = call
@@ -316,7 +335,7 @@ RSpec.describe Actors::CreateAiPost, type: :service do
       allow(OpenAI::Client).to receive(:new).and_return(fake_client)
       allow(fake_client).to receive(:chat).and_raise(Faraday::ServerError.new({ status: 503, headers: {}, body: nil }))
       allow(Lalabase::Llm::Factory).to receive(:for_feature).and_call_original
-      real_provider = Lalabase::Llm::OpenAiProvider.new(api_key: 'sk-test')
+      real_provider = Lalabase::Llm::OpenAiProvider.new(api_key: 'sk-test', chat_model: 'gpt-test')
       allow(Lalabase::Llm::Factory).to receive(:for_feature).with(:ask_ai_post, anything).and_return(real_provider)
 
       expect { call }.to raise_error(Lalabase::Llm::Provider::Error, 'openai HTTP 503') { |error|

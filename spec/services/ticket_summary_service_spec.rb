@@ -23,7 +23,7 @@ RSpec.describe TicketSummaryService do
   before do
     ActsAsTenant.current_tenant = organisation
     # Isolate summary logic from tracking (its own spec covers it).
-    allow(Lalabase::Llm::UsageTracking).to receive(:record)
+    allow(Lalabase::Llm::UsageTracking).to receive(:record) unless RSpec.current_example.metadata[:chat_wire]
   end
 
   # The service routes through the Lalabase::Llm::Factory seam and reads the
@@ -279,6 +279,8 @@ RSpec.describe TicketSummaryService do
       let(:provider) { provider_returning('Neue Zusammenfassung der Lage.') }
 
       before do
+        next if RSpec.current_example.metadata[:chat_wire]
+
         allow(Lalabase::Llm::OpenAiProvider).to receive(:new).and_return(provider)
         allow(Lalabase::Llm::OpenAiCompatibleProvider).to receive(:new).and_return(provider)
       end
@@ -328,38 +330,59 @@ RSpec.describe TicketSummaryService do
         end
       end
 
-      # Regression for an org that never made a choice (ai_provider default
-      # 'openai'): the ROUTING is unchanged — same provider class, same credential
-      # resolution, same summary.
-      context 'with an org without an own choice (default openai)' do
-        context 'on a BYOK token without a preferred model' do
-          before { organisation.update!(ai_provider: 'openai', ai_access_token: 'sk-org-own-1234567890') }
+      let(:service_reply) { 'Neue Zusammenfassung der Lage.' }
+      let(:summary_result) { service.call }
+      let(:run_service) { -> { summary_result } }
+      let(:service_error) { summary_result.hint }
+      let(:assert_run_succeeded) do
+        lambda do
+          expect(summary_result).to be_success
+          expect(ticket.reload.summary).to eq(service_reply)
+        end
+      end
 
-          it 'routes to OpenAI with no configured model — i.e. the old gpt-4o-mini literal' do
-            expect(service.call).to be_success
+      it_behaves_like 'a chat service with explicit access', 'fast'
 
-            expect(Lalabase::Llm::OpenAiProvider).to have_received(:new).with(hash_including(chat_model: nil))
-            expect(Lalabase::Llm::OpenAiCompatibleProvider).not_to have_received(:new)
-            # chat_model: nil -> OpenAiProvider#default_chat_model -> DEFAULT_CHAT_MODEL,
-            # which is exactly the model this service used to pass by hand.
-            expect(Lalabase::Llm::OpenAiProvider::DEFAULT_CHAT_MODEL).to eq('gpt-4o-mini')
-            expect(ticket.reload.summary).to eq('Neue Zusammenfassung der Lage.')
-          end
+      context 'with a metered package and a free system account', :chat_wire, :ci_guard do
+        let(:package) { create(:ai_package, :with_tiers, active: true) }
+
+        before do
+          create(:ai_credential, :active, :not_metered, access_token: wire.key('system'))
+          package.tier_for('fast').chat_credential.update!(access_token: wire.key('fast'), default_model: 'gpt-fast')
+          organisation.update!(ai_package: package, ai_package_tier_key: 'thorough',
+                               ai_quota_buffer_override: 0, ai_quota_credits_override: 0)
         end
 
-        # E2 of the plan, accepted consequence: on the SYSTEM credential the model
-        # is no longer the hand-passed literal but the credential's default_model.
-        # Pinned deliberately — this is the one behavioural change of S2 for orgs
-        # that never touched a setting, and it must not happen unnoticed.
-        context 'on the system credential' do
-          before { create(:ai_credential, :active, provider: 'openai', default_model: 'gpt-4o') }
+        it 'uses the quota of fast and bills that credential when the budget permits' do
+          expect(service.call.status).to eq(:quota_exceeded)
+          expect(wire.calls).to be_empty
+          expect(AiUsage.count).to be_zero
 
-          it 'routes to OpenAI and inherits the credential model (E2)' do
-            expect(service.call).to be_success
+          organisation.update!(ai_quota_credits_override: 100)
+          expect(service.call).to be_success
+          expect(wire.calls).to eq([['POST', 'api.openai.com', '/v1/chat/completions', 'gpt-fast', 'fast']])
+          expect(AiUsage.quota_counted.sole).to have_attributes(action: 'summary', subject: ticket,
+                                                                organisation_id: organisation.id, model_used: 'gpt-fast',
+                                                                ai_credential_id: package.tier_for('fast').chat_credential_id)
+        end
 
-            expect(Lalabase::Llm::OpenAiProvider).to have_received(:new).with(hash_including(chat_model: 'gpt-4o'))
-            expect(Lalabase::Llm::OpenAiCompatibleProvider).not_to have_received(:new)
-          end
+        it 'declines the summary when fast is missing even with budget left' do
+          organisation.update!(ai_quota_credits_override: 100)
+          package.tier_for('fast').delete
+
+          organisation.reload
+
+          expect(service.call).to have_attributes(status: :no_api_key, hint: I18n.t('shared.ai.unavailable.missing_utility_tier'))
+          expect(wire.calls).to be_empty
+          expect(AiUsage.count).to be_zero
+        end
+
+        it 'distinguishes disabled AI before checking quota' do
+          organisation.update!(ai_enabled: false)
+
+          expect(service.call.status).to eq(:ai_disabled)
+          expect(wire.calls).to be_empty
+          expect(AiUsage.count).to be_zero
         end
       end
     end

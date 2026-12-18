@@ -12,8 +12,7 @@
 #                        :invalid_key | :error | :save_failed
 class TicketSummaryService
   # NO model constant on purpose (doc/ki_provider_reichweite_plan.md, E2): the
-  # model comes from the org's chat choice via the factory precedence
-  # (org.preferred_chat_model > credential.default_model > provider constant).
+  # factory supplies the model selected on the own access or package tier.
   # A literal 'gpt-4o-mini' would be a runtime 404 on a Mistral/IONOS endpoint.
   #
   # This block used to carry a third-copy unification marker for the whole
@@ -25,7 +24,7 @@ class TicketSummaryService
   MAX_TOKENS = 500
   TEMPERATURE = 0.7
 
-  Result = Struct.new(:status, keyword_init: true) do
+  Result = Struct.new(:status, :hint, keyword_init: true) do
     def success?
       status == :success
     end
@@ -52,7 +51,10 @@ class TicketSummaryService
     # answers the opt-in FIRST and with its own reason, which is the fail-closed
     # order this method already had.
     availability = organisation.ai_available_for?(:ticket_summary)
-    return Result.new(status: unavailable_status(availability)) unless availability.available?
+    unless availability.available?
+      return Result.new(status: unavailable_status(availability),
+                        hint: Lalabase::Llm::FeatureRegistry.unavailable_hint(availability, organisation))
+    end
 
     # Follows the org's chat provider (P3 of doc/ki_provider_reichweite_plan.md).
     # The prompt carries the ticket content plus EVERY post on it, so the admin's
@@ -74,8 +76,8 @@ class TicketSummaryService
     return Result.new(status: :save_failed) unless ticket.save
 
     Result.new(status: :success)
-  rescue Lalabase::Llm::Factory::MissingCredentialError
-    Result.new(status: :not_configured)
+  rescue Lalabase::Llm::Factory::MissingCredentialError => e
+    Result.new(status: :not_configured, hint: e.hint)
   rescue Lalabase::Llm::QuotaExceededError
     # Quota paused: the controller shows the quota hint instead of a generic error.
     Result.new(status: :quota_exceeded)

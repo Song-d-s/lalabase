@@ -10,7 +10,7 @@
 
 require 'rails_helper'
 
-RSpec.describe 'Organisations::Posts ask_ai code→flash mapping', type: :request do
+RSpec.describe 'Organisations::Posts ask_ai code→flash mapping', :ci_guard, type: :request do
   let(:organisation) { create(:organisation) } # ai_enabled defaults to true in factories
   let(:user) { create(:user) }
   let(:role) { ActsAsTenant.with_tenant(organisation) { create(:admin_role, organisation: organisation) } }
@@ -26,7 +26,7 @@ RSpec.describe 'Organisations::Posts ask_ai code→flash mapping', type: :reques
     end
   end
 
-  let(:provider) { instance_double(Lalabase::Llm::OpenAiProvider) }
+  let(:provider) { instance_double(Lalabase::Llm::OpenAiProvider, billing_credential: nil) }
   let(:chat_result) { { content: '<strong>AI</strong>', token_usage: { total_tokens: 10 }, model_used: 'gpt-4o-mini' } }
 
   before do
@@ -83,6 +83,15 @@ RSpec.describe 'Organisations::Posts ask_ai code→flash mapping', type: :reques
       expect(flash[:alert]).to eq(I18n.t('flash.posts.ai_not_configured'))
     end
 
+    it 'keeps the user post and asks for a model when the own access is incomplete', :chat_wire do
+      organisation.update!(ai_provider: 'openai', ai_access_token: wire.key('own'), preferred_chat_model: nil)
+
+      expect { ask_ai }.to change { post_count }.by(1)
+
+      expect(flash[:alert]).to eq(I18n.t('shared.ai.unavailable.missing_model'))
+      expect(wire.calls).to be_empty
+    end
+
     it 'chat AuthError → ai_invalid_key' do
       allow(Lalabase::Llm::Factory).to receive(:for_feature).and_return(provider)
       allow(provider).to receive(:chat).and_raise(Lalabase::Llm::Provider::AuthError.new('401'))
@@ -103,7 +112,7 @@ RSpec.describe 'Organisations::Posts ask_ai code→flash mapping', type: :reques
       end
 
       it 'prints the provider\'s sentence on the own access of the organisation' do
-        organisation.update!(ai_provider: AiCredential::PROVIDER_OPENAI, ai_access_token: "sk-#{'a' * 48}")
+        organisation.update!(ai_provider: AiCredential::PROVIDER_OPENAI, ai_access_token: "sk-#{'a' * 48}", preferred_chat_model: 'gpt-test')
 
         ask_ai
 
@@ -114,7 +123,7 @@ RSpec.describe 'Organisations::Posts ask_ai code→flash mapping', type: :reques
       # The flash lives in the session cookie, which holds 4 KB: a page of a gateway,
       # handed on whole, ended the request with a 500 after the comment was written.
       it 'answers also where a page refused the request on the organisation\'s Anthropic access' do
-        organisation.update!(ai_provider: AiCredential::PROVIDER_ANTHROPIC, ai_access_token: "sk-ant-#{'a' * 48}")
+        organisation.update!(ai_provider: AiCredential::PROVIDER_ANTHROPIC, ai_access_token: "sk-ant-#{'a' * 48}", preferred_chat_model: 'claude-test')
         sdk_messages = instance_double(Anthropic::Resources::Messages)
         allow(Anthropic::Client).to receive(:new).and_return(instance_double(Anthropic::Client, headers: {}, messages: sdk_messages))
         allow(sdk_messages).to receive(:create).and_raise(
@@ -124,7 +133,7 @@ RSpec.describe 'Organisations::Posts ask_ai code→flash mapping', type: :reques
           )
         )
         allow(Lalabase::Llm::Factory).to receive(:for_feature)
-          .and_return(Lalabase::Llm::AnthropicProvider.new(api_key: 'sk-ant-test'))
+          .and_return(Lalabase::Llm::AnthropicProvider.new(api_key: 'sk-ant-test', chat_model: 'claude-test'))
 
         expect { ask_ai }.to change { post_count }.by(1)
 

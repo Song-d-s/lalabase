@@ -2,7 +2,7 @@
 
 require 'rails_helper'
 
-RSpec.describe SummaryProcessingService do
+RSpec.describe SummaryProcessingService, :ci_guard do
   let(:organisation) { create(:organisation) }
   let(:project) { create(:project, organisation: organisation) }
   let(:user) { create(:user) }
@@ -38,7 +38,7 @@ RSpec.describe SummaryProcessingService do
     ActsAsTenant.current_tenant = organisation
     # Isolate the summary logic from usage tracking (its own spec covers tracking);
     # a dedicated regression context below exercises the real tracking path.
-    allow(Lalabase::Llm::UsageTracking).to receive(:record)
+    allow(Lalabase::Llm::UsageTracking).to receive(:record) unless RSpec.current_example.metadata[:chat_wire]
   end
 
   around do |example|
@@ -286,6 +286,8 @@ RSpec.describe SummaryProcessingService do
     # CLASS is spied, which keeps the HTTP client out without hiding the routing.
     describe 'provider routing follows the org choice (S1)' do
       before do
+        next if RSpec.current_example.metadata[:chat_wire]
+
         allow(Lalabase::Llm::OpenAiProvider).to receive(:new).and_return(provider)
         allow(Lalabase::Llm::OpenAiCompatibleProvider).to receive(:new).and_return(provider)
         allow(provider).to receive(:chat).and_return(chat_result)
@@ -295,7 +297,8 @@ RSpec.describe SummaryProcessingService do
         let(:organisation) do
           create(:organisation, ai_enabled: true, ai_provider: 'openai_compatible',
                                 ai_access_token: 'sk-mistral-own-token-1234567890',
-                                ai_api_base: 'https://api.mistral.ai/v1')
+                                ai_api_base: 'https://api.mistral.ai/v1',
+                                preferred_chat_model: 'mistral-small-latest')
         end
 
         it 'builds the org-compatible provider, never OpenAI' do
@@ -323,39 +326,12 @@ RSpec.describe SummaryProcessingService do
         end
       end
 
-      # Regression for an org that never made a choice (ai_provider default
-      # 'openai'): the ROUTING is unchanged — same provider class, same credential
-      # resolution, same summary.
-      context 'with an org without an own choice (default openai)' do
-        context 'on a BYOK token without a preferred model' do
-          before { organisation.update!(ai_provider: 'openai', ai_access_token: 'sk-org-own-1234567890') }
+      let(:service_reply) { summary_text }
+      let(:run_service) { -> { described_class.new(document_version).process } }
+      let(:service_error) { document_version.reload.summary_creation_error }
+      let(:assert_run_succeeded) { -> { expect(document_version.reload.generated_summary).to eq(summary_text) } }
 
-          it 'routes to OpenAI with no configured model — i.e. the old gpt-4o-mini literal' do
-            described_class.new(document_version).process
-            expect(Lalabase::Llm::OpenAiProvider).to have_received(:new).with(hash_including(chat_model: nil))
-            expect(Lalabase::Llm::OpenAiCompatibleProvider).not_to have_received(:new)
-            # chat_model: nil → OpenAiProvider#default_chat_model → DEFAULT_CHAT_MODEL,
-            # which is exactly the model this service used to pass by hand.
-            expect(Lalabase::Llm::OpenAiProvider::DEFAULT_CHAT_MODEL).to eq('gpt-4o-mini')
-            expect(document_version.reload.generated_summary).to eq(summary_text)
-          end
-        end
-
-        # E2 of the plan, accepted consequence: on the SYSTEM credential the model
-        # is no longer the hand-passed literal but the credential's default_model.
-        # Pinned deliberately — this is the one behavioural change of S1 for orgs
-        # that never touched a setting, and it must not happen unnoticed.
-        context 'on the system credential' do
-          before { create(:ai_credential, :active, provider: 'openai', default_model: 'gpt-4o') }
-
-          it 'routes to OpenAI and inherits the credential model (E2)' do
-            described_class.new(document_version).process
-            expect(Lalabase::Llm::OpenAiProvider).to have_received(:new).with(hash_including(chat_model: 'gpt-4o'))
-            expect(Lalabase::Llm::OpenAiCompatibleProvider).not_to have_received(:new)
-            expect(document_version.reload.generated_summary).to eq(summary_text)
-          end
-        end
-      end
+      it_behaves_like 'a chat service with explicit access', 'fast'
     end
 
     # S2 regression: the migrated caller must still record usage, and a BYOK org's

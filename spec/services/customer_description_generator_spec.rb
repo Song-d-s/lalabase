@@ -155,6 +155,8 @@ RSpec.describe CustomerDescriptionGenerator, type: :service do
     before do
       ActsAsTenant.current_tenant = organisation
       organisation.update!(ai_provider: 'openai', ai_access_token: 'sk-test-1234567890abcdef', preferred_chat_model: 'gpt-4.1-mini')
+      next if RSpec.current_example.metadata[:chat_wire]
+
       # Some clients read the response inside a different fiber.
       captured = requests
       payload = reply
@@ -195,11 +197,15 @@ RSpec.describe CustomerDescriptionGenerator, type: :service do
       expect(AiUsage.count).to eq(0)
     end
 
-    it 'sends nothing when the quota for the selected credential is exhausted' do
-      organisation.update!(ai_access_token: nil, ai_quota_credits_override: 10, ai_quota_buffer_override: 5)
-      credential = create(:ai_credential, :active, provider: 'openai', included_in_quota: true)
-      AiUsage.create!(organisation: organisation, provider: 'openai', ai_credential: credential,
+    def exhaust_package_quota
+      package = create(:ai_package, :with_tiers, active: true)
+      organisation.update!(ai_package: package, ai_package_tier_key: 'thorough', ai_quota_credits_override: 10, ai_quota_buffer_override: 5)
+      AiUsage.create!(organisation: organisation, provider: 'openai', ai_credential: package.tier_for('thorough').chat_credential,
                       credits_used: 20, used_at: Time.current)
+    end
+
+    it 'sends nothing when the quota for the selected credential is exhausted' do
+      exhaust_package_quota
 
       expect { generate }.not_to change(AiUsage, :count)
       expect(generate).to be_nil
@@ -238,10 +244,7 @@ RSpec.describe CustomerDescriptionGenerator, type: :service do
 
     it 'skips an exhausted quota without logging an error' do
       allow(Rails.logger).to receive(:error)
-      organisation.update!(ai_access_token: nil, ai_quota_credits_override: 10, ai_quota_buffer_override: 5)
-      credential = create(:ai_credential, :active, provider: 'openai', included_in_quota: true)
-      AiUsage.create!(organisation: organisation, provider: 'openai', ai_credential: credential,
-                      credits_used: 20, used_at: Time.current)
+      exhaust_package_quota
 
       expect(generate).to be_nil
       expect(Rails.logger).not_to have_received(:error)
@@ -292,22 +295,18 @@ RSpec.describe CustomerDescriptionGenerator, type: :service do
       expect(AiUsage.sole).to have_attributes(provider: 'openai_compatible', model_used: 'package-thorough', ai_credential: credential)
     end
 
-    context 'with a regional Vertex credential' do
-      let(:reply) do
-        { candidates: [{ content: { parts: [{ text: answer }] }, finishReason: 'STOP' }],
-          usageMetadata: { promptTokenCount: 30, candidatesTokenCount: 12, totalTokenCount: 42 } }
-      end
+    it 'uses the selected regional Vertex tier and never contacts another provider', :chat_wire do
+      credential = create(:ai_credential, :active, :google, access_token: wire.service_account, default_model: 'gemini-2.5-flash')
+      package = create(:ai_package, :with_tiers, active: true, jurisdiction: AiPackage::EU_REGION_FOREIGN_PROVIDER)
+      package.tier_for('thorough').update!(chat_credential: credential)
+      organisation.update!(ai_package: package, ai_package_tier_key: 'thorough')
+      wire.reply = answer
 
-      it 'uses the configured regional path and model without a request to another provider' do
-        credential = create(:ai_credential, :active, :google, default_model: 'gemini-2.5-flash')
-        organisation.update!(ai_provider: 'google', ai_access_token: nil, preferred_chat_model: nil)
-        allow_any_instance_of(Lalabase::Llm::GoogleVertexProvider).to receive(:fresh_access_token).and_return('synthetic-oauth')
-
-        expect(generate).to eq(answer)
-        path = '/v1/projects/lala-eu/locations/europe-west3/publishers/google/models/gemini-2.5-flash:generateContent'
-        expect(routes).to eq([['POST', 'europe-west3-aiplatform.googleapis.com', path, nil]])
-        expect(AiUsage.sole).to have_attributes(provider: 'google', model_used: 'gemini-2.5-flash', ai_credential: credential)
-      end
+      expect(generate).to eq(answer)
+      path = '/v1/projects/lala-eu/locations/europe-west3/publishers/google/models/gemini-2.5-flash:generateContent'
+      expect(wire.calls).to eq([['POST', 'www.googleapis.com', '/oauth2/v4/token', nil, 'mint'],
+                                ['POST', 'europe-west3-aiplatform.googleapis.com', path, 'gemini-2.5-flash', 'vertex']])
+      expect(AiUsage.sole).to have_attributes(provider: 'google', model_used: 'gemini-2.5-flash', ai_credential: credential)
     end
 
     context 'when the configured provider refuses authentication' do

@@ -226,15 +226,15 @@ module Organisations
       # POST (double click, second tab, crafted request) must not enqueue another
       # paid LLM job. Staleness-aware — a stuck flag self-heals after the window
       # (Meeting::SUMMARY_STALE_AFTER), so this guard can never brick the feature.
-      return respond_hint('flash.meetings.summary_already_running') if @meeting.summary_generation_running?
-      return respond_hint('flash.meetings.summary_no_content') if @meeting.summary_source.blank?
+      return respond_hint(t('flash.meetings.summary_already_running')) if @meeting.summary_generation_running?
+      return respond_hint(t('flash.meetings.summary_no_content')) if @meeting.summary_source.blank?
 
       # R2: asks the FEATURE, not a provider — Meetings::SummaryService is the seam
       # behind :meeting_summary, so gate and Factory.for_feature read the same
       # registry row and cannot drift (was ai_available_for_chat?, before that
       # ai_available?(SummaryService::PROVIDER)).
-      summary_available = current_organisation.ai_available_for?(:meeting_summary).available?
-      return respond_hint('flash.meetings.summary_ai_unavailable') unless summary_available
+      availability = current_organisation.ai_available_for?(:meeting_summary)
+      return respond_hint(Lalabase::Llm::FeatureRegistry.unavailable_hint(availability, current_organisation)) unless availability.available?
 
       # Pending flag → the section shows "wird erstellt…"; the job clears it on
       # completion and the after_update_commit broadcast pushes the final state.
@@ -262,7 +262,7 @@ module Organisations
       authorize @meeting, :update?
 
       new_value = ActiveModel::Type::Boolean.new.cast(params[:create_embeddings])
-      return respond_hint('flash.meetings.search_no_content') if new_value && @meeting.plain_text_version.blank?
+      return respond_hint(t('flash.meetings.search_no_content')) if new_value && @meeting.plain_text_version.blank?
 
       actor = Actors::SaveMeeting.new(project: @project, params: { create_embeddings: new_value },
                                       id: @meeting.id, current_user: current_user)
@@ -277,7 +277,7 @@ module Organisations
           end
         end
       else
-        respond_hint('flash.meetings.search_toggle_error')
+        respond_hint(t('flash.meetings.search_toggle_error'))
       end
     end
 
@@ -330,8 +330,9 @@ module Organisations
       # (seam Meetings::ParticipantDetectionService). Was ai_available_for_chat?,
       # before that ai_available?('openai') — which 403'd every non-OpenAI org
       # although the routing below had already been corrected.
-      unless @current_organisation.ai_available_for?(:meeting_participant_detection).available?
-        return render json: { error: t('services.meetings.participant_detection.ai_unavailable') },
+      availability = @current_organisation.ai_available_for?(:meeting_participant_detection)
+      unless availability.available?
+        return render json: { error: Lalabase::Llm::FeatureRegistry.unavailable_hint(availability, @current_organisation) },
                       status: :forbidden
       end
 
@@ -354,7 +355,7 @@ module Organisations
         render json: { participants: result.participants.map { |name| { display_name: name } } }
       else
         key = DETECTION_ERROR_KEYS.fetch(result.status, 'generic_error')
-        render json: { error: t("services.meetings.participant_detection.#{key}") },
+        render json: { error: result.hint || t("services.meetings.participant_detection.#{key}") },
                status: :unprocessable_content
       end
     end
@@ -533,18 +534,19 @@ module Organisations
       end
     end
 
-    def flash_stream(flash_key, type: :notice)
-      turbo_stream.prepend('flash', partial: 'layouts/flash', locals: { flash: { type => t(flash_key) } })
+    def flash_stream(flash_key = nil, alert: nil)
+      message = alert ? { alert: alert } : { notice: t(flash_key) }
+      turbo_stream.prepend('flash', partial: 'layouts/flash', locals: { flash: message })
     end
 
     # Friendly, no-write response for guarded cases (blank content / AI not
     # usable / failed toggle) — shared by create_summary and toggle_search.
     # :unprocessable_content so Turbo does not treat it as a navigation.
-    def respond_hint(flash_key)
+    def respond_hint(message)
       respond_to do |format|
-        format.turbo_stream { render turbo_stream: flash_stream(flash_key, type: :alert), status: :unprocessable_content }
+        format.turbo_stream { render turbo_stream: flash_stream(alert: message), status: :unprocessable_content }
         format.html do
-          redirect_to meeting_list_index_path(meeting_index_query.merge(meeting_id: @meeting.id)), alert: t(flash_key)
+          redirect_to meeting_list_index_path(meeting_index_query.merge(meeting_id: @meeting.id)), alert: message
         end
       end
     end

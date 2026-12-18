@@ -20,9 +20,8 @@ module Actors
   class CreateAiPost < BaseActor
     # NO provider and NO model constant on purpose (S2 of
     # doc/ki_provider_reichweite_plan.md): both are resolved from the org's chat
-    # choice — the provider by Factory.for_feature(:ask_ai_post, org) since R6, the model by the factory
-    # precedence (org.preferred_chat_model > credential.default_model > provider
-    # constant). A literal 'gpt-4o-mini' would be a runtime 404 on a
+    # choice by Factory.for_feature(:ask_ai_post, org).
+    # A literal 'gpt-4o-mini' would be a runtime 404 on a
     # Mistral/IONOS endpoint. PROVIDER_OPTIONS is gone for the same reason one
     # status code up: it is merged VERBATIM into the vendor request, so the three
     # OpenAI knobs would have reached Anthropic / Gemini as unknown fields (400).
@@ -90,10 +89,8 @@ module Actors
     rescue Lalabase::Llm::QuotaExceededError
       # Quota paused (BYOK / monthly reset). Ordered before the broad provider rescue.
       raise ActorError.new('AI quota exceeded', code: :quota_exceeded)
-    rescue Lalabase::Llm::Factory::MissingCredentialError
-      # No usable system credential (the old nil-client branch).
-      Rails.logger.warn "AI service not configured for organisation #{@organisation&.id}"
-      raise ActorError.new('AI service not configured', code: :not_configured)
+    rescue Lalabase::Llm::Factory::MissingCredentialError => e
+      raise ActorError.new(e.hint || I18n.t('flash.posts.ai_not_configured'), code: :not_configured)
     rescue Lalabase::Llm::Provider::AuthError => e
       # Provider maps the vendor 401 to AuthError.
       Rails.logger.error "AI API key invalid: #{e.message}"
@@ -105,7 +102,7 @@ module Actors
       # until 2026-12-12 the OpenAI family let most of them pass as errors of its
       # HTTP client, and this rescue named that client beside the class.
       Rails.logger.error "AI API error: #{e.message}"
-      raise refusal(e)
+      raise refusal(e, provider)
     end
 
     # What a refusal hands to the page. The controller prints the message of
@@ -116,9 +113,10 @@ module Actors
     # with the project and the region; OpenAI names the account and its limits), so
     # the code is another one and carries no word of it. Whose access it was is asked
     # of the factory that resolved it, for the rung this feature routes on.
-    def refusal(error)
+    def refusal(error, provider)
       utility = Lalabase::Llm::FeatureRegistry.fetch(:ask_ai_post).utility?
-      if Lalabase::Llm::Factory.own_chat_access?(@organisation, utility: utility)
+      # A concurrent switch to own access must never expose an operator's error.
+      if provider && provider.billing_credential.nil? && Lalabase::Llm::Factory.own_chat_access?(@organisation, utility: utility)
         ActorError.new(error.message, code: :provider_error)
       else
         ActorError.new('AI provider refused the request', code: :provider_refused)

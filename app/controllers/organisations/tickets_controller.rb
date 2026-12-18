@@ -642,7 +642,7 @@ class Organisations::TicketsController < Organisations::BaseController
   # POST /projects/:project_id/tickets/:id/create_summary
   #
   # Creates an AI-generated summary for the task.
-  # The OpenAI logic lives in TicketSummaryService — here only authorization
+  # The AI call lives in TicketSummaryService — here only authorization
   # and translation of the service result into flash + response format.
   #
   # Permissions:
@@ -669,13 +669,13 @@ class Organisations::TicketsController < Organisations::BaseController
     when :quota_exceeded
       render_summary_failure(t('shared.ai.quota_exhausted_member_hint'))
     when :no_api_key
-      render_summary_failure(t('flash.tickets.ai_no_api_key'))
+      render_summary_failure(result.hint || t('flash.tickets.ai_no_api_key'))
     when :invalid_key
       render_summary_failure(t('flash.tickets.ai_invalid_key'))
     when :not_configured
       # In the stream like every other refusal: redirect_back led the lane of the inbox above
       # the organisations onto that whole page, and its timeline frame showed "Content missing".
-      render_summary_failure(t('flash.tickets.ai_not_configured'))
+      render_summary_failure(result.hint || t('flash.tickets.ai_not_configured'))
     else
       render_summary_failure(t('flash.tickets.ai_error'))
     end

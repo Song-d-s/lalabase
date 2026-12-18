@@ -245,7 +245,7 @@ RSpec.describe 'Organisations::TimeSessionGroups', :ci_guard, type: :request do
 
     it 'hides the generation buttons without the AI opt-in — Excel export stays' do
       organisation.update!(ai_enabled: false,
-                           ai_provider: 'openai', ai_access_token: 'sk-test-1234567890abcdef')
+                           ai_provider: 'openai', ai_access_token: 'sk-test-1234567890abcdef', preferred_chat_model: 'invoice-text')
 
       get customer_export_organisation_time_session_group_path(organisation, time_session_group)
 
@@ -270,7 +270,8 @@ RSpec.describe 'Organisations::TimeSessionGroups', :ci_guard, type: :request do
       create(:ai_credential, :active, provider: 'openai')
       configure_chat_endpoint
       expect(organisation.ai_available_for?(:chat)).to be_available
-      expect(organisation.ai_available?('openai')).to be(true)
+      expect(organisation.ai_available?('openai')).to be(false)
+      expect(organisation.ai_available?('openai_compatible')).to be(true)
 
       get customer_export_organisation_time_session_group_path(organisation, time_session_group)
 
@@ -301,9 +302,7 @@ RSpec.describe 'Organisations::TimeSessionGroups', :ci_guard, type: :request do
 
       post generate_customer_descriptions_organisation_time_session_group_path(organisation, time_session_group)
 
-      expect(flash[:alert]).to eq(
-        I18n.t('shared.ai.unavailable.no_credential', provider: AiCredential.provider_display_names.fetch('openai_compatible'))
-      )
+      expect(flash[:alert]).to eq(I18n.t('shared.ai.unavailable.missing_model'))
       expect(flash[:alert]).not_to eq(I18n.t('flash.time_session_groups.descriptions_error'))
     end
 
@@ -314,7 +313,7 @@ RSpec.describe 'Organisations::TimeSessionGroups', :ci_guard, type: :request do
     it 'surfaces the bulk refusal reason instead of the generic no-descriptions line' do
       create(:ai_credential, :active, provider: 'openai')
       organisation.update!(ai_enabled: true, ai_provider: 'openai',
-                           ai_access_token: 'sk-org-own-1234567890abcdef')
+                           ai_access_token: 'sk-org-own-1234567890abcdef', preferred_chat_model: 'invoice-text')
       refusal = I18n.t('shared.ai.unavailable.no_credential', provider: AiCredential.provider_display_names.fetch('openai'))
       allow_any_instance_of(BulkCustomerDescriptionGenerator).to receive(:generate_all)
         .and_return({ success: 0, failed: 0, skipped: 0, errors: [refusal] })
@@ -335,7 +334,7 @@ RSpec.describe 'Organisations::TimeSessionGroups', :ci_guard, type: :request do
       # Without it the factory default (opted in, no credential) answers :no_credential
       # for every key and the "neighbouring key" example would pass for the wrong reason.
       organisation.update!(ai_enabled: true, ai_provider: 'openai',
-                           ai_access_token: 'sk-org-own-1234567890abcdef')
+                           ai_access_token: 'sk-org-own-1234567890abcdef', preferred_chat_model: 'invoice-text')
       allow_any_instance_of(Organisation).to receive(:ai_available_for?).and_call_original
       allow_any_instance_of(Organisation).to receive(:ai_available_for?).with(key).and_return(
         Lalabase::Llm::FeatureRegistry::Availability.new(available: available, reason: reason,
@@ -793,7 +792,7 @@ RSpec.describe 'Organisations::TimeSessionGroups', :ci_guard, type: :request do
     # Give the actor usable chat access so the billing and threshold checks are reachable.
     before do
       organisation.update!(ai_enabled: true, ai_provider: ::AiCredential::PROVIDER_OPENAI,
-                           ai_access_token: 'sk-org-own-1234567890abcdef')
+                           ai_access_token: 'sk-org-own-1234567890abcdef', preferred_chat_model: 'invoice-text')
     end
 
     describe 'billed-generate guard (R3, plan §9.8-5)' do
@@ -1035,7 +1034,7 @@ RSpec.describe 'Organisations::TimeSessionGroups', :ci_guard, type: :request do
 
       it 'returns to the billing page, not to the list they may not open, after generating' do
         organisation.update!(ai_enabled: true, ai_provider: ::AiCredential::PROVIDER_OPENAI,
-                             ai_access_token: 'sk-org-own-1234567890abcdef')
+                             ai_access_token: 'sk-org-own-1234567890abcdef', preferred_chat_model: 'invoice-text')
         allow(CustomerDescriptionGenerator).to receive(:new)
           .and_return(instance_double(CustomerDescriptionGenerator, generate: 'Kundentext'))
 
