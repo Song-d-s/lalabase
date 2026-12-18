@@ -274,8 +274,7 @@ RSpec.describe 'The files of a message on the page', :ci_guard, type: :request d
     let(:sent) { [] }
 
     before do
-      north.update!(ai_enabled: true)
-      allow_any_instance_of(Organisation).to receive(:has_valid_ai_configuration?).and_return(true)
+      north.update!(ai_enabled: true, ai_provider: 'openai', ai_access_token: 'sk-translation-fixture-only', preferred_chat_model: 'small-model')
       allow(Lalabase::Llm::Factory).to receive(:for_feature).with(:draft_translation, anything).and_return(provider)
       allow(Lalabase::Llm::UsageTracking).to receive(:record)
       allow(provider).to receive(:chat) do |**arguments|

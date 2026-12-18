@@ -22,7 +22,7 @@ RSpec.describe 'Ticket page assistant seams (S4 T2 steps 5a and 5b)', type: :req
 
   let(:organisation) do
     create(:organisation, assistant_enabled: assistant_enabled, ai_enabled: true,
-                          ai_provider: 'openai', ai_access_token: 'sk-org-own-1234567890abcdef')
+                          ai_provider: 'openai', ai_access_token: 'sk-org-own-1234567890abcdef', preferred_chat_model: 'gpt-test')
   end
 
   let(:role) do

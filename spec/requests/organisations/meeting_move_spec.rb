@@ -195,9 +195,11 @@ RSpec.describe 'Organisations::Meetings move', :ci_guard, type: :request do
     it 'does not start a summary on a meeting that moved away after the start was authorized' do
       writer = member(move: false, access: { source => 'read_write' })
       ActsAsTenant.with_tenant(organisation) { meeting.update!(transcript: 'Kunde will Feature X bis Q3.') }
-      allow_any_instance_of(Organisation).to receive(:has_valid_ai_configuration?) do
+      organisation.update!(ai_provider: 'openai', ai_access_token: 'sk-meeting-synthetic-test', preferred_chat_model: 'gpt-test')
+      allow(Lalabase::Llm::FeatureRegistry).to receive(:resolve).and_call_original
+      allow(Lalabase::Llm::FeatureRegistry).to receive(:resolve).with(:meeting_summary, anything).and_wrap_original do |original, *args|
         Meeting.where(id: meeting.id).update_all(project_id: target.id)
-        true
+        original.call(*args)
       end
       allow(Meetings::SummaryJob).to receive(:perform_later)
       sign_in writer

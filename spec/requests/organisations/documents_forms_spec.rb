@@ -15,7 +15,7 @@ RSpec.describe 'Document forms', type: :request do
   # An organisation whose lanes can deliver (the R4 spec's setup); the locked
   # state is reached by refusing one lane below.
   let(:organisation) do
-    create(:organisation, ai_provider: 'openai', ai_access_token: 'sk-test-1234567890abcdef',
+    create(:organisation, ai_provider: 'openai', preferred_chat_model: 'gpt-test', ai_access_token: 'sk-test-1234567890abcdef',
                           embedding_access_token: 'sk-test-1234567890abcdef')
   end
   let(:user) { create(:user) }

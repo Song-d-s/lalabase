@@ -919,6 +919,18 @@ jobs:
           spec/services/lalabase/iso_timestamp_spec.rb
           spec/services/lalabase/llm/action_registry_guard_spec.rb
           spec/services/lalabase/llm/direct_client_guard_spec.rb
+          spec/jobs/chat_access_revocation_spec.rb
+          spec/requests/organisations/ai_access_transition_spec.rb
+          spec/services/ticket_summary_service_spec.rb
+          spec/services/actors/create_ai_post_spec.rb
+          spec/requests/organisations/posts_ask_ai_error_mapping_spec.rb
+          spec/services/meetings/analysis_service_spec.rb
+          spec/services/meetings/participant_detection_service_spec.rb
+          spec/services/meetings/summary_service_spec.rb
+          spec/services/summary_processing_service_spec.rb
+          spec/services/lalabase/llm/chat_transport_spec.rb
+          spec/services/lalabase/llm/connection_check_spec.rb
+          spec/services/lalabase/llm/model_catalogue_spec.rb
           spec/services/lalabase/llm/provider_isolation_spec.rb
           spec/services/lalabase/llm/feature_registry_guard_spec.rb
           spec/services/lalabase/llm/provider_pin_guard_spec.rb

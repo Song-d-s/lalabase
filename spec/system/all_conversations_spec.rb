@@ -494,8 +494,9 @@ RSpec.describe 'All messages above the organisations', type: :system do
     let(:provider) { instance_double(Lalabase::Llm::OpenAiProvider, billing_credential: nil, provider_name: 'openai') }
 
     before do
-      [north, south].each { |organisation| organisation.update!(ai_enabled: true) }
-      allow_any_instance_of(Organisation).to receive(:has_valid_ai_configuration?).and_return(true)
+      [north, south].each do |organisation|
+        organisation.update!(ai_enabled: true, ai_provider: 'openai', ai_access_token: 'sk-translation-fixture-only', preferred_chat_model: 'small-model')
+      end
       allow(Lalabase::Llm::UsageTracking).to receive(:record)
       allow(Lalabase::Llm::Factory).to receive(:chat_recipient_label) { |organisation, **| "KI von #{organisation.name}" }
       allow(Lalabase::Llm::Factory).to receive(:for_feature).with(:draft_translation, anything).and_return(provider)

@@ -171,7 +171,7 @@ RSpec.describe 'Ticket meeting panel', :ci_guard, type: :request do
   describe 'with the assistant available' do
     let(:organisation) do
       create(:organisation, assistant_enabled: true, ai_enabled: true,
-                            ai_provider: 'openai', ai_access_token: 'sk-org-own-1234567890abcdef')
+                            ai_provider: 'openai', ai_access_token: 'sk-org-own-1234567890abcdef', preferred_chat_model: 'gpt-test')
     end
     let!(:meeting) { meeting_in(project, title: 'Named-Meeting-QX').tap { |m| link(m) } }
 
