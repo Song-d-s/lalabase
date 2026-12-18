@@ -464,7 +464,8 @@ Important:
    brings the index back). A caller that logs no words, because
    they can repeat the request, logs `Provider.error_kind(error)`: the class and the status
    the error carries (`Error#http_status`). The vendor client's own error log is off
-   (`config/initializers/open_ai.rb`): it wrote every error answer to standard output, whole.
+   (`log_errors: false` in `OpenAiProvider#build_client`): it wrote every error answer to
+   standard output, whole.
    ⚠️ Not in the table: an answer whose status is no error (a 200 with an `error` object, an
    `error` event inside a stream, a 3xx or a 204), read as before. ⚠️ A failure without an
    answer (a timeout, a refused connection, an address that is not public) is no status and

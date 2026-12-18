@@ -349,6 +349,13 @@ module Lalabase
 
         # ruby-openai fills nil options from its process-wide configuration.
         # Its last merge is extra_headers, where nil removes the header entirely.
+        #
+        # log_errors off on purpose. Switched on, the client writes every error answer
+        # to standard output, whole. #with_mapped_errors decides what of an answer is
+        # said and logged: the status and the provider's sentence, and the status alone
+        # for a key that was not taken (the sentence of a 401 quotes characters of the
+        # key) and for an endpoint a customer typed. The client's own line held all of
+        # it. Guard: spec/services/lalabase/llm/open_ai_provider_http_errors_spec.rb.
         OpenAI::Client.new(
           access_token: api_key,
           uri_base: uri_base,

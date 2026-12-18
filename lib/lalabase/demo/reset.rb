@@ -87,7 +87,7 @@ module Lalabase
       def organisation_settings
         package = demo_package
         { ai_provider: nil, ai_enabled: package.present?, assistant_enabled: package.present?,
-          ai_package: package, ai_package_tier_key: package&.default_selection_tier&.key,
+          ai_package: package, ai_package_tier_key: package && AiPackageTier::DEFAULT_KEY,
           ai_package_selected_at: package && @now }
       end
 
@@ -100,7 +100,7 @@ module Lalabase
         package = AiPackage.published.find_by(id: id)
         return package if package && !package.selection_tier_unusable? &&
                           package.default_selection_tier.effective_chat_model.present? &&
-                          package.embedding_credential&.usable_for?(:embedding) && package.embedding_model.present?
+                          package.embedding_credential&.usable_for?(:embedding)
 
         Rails.logger.warn("[Demo] #{AI_PACKAGE_ENV} does not select a usable published package. AI stays off.")
         nil

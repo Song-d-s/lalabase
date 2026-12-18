@@ -19,8 +19,11 @@ RSpec.describe 'Organisation-scoped AI transport', :ci_guard, :aggregate_failure
     previous_env = global_settings.keys.index_with { |key| ENV.fetch(key, nil) }
     previous_config = OpenAI.configuration
     ENV.update(global_settings)
-    OpenAI.configuration = OpenAI::Configuration.new
-    load Rails.root.join('config/initializers/open_ai.rb')
+    # What the initializer did before: the SDK configured from the process.
+    OpenAI.configuration = OpenAI::Configuration.new.tap do |config|
+      config.access_token = ENV.fetch('OPENAI_ACCESS_TOKEN')
+      config.organization_id = ENV.fetch('OPENAI_ORGANIZATION_ID')
+    end
     example.run
   ensure
     ENV.update(previous_env)
@@ -44,8 +47,6 @@ RSpec.describe 'Organisation-scoped AI transport', :ci_guard, :aggregate_failure
                                 ['GET', 'compatible.invalid', '/v1/models', nil]])
     expect(llm_headers).to all(include('authorization' => "Bearer #{access.access_token}"))
     expect(llm_headers).to all(satisfy { |headers| !headers.key?('openai-organization') })
-    expect(OpenAI.configuration.access_token).to be_nil
-    expect(OpenAI.configuration.organization_id).to be_nil
   end
 
   it 'keeps the explicit account on its own request even when a global SDK configuration is present' do

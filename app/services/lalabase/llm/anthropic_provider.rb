@@ -24,10 +24,14 @@ module Lalabase
         'tool_use' => 'tool_calls'
       }.freeze
 
+      # The API version every request names, set by this adapter rather than by the
+      # SDK or the process (#client).
+      API_VERSION = '2026-10-21'
+
       # Sampling settings the Messages API refuses since API version 2026-10-21: a
       # request that carries any of them is answered with a 400 on every model, its
       # default value included ("temperature: Extra inputs are not permitted"). The
-      # adapter uses that version. The SDK passes an unknown key through
+      # adapter uses that version (API_VERSION). The SDK passes an unknown key through
       # unchanged, so leaving them out is this provider's job. The callers keep their
       # `temperature:` argument: OpenAI and Gemini still read it.
       SAMPLING_PARAMS = %i[temperature top_p top_k].freeze
@@ -154,7 +158,7 @@ module Lalabase
         ).tap do |sdk|
           # The SDK merges ANTHROPIC_CUSTOM_HEADERS even with an explicit URL and key.
           # Replace only this client's defaults. It still adds auth and streaming headers per request.
-          sdk.headers.replace('anthropic-version' => '2026-10-21', 'accept' => 'application/json',
+          sdk.headers.replace('anthropic-version' => API_VERSION, 'accept' => 'application/json',
                               'content-type' => 'application/json')
         end
       end

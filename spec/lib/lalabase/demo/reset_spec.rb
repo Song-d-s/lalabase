@@ -15,12 +15,12 @@ RSpec.describe Lalabase::Demo::Reset, :ci_guard do
 
   around do |example|
     flag_was = ENV.fetch(Lalabase::Demo::ENV_FLAG, nil)
-    package_was = ENV.delete('LALABASE_DEMO_AI_PACKAGE_ID')
+    package_was = ENV.delete(described_class::AI_PACKAGE_ENV)
     ENV[Lalabase::Demo::ENV_FLAG] = demo_on ? Lalabase::Demo::ENABLED_VALUE : nil
     example.run
   ensure
     ENV[Lalabase::Demo::ENV_FLAG] = flag_was
-    ENV['LALABASE_DEMO_AI_PACKAGE_ID'] = package_was
+    ENV[described_class::AI_PACKAGE_ENV] = package_was
   end
 
   # What visitors left behind yesterday, and what the operator configured.
@@ -90,7 +90,7 @@ RSpec.describe Lalabase::Demo::Reset, :ci_guard do
 
     shared_examples 'an unavailable demo package' do
       it 'does not activate a substitute or start a backfill', :aggregate_failures do
-        ENV['LALABASE_DEMO_AI_PACKAGE_ID'] = package.id
+        ENV[described_class::AI_PACKAGE_ENV] = package.id
         world = reset
 
         expect { chat(world.organisation) }.to raise_error(Lalabase::Llm::AiDisabledError)
@@ -119,7 +119,7 @@ RSpec.describe Lalabase::Demo::Reset, :ci_guard do
     end
 
     it 'gives the world the published login and uses only the chosen package for AI', :aggregate_failures do
-      ENV['LALABASE_DEMO_AI_PACKAGE_ID'] = package.id
+      ENV[described_class::AI_PACKAGE_ENV] = package.id
       world = reset
 
       chat(world.organisation)
@@ -169,7 +169,7 @@ RSpec.describe Lalabase::Demo::Reset, :ci_guard do
     end
 
     it 'still starts the embeddings when a file cannot be deleted' do
-      ENV['LALABASE_DEMO_AI_PACKAGE_ID'] = package.id
+      ENV[described_class::AI_PACKAGE_ENV] = package.id
       allow_any_instance_of(ActiveStorage::Service::DiskService).to receive(:delete).and_raise(Errno::EACCES)
 
       world = reset

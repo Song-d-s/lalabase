@@ -4,9 +4,8 @@
 module AiConfigurationHelper
   # One line per recipient, even when it handles several tasks.
   def ai_activation_recipients(organisation)
-    recipients = Lalabase::Llm::Factory.activation_recipients(organisation)
-    recipients.keys.group_by { |task| recipients[task] }.transform_values do |tasks|
-      tasks.map { |task| t("views.organisations.ai_overview.activation.tasks.#{task}") }.join(', ')
+    Lalabase::Llm::Factory.activation_recipients(organisation).group_by(&:last).transform_values do |pairs|
+      pairs.map { |task, _| t("views.organisations.ai_overview.activation.tasks.#{task}") }.join(', ')
     end
   end
 

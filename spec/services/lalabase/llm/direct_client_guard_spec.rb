@@ -9,11 +9,12 @@ require 'prism'
 
 RSpec.describe 'LLM vendor client instantiation guard', :ci_guard do
   # The gated seams. Anything new goes through Lalabase::Llm::Factory instead of
-  # joining this list — shrink-only, it never grows back. Two entries have
+  # joining this list — shrink-only, it never grows back. Three entries have
   # already left: Organisation#ai_client in S2 (the legacy chat seam is gone),
-  # and AiCredential#client_instance, whose only caller — the per-model
+  # AiCredential#client_instance, whose only caller — the per-model
   # #test_connection — now probes through a Factory-built provider instead
-  # (AiCredentialConnectivity). Only the providers themselves remain.
+  # (AiCredentialConnectivity), and OpenAiCompatibleProvider, which builds its
+  # client through OpenAiProvider#build_client. Only three providers remain.
   ALLOWED_CLIENT_FILES = %w[
     app/services/lalabase/llm/open_ai_provider.rb
     app/services/lalabase/llm/anthropic_provider.rb
