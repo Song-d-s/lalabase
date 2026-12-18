@@ -59,6 +59,17 @@ module Lalabase
         per_million(tokens, credential.embedding_cost_per_1m_cents)
       end
 
+      # Live speech recognition, priced by the hour of audio.
+      # @param credential [AiCredential, nil]
+      # @param seconds [Numeric] of audio the service was sent
+      # @return [BigDecimal] cents
+      def speech_cents(credential:, seconds:)
+        price = credential&.audio_cost_per_hour_cents
+        return BigDecimal(0) if price.nil? || !seconds.positive?
+
+        (BigDecimal(seconds.to_s) * BigDecimal(price.to_i)) / 3600
+      end
+
       # BYOK for the given kind: the chat and embedding credentials are checked on
       # their OWN columns (has_own_ai_credentials? = chat, has_own_embedding_credentials?
       # = embeddings), matching how Factory routes each.

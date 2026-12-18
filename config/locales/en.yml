@@ -2469,6 +2469,10 @@ en:
         provider_incapable: "%{provider} cannot serve this feature — semantic search and indexing need a provider that supports embeddings."
         pinned_elsewhere: "This feature is technically bound to %{provider} and is therefore unavailable — this organisation uses %{current} as its AI provider."
         unsupported_provider: "The configured provider %{provider} is no longer supported. Please pick a current provider in the AI settings."
+        speech_not_set_up: "No speech recognition is set up on this instance. Its operator can do that; with the organisation's own key at OpenAI or Mistral it works without them."
+        own_key_without_speech: "This organisation uses its own key for AI (%{provider}). That provider has no speech recognition that writes along live; OpenAI and Mistral do."
+        speech_outside_package: "This organisation's AI package promises where its data goes. The speech recognition of this instance does not keep that promise, so it stays off."
+        speech_outside_choice: "This organisation's AI runs with a provider that is based in the EU or processes there. The speech recognition of this instance does not, so it stays off."
       # Feature names per registry entry (pattern: actions below). A guard spec
       # enforces DE AND EN for every entry — Lalabase::Llm::FeatureRegistry.
       features:
@@ -2486,6 +2490,7 @@ en:
         repository_indexing: Repository indexing
         glossary_extraction: Glossary suggestions
         draft_translation: Translation
+        dictation: Dictation
       # Quota action labels (ai_usages.action). A guard spec enforces DE AND EN for
       # every registry action — Lalabase::Llm::ActionRegistry.
       actions:
@@ -2500,6 +2505,7 @@ en:
         ticket_suggestions: Ticket suggestions
         glossary_extraction: Glossary suggestions
         translation: Translation
+        dictation: Dictation
       # Quota UI (consumption bar, banners, history) — shared shared/ai/* partials,
       # used by BOTH the org AI settings and the admin backend.
       quota:

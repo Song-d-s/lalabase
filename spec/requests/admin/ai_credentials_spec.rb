@@ -62,7 +62,7 @@ RSpec.describe 'Admin::AiCredentials', type: :request do
     end
 
     # S2 EU presets: the new form carries the preset select (one option per
-    # EU_CHAT_PRESETS entry) plus the Stimulus controller that copies the
+    # EU_PRESETS entry) plus the Stimulus controller that copies the
     # selected preset into the form fields.
     it 'renders the EU preset select with one option per preset' do
       log_in_admin
@@ -72,7 +72,7 @@ RSpec.describe 'Admin::AiCredentials', type: :request do
       expect(response).to have_http_status(:ok)
       expect(response.body).to include('eu_chat_preset')
       expect(response.body).to include('admin-ai-credential-preset')
-      AiCredential::EU_CHAT_PRESETS.each do |key, preset|
+      AiCredential::EU_PRESETS.each do |key, preset|
         expect(response.body).to include(%(value="#{key}")),
                                  "Expected an option for preset '#{key}'"
         expect(response.body).to include(preset[:display_name])
@@ -104,6 +104,61 @@ RSpec.describe 'Admin::AiCredentials', type: :request do
       expect(credential).to be_present
       expect(credential.provider).to eq('openai_compatible')
       expect(credential.additional_config['uri_base']).to eq('https://llm.internal/v1')
+    end
+
+    it 'stores a credential for live speech recognition with its price per hour, and names both in the list' do
+      log_in_admin
+
+      post admin_ai_credentials_path, params: {
+        ai_credential: { name: 'Voices', provider: 'openai_compatible', access_token: 'speech-token', purpose: 'speech',
+                         api_base: 'https://api.mistral.ai/v1', default_model: 'voxtral-mini-transcribe-realtime-3',
+                         included_in_quota: '1', audio_cost_per_hour_cents: '36' }
+      }
+
+      expect(AiCredential.find_by(name: 'Voices')).to have_attributes(purpose: 'speech', audio_cost_per_hour_cents: 36)
+
+      get edit_admin_ai_credential_path(AiCredential.find_by(name: 'Voices'))
+      expect(response.body).to match(/<input[^>]*value="36"[^>]*id="ai_credential_audio_cost_per_hour_cents"/)
+      get admin_ai_credentials_path
+      row = Nokogiri::HTML(response.body).at_css('tbody tr')
+      expect(row.text).to include('Voices')
+      expect(row.at_css('[data-column="billing"]').text).to include(I18n.t('admin.ai_credentials.billing.audio', audio: 36))
+      expect(response.body).not_to include('translation missing')
+    end
+
+    # A dictation is booked with a cost and without tokens.
+    it 'names what speech recognition cost in the list and in the panel, never as unused' do
+      log_in_admin
+      post admin_ai_credentials_path, params: {
+        ai_credential: { name: 'Voices', provider: 'openai_compatible', access_token: 'speech-token', purpose: 'speech',
+                         api_base: 'https://api.mistral.ai/v1', default_model: 'voxtral-mini-transcribe-realtime-3',
+                         included_in_quota: '1', audio_cost_per_hour_cents: '36' }
+      }
+      credential = Admin::AiCredential.find_by!(name: 'Voices')
+      create(:admin_ai_usage, ai_credential: credential, organisation: create(:organisation),
+                              provider: credential.provider, tokens_used: 0, cost_cents: 42, used_at: 1.day.ago)
+      cost = ApplicationController.helpers.format_price_cents(42)
+
+      get admin_ai_credentials_path
+      expect(Nokogiri::HTML(response.body).at_css('tbody tr [data-column="usage"]').text.squish).to eq(cost)
+
+      get panel_admin_ai_credential_path(credential), headers: { 'Turbo-Frame' => Admin::DirectoryHelper::DIRECTORY_FRAME }
+      panel = Nokogiri::HTML(response.body).text
+      expect(panel).to include(cost).and include(I18n.t('admin.ai_credentials.billing.audio', audio: 36))
+      expect(panel).not_to include(I18n.t('admin.ai_credentials.panel.unused'))
+    end
+
+    it 'refuses speech recognition at an address it cannot speak to, and says so' do
+      log_in_admin
+
+      post admin_ai_credentials_path, params: {
+        ai_credential: { name: 'Voices', provider: 'openai_compatible', access_token: 'speech-token', purpose: 'speech',
+                         api_base: 'https://llm.example.com/v1', default_model: 'some-model', audio_cost_per_hour_cents: '36' }
+      }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(AiCredential.find_by(name: 'Voices')).to be_nil
+      expect(CGI.unescapeHTML(response.body)).to include(AiCredential.new.errors.generate_message(:purpose, :speech_service_unknown))
     end
   end
 

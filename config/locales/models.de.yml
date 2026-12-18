@@ -302,11 +302,13 @@ de:
               not_implemented: "ist noch nicht angebunden und kann nicht ausgewählt werden"
             purpose:
               embeddings_not_supported: "umfasst Embeddings, die dieser Provider nicht unterstützt"
+              speech_service_unknown: "„Spracherkennung“ geht nur mit einem Dienst, den Lalabase live ansprechen kann: Provider OpenAI, oder OpenAI-kompatibel mit dem Endpunkt https://api.mistral.ai/v1"
             company_domicile:
               supported_domicile: "muss „EU“ oder „außerhalb der EU“ sein"
             active:
               one_active_per_provider: "Es kann nur ein Standard-Credential pro Provider geben"
               provider_not_implemented: "kann nur für tatsächlich angebundene Provider gesetzt werden"
+              speech_is_no_default: "geht nicht für einen Zugang zur Spracherkennung: Der Standard eines Providers bedient den Chat"
           cannot_delete_last_active: "Kann nicht gelöscht werden: Dies ist das Standard-Credential für %{provider}"
           cannot_delete_referenced_by_package: "Kann nicht gelöscht werden: Wird von diesen KI-Paketen verwendet — %{packages}"
           cannot_disable_referenced_by_package: "Kann nicht deaktiviert werden: Wird von diesen KI-Paketen verwendet — %{packages}"

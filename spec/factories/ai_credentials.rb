@@ -9,6 +9,7 @@
 #  active                      :boolean          default(FALSE)
 #  additional_config           :json
 #  api_base                    :string
+#  audio_cost_per_hour_cents   :integer
 #  company_domicile            :string
 #  default_model               :string
 #  description                 :text
@@ -79,6 +80,23 @@ FactoryBot.define do
       purpose { 'embedding' }
       input_cost_per_1m_cents { nil }
       output_cost_per_1m_cents { nil }
+    end
+
+    # Live speech recognition (the microphone button), at the one service of the
+    # openai_compatible rail the code speaks to.
+    trait :speech do
+      provider { 'openai_compatible' }
+      api_base { 'https://api.mistral.ai/v1' }
+      default_model { 'voxtral-mini-transcribe-realtime-3' }
+      access_token { 'speech-token-1234567890' }
+      display_name { 'Mistral (EU)' }
+      region { 'eu' }
+      company_domicile { 'eu' }
+      purpose { 'speech' }
+      input_cost_per_1m_cents { nil }
+      output_cost_per_1m_cents { nil }
+      embedding_cost_per_1m_cents { nil }
+      audio_cost_per_hour_cents { 36 }
     end
 
     trait :disabled do

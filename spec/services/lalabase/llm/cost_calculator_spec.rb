@@ -68,6 +68,21 @@ RSpec.describe Lalabase::Llm::CostCalculator do
     end
   end
 
+  describe '.speech_cents' do
+    let(:credential) { build(:ai_credential, :speech, audio_cost_per_hour_cents: 36) }
+
+    it 'computes from the price of an hour, to the part of a cent' do
+      expect(described_class.speech_cents(credential: credential, seconds: 3600)).to eq(BigDecimal('36'))
+      expect(described_class.speech_cents(credential: credential, seconds: 12.5)).to eq(BigDecimal('0.125'))
+    end
+
+    it 'is 0 without a credential, a price or any audio' do
+      expect(described_class.speech_cents(credential: nil, seconds: 60)).to eq(0)
+      expect(described_class.speech_cents(credential: build(:ai_credential, audio_cost_per_hour_cents: nil), seconds: 60)).to eq(0)
+      expect(described_class.speech_cents(credential: credential, seconds: 0)).to eq(0)
+    end
+  end
+
   describe '.billing_credential' do
     let!(:system_credential) { create(:ai_credential, :active, provider: 'openai') }
 

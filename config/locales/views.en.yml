@@ -373,6 +373,8 @@ en:
           purpose_chat: Chat
           purpose_embedding: Embeddings
           purpose_both: Chat + embeddings
+          purpose_speech: Speech recognition (live)
+          purpose_help: "\"Speech recognition\" serves the microphone button of every organisation without its own key. It needs no default; the oldest enabled credential is used. For an organisation on an AI package it is used only where region, company seat and contract terms keep what the package promises."
           label_api_base: Endpoint URL (api_base)
           placeholder_api_base: https://endpoint.example/v1
           api_base_help: Preferred OpenAI-compatible endpoint. Supersedes the older endpoint-URL field above (kept only as a fallback).
@@ -385,11 +387,12 @@ en:
           company_domicile_help: The second axis next to the region — it says where the company is based, not where the server stands. Together they derive an AI package's jurisdiction.
           label_included_in_quota: Counts against quota
           included_in_quota_help: A system credential whose usage we bill — prices are then required.
-          section_pricing: Prices (cents per 1M tokens)
+          section_pricing: Prices (cents per 1M tokens, audio per hour)
           pricing_help: Basis for the actual-cost calculation; required > 0 for quota-metered credentials.
           label_input_cost: Input (cents/1M)
           label_output_cost: Output (cents/1M)
           label_embedding_cost: Embedding (cents/1M)
+          label_audio_cost: Audio (cents/hour)
         show:
           stat_last_usage: Last usage
           stat_never: Never
@@ -966,6 +969,36 @@ en:
         it: Italian
         nl: Dutch
         pl: Polish
+    dictation:
+      button: Dictate
+      stop: Stop dictating
+      consent:
+        text: "What you say goes live to %{provider} and comes back as text in this field. Lalabase does not store the recording."
+        start: Start
+        cancel: Cancel
+      connecting: "Waiting for the microphone …"
+      recording: "Speak now. It goes live to %{provider}."
+      finishing: "The last words are on their way …"
+      unavailable:
+        intro: "This button writes down what you say. It only works with a speech recognition for this organisation."
+        link: To the AI area
+      endings:
+        unavailable: Dictation is not possible here right now. Reload the page, and the button will say why.
+        quota_exceeded: The AI quota of this organisation is used up for this month.
+        recipient_changed: The speech recognition of this organisation has changed. Reload the page before you dictate.
+        busy: Too many dictations are running right now. Try again in a moment.
+        max_duration: "A dictation ends after %{minutes} minutes. Click the microphone again to go on."
+        silence: No word came for a while, so the dictation has ended.
+        no_audio: Nothing more came from the microphone, so the dictation has ended.
+        rejected: The provider of the speech recognition refused the access. Please tell an administrator.
+        failed: The connection to the speech recognition broke off. What is already in the field stays.
+        offline: The connection to the server broke off. What is already in the field stays.
+        microphone_denied: The browser may not use the microphone. Allow it for this page in the settings of your browser.
+        microphone_missing: No microphone was found.
+        microphone_failed: The microphone could not be opened. Another program may be using it.
+        insecure: "The microphone only works over an encrypted address (https)."
+        unsupported: This browser cannot dictate.
+        missing_organisation: Choose the organisation first to dictate.
     contextual_help:
       label: Help for this area
       drawer_title: Help

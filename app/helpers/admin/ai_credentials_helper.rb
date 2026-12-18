@@ -62,7 +62,7 @@ module Admin
         region: directory_cell(credential.region.presence || '–'),
         packages: directory_cell(ai_credential_package_names(references).presence || '–'),
         billing: directory_cell([ai_credential_billing(credential), *ai_credential_prices(credential)].join(' · ')),
-        usage: directory_cell(ai_credential_usage(usage) || '–', sort: usage[:tokens]),
+        usage: directory_cell(ai_credential_usage(usage) || ai_credential_cost(usage) || '–', sort: usage[:tokens]),
         status: directory_cell(ai_credential_status(credential), tone: (:attention unless credential.enabled?))
       }
     end
@@ -79,18 +79,24 @@ module Admin
       t(credential.included_in_quota? ? 'admin.ai_credentials.billing.metered' : 'admin.ai_credentials.billing.unmetered')
     end
 
-    # What a million tokens cost; a credential outside the quota has no price.
+    # What a million tokens cost, or an hour of audio; a credential outside the quota has no price.
     def ai_credential_prices(credential)
       return [] unless credential.included_in_quota?
 
       [
         [AiCredentialPricing::CHAT_PURPOSES, :chat, { in: credential.input_cost_per_1m_cents, out: credential.output_cost_per_1m_cents }],
-        [AiCredentialPricing::EMBEDDING_PURPOSES, :embedding, { emb: credential.embedding_cost_per_1m_cents }]
+        [AiCredentialPricing::EMBEDDING_PURPOSES, :embedding, { emb: credential.embedding_cost_per_1m_cents }],
+        [AiCredentialPricing::SPEECH_PURPOSES, :audio, { audio: credential.audio_cost_per_hour_cents }]
       ].filter_map { |purposes, key, prices| t("admin.ai_credentials.billing.#{key}", **prices) if purposes.include?(credential.purpose) }
     end
 
     def ai_credential_usage(usage)
       t('admin.ai_credentials.directory.tokens', count: usage[:tokens], number: number_with_delimiter(usage[:tokens])) if usage[:tokens].positive?
+    end
+
+    # Speech recognition is booked with a cost and without tokens.
+    def ai_credential_cost(usage)
+      format_price_cents(usage[:cost_cents]) if usage[:cost_cents].to_f.positive?
     end
 
     # What the panel names, beside the packages.
@@ -113,12 +119,12 @@ module Admin
     end
 
     def ai_credential_costs(credential, usage)
-      cost = usage[:cost_cents]
+      cost = ai_credential_cost(usage)
       {
         ai_credential_column_label(:billing) => ai_credential_billing(credential),
         t('admin.ai_credentials.panel.prices') => safe_join(ai_credential_prices(credential), tag.br),
-        ai_credential_column_label(:usage) => ai_credential_usage(usage) || t('admin.ai_credentials.panel.unused'),
-        t('admin.ai_credentials.panel.costs') => (format_price_cents(cost) if cost.to_f.positive?)
+        ai_credential_column_label(:usage) => ai_credential_usage(usage) || (t('admin.ai_credentials.panel.unused') unless cost),
+        t('admin.ai_credentials.panel.costs') => cost
       }
     end
 

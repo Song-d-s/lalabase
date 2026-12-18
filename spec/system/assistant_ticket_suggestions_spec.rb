@@ -34,6 +34,8 @@ RSpec.describe 'Meeting ticket suggestions in the assistant', type: :system do
         field.click
         expect(page).to have_css('textarea:focus')
         field.send_keys(:tab)
+        # The microphone stands between the field and "send".
+        find('button[data-neo-dictation-target="button"]:focus').send_keys(:tab)
         send_button = find('button[aria-label="Senden"]')
         expect(page).to have_css('button[aria-label="Senden"]:focus')
         expect(send_button.evaluate_script('this.getBoundingClientRect().bottom')).to be <= 460

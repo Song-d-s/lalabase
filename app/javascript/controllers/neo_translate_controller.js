@@ -84,6 +84,8 @@ export default class extends Controller {
     if (this.busy) return
 
     this.closeMenu()
+    await this.fieldAtRest()
+    if (this.busy) return
     const { kind, source } = await this.currentSource()
     // The part of the organisation chosen is on its way: nothing is sent and
     // nothing is said, the button is off until the line names the provider.
@@ -113,6 +115,13 @@ export default class extends Controller {
     this.write(answer.text)
     this.draft = afterTranslation(sent, answer.text, language)
     this.showRest()
+  }
+
+  // Whoever is still writing into the field (the microphone button) says until when.
+  fieldAtRest() {
+    const wait = []
+    this.dispatch("before", { detail: { wait } })
+    return Promise.all(wait)
   }
 
   // A language of the list: it is the button's language from now on, and what

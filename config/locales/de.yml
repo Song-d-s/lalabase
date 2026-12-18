@@ -2547,6 +2547,10 @@ de:
         provider_incapable: "%{provider} kann diese Funktion nicht bereitstellen — für die semantische Suche und die Indexierung ist ein Anbieter mit Embedding-Unterstützung nötig."
         pinned_elsewhere: "Diese Funktion ist technisch an %{provider} gebunden und steht daher nicht zur Verfügung — diese Organisation nutzt %{current} als KI-Anbieter."
         unsupported_provider: "Der eingetragene Anbieter %{provider} wird nicht mehr unterstützt. Bitte in den KI-Einstellungen einen aktuellen Anbieter wählen."
+        speech_not_set_up: "Auf dieser Instanz ist keine Spracherkennung eingerichtet. Das kann der Betreiber tun; mit einem eigenen Schlüssel der Organisation bei OpenAI oder Mistral geht es auch ohne ihn."
+        own_key_without_speech: "Diese Organisation nutzt für die KI einen eigenen Schlüssel (%{provider}). Dort gibt es keine Spracherkennung, die live mitschreibt; OpenAI und Mistral bieten eine."
+        speech_outside_package: "Das KI-Paket dieser Organisation sagt zu, wohin ihre Daten gehen. Die Spracherkennung dieser Instanz hält diese Zusage nicht ein und bleibt deshalb aus."
+        speech_outside_choice: "Die KI dieser Organisation läuft bei einem Anbieter, der in der EU sitzt oder dort verarbeitet. Die Spracherkennung dieser Instanz tut das nicht und bleibt deshalb aus."
       # Funktions-Namen je Registry-Eintrag (Muster: actions unten). Ein Guard-Spec
       # erzwingt DE UND EN für jeden Eintrag — Lalabase::Llm::FeatureRegistry.
       features:
@@ -2564,6 +2568,7 @@ de:
         repository_indexing: Repository-Indexierung
         glossary_extraction: Glossar-Vorschläge
         draft_translation: Übersetzung
+        dictation: Diktieren
       # Kontingent-Aktions-Labels (ai_usages.action). Guard-Spec erzwingt DE UND EN
       # für jede Registry-Aktion — Lalabase::Llm::ActionRegistry.
       actions:
@@ -2578,6 +2583,7 @@ de:
         ticket_suggestions: Ticket-Vorschläge
         glossary_extraction: Glossar-Vorschläge
         translation: Übersetzung
+        dictation: Diktat
       # Kontingent-UI (Verbrauchsbalken, Banner, Historie) — geteilte Partials
       # shared/ai/*, verwendet von Org-KI-Einstellungen UND Admin-Backend.
       quota:

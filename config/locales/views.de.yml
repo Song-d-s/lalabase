@@ -374,6 +374,8 @@ de:
           purpose_chat: Chat
           purpose_embedding: Embeddings
           purpose_both: Chat + Embeddings
+          purpose_speech: Spracherkennung (live)
+          purpose_help: "„Spracherkennung“ bedient den Mikrofon-Knopf aller Organisationen ohne eigenen Schlüssel. Es braucht keinen Standard; der älteste aktivierte Zugang gilt. Für eine Organisation auf einem KI-Paket gilt er nur, wenn Region, Firmensitz und Vertragsangaben halten, was das Paket zusagt."
           label_api_base: Endpunkt-URL (api_base)
           placeholder_api_base: https://endpoint.example/v1
           api_base_help: Bevorzugter OpenAI-kompatibler Endpunkt. Ersetzt das ältere Endpunkt-URL-Feld oben (nur noch Fallback).
@@ -386,11 +388,12 @@ de:
           company_domicile_help: Zweite Achse neben der Region — sie sagt, wo das Unternehmen sitzt, nicht wo der Server steht. Beide zusammen leiten den Rechtsraum eines KI-Pakets ab.
           label_included_in_quota: Zählt aufs Kontingent
           included_in_quota_help: System-Credential, dessen Nutzung wir abrechnen — dann sind Preise Pflicht.
-          section_pricing: Preise (Cent pro 1 Mio. Tokens)
+          section_pricing: Preise (Cent pro 1 Mio. Tokens, Audio pro Stunde)
           pricing_help: Basis der Ist-Kosten-Berechnung; für kontingent-pflichtige Credentials verpflichtend > 0.
           label_input_cost: Input (Cent/1M)
           label_output_cost: Output (Cent/1M)
           label_embedding_cost: Embedding (Cent/1M)
+          label_audio_cost: Audio (Cent/Stunde)
         show:
           stat_last_usage: Letzte Nutzung
           stat_never: Nie
@@ -968,6 +971,36 @@ de:
         it: Italienisch
         nl: Niederländisch
         pl: Polnisch
+    dictation:
+      button: Diktieren
+      stop: Diktat beenden
+      consent:
+        text: "Was du sprichst, geht live an %{provider} und kommt als Text in dieses Feld zurück. Lalabase speichert die Aufnahme nicht."
+        start: Loslegen
+        cancel: Abbrechen
+      connecting: "Warte auf das Mikrofon …"
+      recording: "Sprich jetzt. Es geht live an %{provider}."
+      finishing: "Die letzten Wörter kommen noch …"
+      unavailable:
+        intro: "Dieser Knopf schreibt mit, was du sprichst. Das funktioniert nur mit einer Spracherkennung für diese Organisation."
+        link: Zum KI-Bereich
+      endings:
+        unavailable: Diktieren ist hier gerade nicht möglich. Lade die Seite neu, dann steht am Knopf, warum.
+        quota_exceeded: Das KI-Kontingent dieser Organisation ist für diesen Monat aufgebraucht.
+        recipient_changed: Die Spracherkennung dieser Organisation wurde geändert. Lade die Seite neu, bevor du diktierst.
+        busy: Es laufen gerade zu viele Diktate. Versuche es gleich noch einmal.
+        max_duration: "Ein Diktat endet nach %{minutes} Minuten. Klicke noch einmal auf das Mikrofon, um weiterzusprechen."
+        silence: Es kam eine Weile kein Wort, deshalb ist das Diktat beendet.
+        no_audio: Vom Mikrofon kam nichts mehr, deshalb ist das Diktat beendet.
+        rejected: Der Anbieter der Spracherkennung hat den Zugang abgelehnt. Sag bitte einem Administrator Bescheid.
+        failed: Die Verbindung zur Spracherkennung ist abgebrochen. Was schon im Feld steht, bleibt.
+        offline: Die Verbindung zum Server ist abgebrochen. Was schon im Feld steht, bleibt.
+        microphone_denied: Der Browser darf das Mikrofon nicht benutzen. Erlaube es für diese Seite in den Einstellungen des Browsers.
+        microphone_missing: Es wurde kein Mikrofon gefunden.
+        microphone_failed: Das Mikrofon ließ sich nicht öffnen. Vielleicht benutzt es gerade ein anderes Programm.
+        insecure: "Das Mikrofon funktioniert nur über eine verschlüsselte Adresse (https)."
+        unsupported: Dieser Browser kann nicht diktieren.
+        missing_organisation: Zum Diktieren zuerst die Organisation wählen.
     contextual_help:
       label: Hilfe zu diesem Bereich
       drawer_title: Hilfe

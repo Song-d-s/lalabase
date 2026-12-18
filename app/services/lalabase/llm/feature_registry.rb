@@ -39,14 +39,21 @@ module Lalabase
       # every search silently returns zero hits (plan §7.1, real incident 2026-07-30).
       # An entry therefore declares a SET of lanes, and the reason for a "no" always
       # names the lane it came from.
-      LANES = %i[chat embedding].freeze
+      #
+      # `speech` is live speech recognition (the microphone button). It is a lane and
+      # not a chat feature because nothing of the chat's routing answers for it: no
+      # provider class, another protocol, a credential of its own
+      # (Factory#speech_access).
+      LANES = %i[chat embedding speech].freeze
 
-      # The five reasons, derived from states that actually exist (plan E4). Quota is
+      # The reasons, derived from states that actually exist (plan E4): five of the
+      # chat and embedding lanes, four of the speech lane. Quota is
       # deliberately NOT among them: it is dynamic, it has its own UI (AiQuotaHelper +
       # shared/ai/*), and folding it in here would make the button disappear where the
       # right UX is "button plus quota banner".
       REASONS = %i[ai_disabled no_credential provider_incapable pinned_elsewhere
-                   unsupported_provider].freeze
+                   unsupported_provider
+                   speech_not_set_up own_key_without_speech speech_outside_package speech_outside_choice].freeze
 
       Feature = Struct.new(:key, :lanes, :pin, :pin_reason, :action, :seam, :utility, keyword_init: true) do
         def pinned?
@@ -116,8 +123,8 @@ module Lalabase
                     action: action, seam: seam, utility: utility).tap { |feature| validate_entry!(feature) }
       end
 
-      # The 14 entries: the 12 of plan §E2, since K5b the glossary extraction and,
-      # at the end, the translation of a draft. `action:` REFERENCES the ActionRegistry constant
+      # The 15 entries: the 12 of plan §E2, since K5b the glossary extraction, the
+      # translation of a draft and, at the end, dictation. `action:` REFERENCES the ActionRegistry constant
       # rather than repeating its string, so a renamed action breaks loudly here
       # instead of quietly mis-attributing metering (plan §7.7).
       #
@@ -222,7 +229,12 @@ module Lalabase
         # the button is pressed while somebody waits, so the faster rung is also
         # the better one.
         build_feature(key: :draft_translation, lanes: %i[chat], utility: true,
-                      action: ActionRegistry::TRANSLATION, seam: 'Translations::Draft')
+                      action: ActionRegistry::TRANSLATION, seam: 'Translations::Draft'),
+        # The microphone button of a field somebody writes in: their voice goes to a
+        # live speech recognition and comes back as words while they speak. The only
+        # row of the speech lane, and never utility: that lane has no rungs.
+        build_feature(key: :dictation, lanes: %i[speech],
+                      action: ActionRegistry::DICTATION, seam: 'Dictations::Session')
       ].freeze
 
       BY_KEY = FEATURES.index_by(&:key).freeze
@@ -377,9 +389,22 @@ module Lalabase
       # @return [Array(Symbol, String), nil] [reason, provider] on failure, nil when
       #   the lane is usable.
       def lane_failure(lane, feature, organisation)
-        lane == :embedding ? embedding_failure(organisation) : chat_failure(feature, organisation)
+        case lane
+        when :embedding then embedding_failure(organisation)
+        when :speech then speech_failure(organisation)
+        else chat_failure(feature, organisation)
+        end
       end
       private_class_method :lane_failure
+
+      # Nothing is derived here: the Factory resolves the lane once and names the
+      # reason with it, so this gate cannot answer for another credential than the
+      # one a dictation runs on.
+      def speech_failure(organisation)
+        access = Factory.speech_access(organisation)
+        [access.refusal, access.provider_name] if access.refusal
+      end
+      private_class_method :speech_failure
 
       def chat_failure(feature, organisation)
         # The RUNG travels with the question (P3): a utility feature routes on the
@@ -441,6 +466,7 @@ module Lalabase
       def lane_provider(lane, feature, organisation)
         return feature.pin if lane == :chat && feature.pinned?
         return Factory.chat_provider_name(organisation, utility: feature.utility?) if lane == :chat
+        return Factory.speech_access(organisation).provider_name if lane == :speech
 
         Factory.embedding_provider_name(organisation)
       end

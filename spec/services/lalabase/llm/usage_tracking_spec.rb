@@ -157,6 +157,40 @@ RSpec.describe Lalabase::Llm::UsageTracking do
     end
   end
 
+  describe '.record_speech' do
+    let(:org) { create(:organisation, ai_enabled: true) }
+    let(:user) { create(:user) }
+
+    def book(seconds)
+      described_class.record_speech(organisation: org, route: Lalabase::Llm::Factory.for_feature(:dictation, org),
+                                    seconds: seconds, action: 'dictation', user: user)
+    end
+
+    it 'books one row by the length of the audio, on the credential that listened' do
+      credential = create(:ai_credential, :speech, audio_cost_per_hour_cents: 36)
+
+      usage = book(90.04)
+
+      expect(usage).to have_attributes(credits_used: 2, tokens_used: 0, action: 'dictation', user: user, ai_credential: credential,
+                                       provider: 'openai_compatible')
+      expect(usage.cost_cents).to be_within(0.001).of(0.9004)
+      expect(usage.metadata).to include('method' => 'dictation', 'audio_seconds' => 90.0)
+    end
+
+    it 'books the credits and no cost on the key of the organisation' do
+      org.update!(ai_provider: 'openai', ai_access_token: 'sk-own-key')
+
+      expect(book(30)).to have_attributes(credits_used: 1, cost_cents: 0, ai_credential: nil, provider: 'openai')
+    end
+
+    it 'never raises: a lost row is no lost dictation' do
+      create(:ai_credential, :speech)
+      allow(AiUsage).to receive(:create!).and_raise(ActiveRecord::StatementInvalid)
+
+      expect(book(30)).to be_nil
+    end
+  end
+
   describe 'attribution: routing key in the provider column, effective name in metadata' do
     it 'keeps aggregation-by-routing-key working while recording the display name' do
       credential = create(:ai_credential, :active, provider: 'openai_compatible',

@@ -12,6 +12,8 @@ module Lalabase
     #   :credits    — base price (flat actions) or price per started token block
     #   :per_tokens — nil for a flat action; N for a token-metered action
     #                 (credits = base * ceil(tokens / N), floored at 1 block)
+    #   :per_seconds — absent but for an action metered by the length of its audio:
+    #                 the same block rule, over seconds
     #
     # The i18n label lives under shared.ai.actions.<action> (DE + EN). A guard spec
     # (spec/services/lalabase/llm/action_registry_guard_spec.rb) pins that EVERY
@@ -35,6 +37,7 @@ module Lalabase
       TICKET_SUGGESTIONS    = 'ticket_suggestions'
       GLOSSARY_EXTRACTION   = 'glossary_extraction'
       TRANSLATION           = 'translation'
+      DICTATION             = 'dictation'
 
       ACTIONS = {
         CHAT_MESSAGE => { credits: 2, per_tokens: nil },
@@ -67,7 +70,12 @@ module Lalabase
         # out. The input is capped at Translations::Draft::MAX_CHARS, far below a
         # transcript or a thread, and it runs on the cheapest rung, so half the
         # flat price of the summaries.
-        TRANSLATION => { credits: 1, per_tokens: nil }
+        TRANSLATION => { credits: 1, per_tokens: nil },
+        # The microphone button (Dictations::Session): live speech recognition is
+        # billed by the length of the audio and has no tokens, so it is metered per
+        # started minute. A message is a few sentences, so most cost one credit, the
+        # price of a translation.
+        DICTATION => { credits: 1, per_tokens: nil, per_seconds: 60 }
       }.freeze
 
       LABEL_SCOPE = 'shared.ai.actions'
@@ -87,15 +95,21 @@ module Lalabase
       # - token action → base * units, units = at least 1 per started `per_tokens`
       #   block: [ceil(tokens / per_tokens), 1].max. So a run with any tokens — even
       #   a handful — books >= 1 credit; NO call can ever cost 0 (decision 7A, test 10).
-      def credits_for(action, tokens: 0)
+      # - audio action → the same rule over seconds.
+      def credits_for(action, tokens: 0, seconds: 0)
         cfg = ACTIONS.fetch(action.to_s) do
           raise UnknownActionError, "Unknown AI action: #{action.inspect}"
         end
+        return cfg[:credits] * started_blocks(seconds, cfg[:per_seconds]) if cfg[:per_seconds]
         return cfg[:credits] if cfg[:per_tokens].nil?
 
-        units = [(tokens.to_i.to_f / cfg[:per_tokens]).ceil, 1].max
-        units * cfg[:credits]
+        cfg[:credits] * started_blocks(tokens.to_i, cfg[:per_tokens])
       end
+
+      def started_blocks(amount, block)
+        [(amount.to_f / block).ceil, 1].max
+      end
+      private_class_method :started_blocks
 
       # Localised, human-readable action label for the usage history.
       def label(action, locale: I18n.locale)

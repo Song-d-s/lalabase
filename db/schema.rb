@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_12_220000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_17_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -200,6 +200,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_220000) do
     t.integer "output_cost_per_1m_cents"
     t.integer "embedding_cost_per_1m_cents"
     t.string "company_domicile"
+    t.integer "audio_cost_per_hour_cents"
     t.index ["active"], name: "index_ai_credentials_on_active"
     t.index ["enabled"], name: "index_ai_credentials_on_enabled"
     t.index ["provider", "active"], name: "index_ai_credentials_on_provider_and_active", unique: true, where: "(active = true)"

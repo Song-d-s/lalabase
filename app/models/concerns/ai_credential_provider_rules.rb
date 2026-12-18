@@ -47,6 +47,8 @@ module AiCredentialProviderRules
     validate :provider_must_be_implemented, if: :provider_selection_changing?
     validate :purpose_must_match_provider_capability, if: :purpose_selection_changing?
     validate :activation_requires_implemented_provider, if: :activating?
+    validate :speech_credential_must_reach_a_known_service, if: :speech?
+    validate :speech_credential_is_no_provider_default, if: :speech?
     validate :google_token_must_be_service_account_json, if: :google_token_selection_changing?
     # E12 (plan §3.3): the company-seat axis of the jurisdiction derivation.
     # allow_BLANK, not allow_nil — the admin select carries an empty option and
@@ -106,13 +108,19 @@ module AiCredentialProviderRules
   # Does this credential's PURPOSE cover the given lane? The vocabulary itself lives
   # in AiCredentialPricing — this is the lane-shaped question asked of it, so no
   # caller has to know which constant answers for which lane.
-  # @param lane [Symbol] :chat or :embedding
+  # @param lane [Symbol] :chat, :embedding or :speech
   def serves_lane?(lane)
     case lane
     when :chat      then AiCredentialPricing::CHAT_PURPOSES.include?(purpose)
     when :embedding then AiCredentialPricing::EMBEDDING_PURPOSES.include?(purpose)
+    when :speech    then speech?
     else raise ArgumentError, "Unknown lane #{lane.inspect}"
     end
+  end
+
+  # A credential for live speech recognition (the microphone button).
+  def speech?
+    AiCredentialPricing::SPEECH_PURPOSES.include?(purpose)
   end
 
   # openai_compatible has no vendor default to fall back on — without an endpoint the
@@ -130,7 +138,14 @@ module AiCredentialProviderRules
   # network call, and nothing org-dependent (the model precedence stays with the
   # caller, because it reads org columns this object cannot see).
   def usable_for?(lane)
-    enabled? && serves_lane?(lane) && endpoint_resolvable?
+    enabled? && serves_lane?(lane) && endpoint_resolvable? && (lane != :speech || speech_service.present?)
+  end
+
+  # The live speech recognition behind this credential, nil when this code speaks
+  # to none there. The validation below refuses to store such a row; a service
+  # that leaves the list leaves its rows behind.
+  def speech_service
+    Lalabase::Speech::Protocols.for(provider: provider, api_base: effective_api_base)
   end
 
   # Is the data residency of this credential STATED anywhere? The answer lives
@@ -183,6 +198,23 @@ module AiCredentialProviderRules
     return if implemented_provider?
 
     errors.add(:active, :provider_not_implemented)
+  end
+
+  # Live speech recognition has no common protocol: an endpoint that answers like
+  # OpenAI's chat says nothing about it. Only a service this code speaks to can
+  # be stored, so a wrong address is refused in the form and not by a microphone
+  # that never writes a word (Lalabase::Speech::Protocols).
+  def speech_credential_must_reach_a_known_service
+    return if speech_service
+
+    errors.add(:purpose, :speech_service_unknown)
+  end
+
+  # `active` is the default of a PROVIDER, one per provider, and the chat of every
+  # organisation without a package resolves to it. A speech credential there would
+  # take the place of the chat credential.
+  def speech_credential_is_no_provider_default
+    errors.add(:active, :speech_is_no_default) if active?
   end
 
   def google_token_selection_changing?

@@ -33,7 +33,7 @@ module Neo
       # into yet. focus:border-ink keeps the focus visible without moving the
       # field: the translate pair shifted every element below it by two pixels
       # each time the cursor landed.
-      MESSAGE_FIELD_CLASSES = 'mt-1 block w-full px-4 py-2.5 pr-12 bg-surface-raised border border-cream-400 ' \
+      MESSAGE_FIELD_CLASSES = 'mt-1 block w-full px-4 py-2.5 pr-20 bg-surface-raised border border-cream-400 ' \
                               'rounded-2xl resize-none overflow-hidden placeholder-gray-400 focus:outline-none ' \
                               'focus:border-ink focus:ring-0 transition-colors'
 
@@ -76,7 +76,7 @@ module Neo
 
       def form_options
         base = { data: {
-          controller: 'neo-chat-composer meeting-analysis-composer assistant-suggestion-composer',
+          controller: 'neo-chat-composer neo-dictation meeting-analysis-composer assistant-suggestion-composer',
           assistant_suggestion_composer_url_value: helpers.organisation_assistant_ticket_suggestion_meetings_path(@current_organisation),
           assistant_suggestion_composer_prompt_value: t('assistant_suggestions.prompt'),
           assistant_suggestion_composer_choose_value: t('assistant_suggestions.choose'),
@@ -120,7 +120,7 @@ module Neo
           rows: 1,
           placeholder: t('views.organisations.chats.composer.placeholder'),
           aria: { label: t('views.organisations.chats.composer.message_label') },
-          data: { neo_chat_composer_target: 'field',
+          data: { neo_chat_composer_target: 'field', neo_dictation_target: 'field',
                   action: 'keydown->neo-chat-composer#submitOnEnter input->neo-chat-composer#autogrow' },
           class: MESSAGE_FIELD_CLASSES
         }

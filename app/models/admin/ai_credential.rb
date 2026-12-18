@@ -20,6 +20,7 @@
 #  active                      :boolean          default(FALSE)
 #  additional_config           :json
 #  api_base                    :string
+#  audio_cost_per_hour_cents   :integer
 #  company_domicile            :string
 #  default_model               :string
 #  description                 :text

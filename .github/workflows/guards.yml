@@ -1002,6 +1002,14 @@ jobs:
           spec/services/conversations/locate_spec.rb
           spec/services/conversations/last_messages_spec.rb
           spec/channels/conversations/live_channel_spec.rb
+          spec/channels/application_cable/connection_messages_spec.rb
+          spec/channels/dictation_channel_spec.rb
+          spec/services/dictations/incoming_audio_spec.rb
+          spec/services/dictations/session_spec.rb
+          spec/services/dictations/slots_spec.rb
+          spec/services/lalabase/llm/factory_speech_spec.rb
+          spec/services/lalabase/speech/protocols_spec.rb
+          spec/models/ai_package_admits_spec.rb
           spec/requests/conversation_invitation_throttle_spec.rb
           spec/requests/conversation_live_throttle_spec.rb
           spec/requests/conversation_list_live_spec.rb
@@ -1039,6 +1047,7 @@ jobs:
           spec/services/translations/draft_spec.rb
           spec/requests/organisations/translations_spec.rb
           spec/system/conversation_translate_spec.rb
+          spec/system/dictation_spec.rb
           spec/services/translations/foreign_text_spec.rb
           spec/services/conversations/post_translation_spec.rb
           spec/requests/organisations/conversation_post_translations_spec.rb

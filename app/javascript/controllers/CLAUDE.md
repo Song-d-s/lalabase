@@ -197,6 +197,19 @@ Conventions:
   (Enter sends in the reply field). The script holds no text: the line carries the page's sentences.
   The language chosen last is kept in `localStorage`. Browser guard:
   `spec/system/conversation_translate_spec.rb`.
+* `neo_dictation` (2026-12-17): the microphone button of a field, mounted on the FORM beside the form's
+  own controllers. The course of a dictation is `lib/dictation/dictation.js` (pure, Node tests); beside it
+  `microphone.js` (the browser's microphone and the audio thread,
+  `worklets/dictation_capture.js`, loaded by its address and not pinned), `line.js` (the cable),
+  `audio.js` (rate, pieces), `text.js` (the spaces around the words), `field.js` (a textarea and Lexxy
+  behind one interface: `enter`, `insert`). It listens for `submit` in the CAPTURE phase, in front of
+  every other listener of the form: "send" ends the dictation and sends once the last words are
+  there. Another controller that reads the field waits the same way: it dispatches an event whose
+  `detail.wait` takes promises (`neo-translate:before`). ⚠️ The state is an attribute
+  (`data-state`), the signs of all states stand in the markup. ⚠️ Whatever takes the form away has to
+  close the microphone: `disconnect`, `pagehide`, a field or a source that goes. The yes to a
+  service is kept in `localStorage`. Browser guard: `spec/system/dictation_spec.rb` (a Chrome with
+  a microphone that beeps, driver `:selenium_chrome_headless_microphone`).
 * `conversation_translate` (2026-12-06): the icon button "Übersetzen" at a message somebody else
   wrote ("the link", as its target is called),
   mounted on the CONVERSATION beside `conversation-read` and `conversation-live` (the messages
