@@ -237,21 +237,23 @@ Important:
    key** — including `ChatResponseJob` (`:chat`), `Actors::CreateAiPost` (`:ask_ai_post`),
    `EmbeddingProcessingService` (`:content_indexing`), `Lalabase::QueryEmbedding`
    (`:semantic_search`) and the embedding half in `Indexer::JobSupport`
-   (`:repository_indexing, lane: :embedding`). The raw lanes remain with exactly two
-   callers: the connection test (`for_chat`, no feature) and
-   `OrganisationReindexer` (`for_embeddings`, must run when feature gates say
-   no).
-   * **`utility: true` on a registry row** (P3, `doc/ki_pakete_plan.md` §2.1):
-     Utility work uses the lowest tier of the same package. Two tiers may name
-     different providers. The six utility rows are `ticket_summary`, `document_summary`,
-     `meeting_participant_detection`, `meeting_ticket_suggestions`,
-     `repository_indexing` (chat only) and `draft_translation`. An own configuration
-     has one chat model for both kinds of work.
-     The tier travels as the `utility:` kwarg through `chat_provider_name` /
-     `curated_chat_credential` / `resolve_credentials` **and through
-     `has_valid_ai_configuration?`**: two tiers can use different providers,
-     so a gate without the kwarg evaluates a different row from the one the
-     request uses.
+   (`:repository_indexing, lane: :embedding`). Diagnostics and maintenance have separate
+   entry points. The connection
+   check uses `chat_probe`. `OrganisationReindexer` uses `for_embeddings`.
+   * **Only a chosen access may send chat.** `Factory.resolve_chat` supplies
+     the registry, recipient labels, probes and execution. A curated package
+     requires the selected tier key for ordinary work. Submit that key explicitly
+     when selecting a package. A broken reference or tier blocks its lane.
+     The tier model wins, followed only by the linked credential's `default_model`.
+     Check the credential's purpose, enabled state, endpoint and regional Vertex
+     configuration separately from the model. An active provider default grants
+     no chat access.
+   * **Utility work always uses the package's `fast` tier** regardless of
+     position or the regular selection. The six utility rows are `ticket_summary`,
+     `document_summary`, `meeting_participant_detection`, `meeting_ticket_suggestions`,
+     `repository_indexing` (chat only) and `draft_translation`. A missing `fast`
+     tier blocks only these tasks. A custom package or no package uses one
+     own access and one chosen model for both kinds of work.
      `:glossary_extraction` (K5b, 8 November 2026, seam `Glossary::Classifier`) is a chat row and
      deliberately NOT utility: distinguishing an organisation's specialist terms and names from ordinary words
      is the product itself here, so it runs on the organisation's own tier.
@@ -324,14 +326,21 @@ Important:
      **never without `with`**; a blanket stub answers for every key and blinds the
      file), `meeting_detect_participants_spec` (“feature key (R2)”),
      `ai_surface_gating_spec`, `user_preferences_spec`.
-4. The organisation's `ai_enabled` gate applies to EVERY LLM call — no call without opt-in.
-   **One deliberate exception, not an oversight:** `Llm::Factory.embedding_space_for(org)`
-   (embedding v2 PR 4b) resolves ONLY the vector-space triplet for a LOCAL database read
-   (`Embeddings::NearestNeighbors`) — no data egress, no API costs. Therefore, no
-   `ai_enabled` or quota gate: an exhausted quota must not disable search.
-   Pinned in `spec/services/lalabase/llm/factory_spec.rb`; `for_embeddings` (write path)
-   remains gated as before.
-4. **`space:` is a required kwarg** on `for_embeddings` and `embedding_space_for` (v2 PR 6a):
+4. **Tenant content requires opt-in.** Jobs resolve the current selection
+   inside the tenant at execution. Keep credentials out of queue arguments.
+   Availability is a rendering snapshot per instance and feature. Reload it
+   after writes. Before building a chat provider and before each request,
+   read the persisted assignment without the query cache. The provider guard
+   compares the effective access including key rotation, tier and model. A
+   change stops a stream, retry or tool follow-up before its next request.
+   Start a new operation to use a new selection. Keep the guard before OAuth
+   and again before the model request. Never hold a lock over network I/O.
+   A request already in flight cannot be recalled.
+   `Factory.embedding_space_for` resolves a local search identity without
+   sending data. `for_embeddings` remains gated. `speech_access` checks the
+   independent dictation permission, protocol and recipient even when chat
+   has no model. Preserve the package limits and own-key boundary for speech.
+   **`space:` is required** on `for_embeddings` and `embedding_space_for`.
    `:configured` = where NEW embeddings go, `:active` = which space serves search.
    Deliberately no default — either possible default would have a SILENT failure mode;
    `ArgumentError` does not. Reads (`QueryEmbedding`, `NearestNeighbors`,
@@ -350,7 +359,11 @@ Important:
    ONE `AiUsage` row is recorded per run, not per batch (`UsageTracking`).
    ⚠️ `Indexer::SymbolPersistence` still uses `embed_batch` and records NOTHING — known
    legacy debt, untouched by P4a.
-7. **`max_tokens` is the ANSWER budget** (since 2026-10-26). A model that reasons first
+7. **Model selection precedes token budgeting.** Chat, streaming and the
+   synthetic answer check require a configured chat model. A caller override
+   cannot supply a missing selection. Keep protocol and budget adaptations
+   on the selected model.
+   **`max_tokens` is the ANSWER budget** (since 2026-10-26). A model that reasons first
    gets a reserve added by the provider: `GoogleVertexProvider::THINKING_BUDGET`
    for Gemini 2.5 Flash and Pro (`thinkingConfig` + `maxOutputTokens`),
    `OpenAiProvider::REASONING_RESERVE` for GPT-5 and every later GPT generation and the o series
@@ -389,24 +402,25 @@ Important:
    operator's words are the operator's, and its key is not the admin's. The answer is
    booked nowhere, so the clicks count per person (Rack::Attack
    `ai_connection_checks/user`), and on an operator's access it is asked only while the
-   organisation may chat there (opted in, quota left; `ConnectionCheck#may_chat_on?`).
+   organisation may chat there (opted in, quota left; `ConnectionCheck#package_refusal`).
    A token mint Google never answered (`Provider::AuthTransportError`) is not a rejected key.
    Guard: "the request on the wire" in `anthropic_provider_spec.rb` reads the body the
    gem sends, not the hash handed to a double.
-10. **The model of an own access is chosen from a list** (2026-12-10). `Provider#chat_models`
-   names what a key can chat with (Anthropic and OpenAI ask the provider, Google is the
-   constant `CHAT_MODELS`, an endpoint of the customer lists what it lists, the base `nil`);
-   `.fallback_chat_model` is what the provider chats with while none is chosen.
-   `ModelCatalogue.call(organisation:)` is the ONE reader for the page "Eigene Konfiguration":
-   through `Factory.own_chat_probe` (gate-free, the own access also while a package governs;
-   a raw chat lane for the R5 guards: Guard A's allowlist and `EXCLUDED_CALLERS`, one call),
-   the list kept for an hour and a failure for a minute, under a key that holds a keyed digest
-   of the access and never the key. A provider that does not answer is a state
-   (`:unavailable`, or `:free_text` where there is no default), never an error of the page.
-   ⚠️ It decides nothing on a save: `Actors::SaveAiConfiguration` takes any model name (the
-   key is the organisation's own, and "Speichern und prüfen" asks with that model), and drops
-   the model when the provider changes and the write names none. ⚠️ A request or browser spec
-   never asks a provider: `spec/support/ai_model_listing.rb` (`stub_ai_model_list`).
+10. **Own access is set up in two steps.** Require the provider on save,
+    normalize it with `strip.downcase` and require the key again when its
+    provider or endpoint changes. Vertex requires a regional operator package.
+    Native keys can be saved before choosing a model. `ModelCatalogue` uses
+    `Factory.own_chat_probe` for the targeted model list, even while a package
+    governs chat. Preserve the stored choice on an empty or failed list.
+    Compatible endpoints also support free text. Never infer a model from
+    the list or a provider constant.
+    Only an explicit check may send a fixed synthetic prompt. A reachable
+    list, missing model, failure and successful answer have distinct results.
+    Own setup can be checked before activation. Package answers require
+    opt-in and quota on the linked credential. Saving an unused own access
+    must never test the active package. Admin credential checks are separate.
+    `:chat_wire` specs bypass the listing stub in `spec/support/ai_model_listing.rb`
+    and intercept the requests at HTTP, including OAuth.
 11. **The HTTP status of an answer has one table** (2026-12-12): `Provider::HTTP_STATUS_ERRORS`,
    read through `Provider#http_status_error` by every provider that reads a status itself.
    A 4xx is a refusal (`RequestRefusedError`: a model the key does not reach, a used-up

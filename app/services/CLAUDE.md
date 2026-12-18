@@ -239,7 +239,8 @@ Directory overview (selection):
   complete). Both connect to `Organisations::AiConfigurationsController` — the dedicated
   setup screen, no longer `AiSettingsController#update`, whose write route
   has been removed without replacement. ⚠️ Three non-obvious rules: columns distinguish
-  **absent = retain / empty = delete**; only `ai_access_token`
+  **absent = retain / empty = delete** for optional fields. Require an explicit provider
+  and preserve an existing model on a failed list. The key `ai_access_token`
   is retained even when empty (E2-A, the key is never sent back); changing the
   **provider or endpoint** requires reentering it, because a retained key plus
   a writable `ai_api_base` would otherwise expose it (reason:
@@ -984,10 +985,9 @@ Directory overview (selection):
   OR reassign space”.
 * `admin/` — read objects ONLY for the admin area. `acquisition_report` (where a customer came from,
   `doc/akquise_herkunft.md`) has lived in the engine since S3.2. `ai_routing_summary` answers “which AI
-  does this org use?” by asking `Lalabase::Llm::Factory` for the precedence **package rung > BYOK > system credential**
-  (`curated_chat_tier`) instead of recreating it — the old
-  display read `has_own_ai_credentials?` (“brought no token”) and thereby labelled every
-  package org “System credentials”, naming a credential it never touches.
+  does this org use?” from the selected package tier or a complete own access.
+  Use the public label and compatible host from `Lalabase::Llm::Factory`.
+  Show missing access when neither choice is usable.
   ⚠️ `Admin::Organisation` needs its `belongs_to :ai_package` for this: the factory asks
   `organisation.try(:ai_package)`, and without the association, **every** admin org answers
   “no package” — silently and plausibly.
