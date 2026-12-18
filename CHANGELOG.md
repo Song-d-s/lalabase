@@ -162,6 +162,15 @@ starts (`db:prepare lalabase:data_backfills`). Without Docker, run
   answers in the language of its chat. Texts that exist stay as they are.
 - A person who signs up without a name for the organisation gets one in the language of the
   form, "Organisation von ..." in German.
+- Before AI is switched on, the overview names where the organisation's content would go
+  under its current settings: one line each for chat and analyses, the helper tasks, search,
+  indexing and dictation, by the name the access was given and, for a compatible endpoint,
+  by its host. Nothing is sent to a provider to draw the list. The fixed sentence that named
+  OpenAI and Anthropic in the USA is gone.
+- The public demo switches its AI on only through a published package named by
+  `LALABASE_DEMO_AI_PACKAGE_ID`. Without one, or when the package is withdrawn or cannot
+  serve chat and search, the demo starts each night with AI, the assistant and the indexing
+  off.
 
 ### Fixed
 
@@ -206,6 +215,12 @@ starts (`db:prepare lalabase:data_backfills`). Without Docker, run
 - The form for an API token names the day the token ends by the period that was chosen.
   Before, the line stayed at 30 days.
 - Two kinds of notification mails showed internal ids below the text. They are gone.
+- A request to OpenAI or a compatible endpoint carries only the key and the organisation ID of
+  the access it was made for. An organisation ID set for the process
+  (`OPENAI_ORGANIZATION_ID`) went along with every request whose access named none, the
+  endpoints of other providers included. Requests to Anthropic no longer take an address or
+  headers from `ANTHROPIC_BASE_URL` and `ANTHROPIC_CUSTOM_HEADERS`, and a redirect to another
+  host is refused before the request would be sent there.
 
 ### Upgrade notes
 
@@ -225,6 +240,13 @@ starts (`db:prepare lalabase:data_backfills`). Without Docker, run
   outside it. An organisation with its own OpenAI or Mistral key is heard on that key. The button works over https only, and a reverse proxy must not forbid the
   microphone (`Permissions-Policy: microphone=()`). A dictation runs over the WebSocket of
   `/cable` and runs in the web process, in a thread of its own; a process takes 25 at once.
+- `OPENAI_ACCESS_TOKEN`, `OPENAI_ORGANIZATION_ID`, `ANTHROPIC_BASE_URL` and
+  `ANTHROPIC_CUSTOM_HEADERS` are no longer read. Set up the AI access in the admin area under
+  the AI credentials, with its organisation ID there where the account needs one. Check an
+  instance that sent its AI requests through a gateway named in one of these variables.
+- A public demo (`LALABASE_DEMO=1`) with AI needs `LALABASE_DEMO_AI_PACKAGE_ID`, the id of a
+  published package with a usable default tier and embedding access, in the environment of
+  the setup task and of the process that runs the nightly reset. Without it the demo has no AI.
 
 ## [2026.12.2] - 2026-12-12
 
