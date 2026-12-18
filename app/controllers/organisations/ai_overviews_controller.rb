@@ -27,6 +27,7 @@ module Organisations
 
     def show
       @package = current_package
+      @package = nil unless @package&.curated?
       @tier = @package&.tier_for(@organisation.ai_package_tier_key)
       # Cheap by construction (see Embeddings::SwitchProgress) and the one state the hub
       # exists for: a staged switch runs for minutes to hours, the admin has nothing to
@@ -41,15 +42,16 @@ module Organisations
       # question, and it is asked the way every surface asks it (doc/ai_feature_registry_plan.md
       # E3, guarded by feature_registry_guard_spec Guard C): through the registry, never
       # through Organisation's low-level predicates. Every registered feature, because the
-      # sentence says "keine KI-Funktion", not "kein Chat"; the operator's credential
-      # counts, so an organisation that has chosen nothing can still be served. The
+      # sentence is about all features, including independent dictation and search. The
       # sentence at the top says "nothing works" only on the second, never on the first.
-      @access_chosen = @package.present? || @organisation.ai_custom_access_configured?
       # The registry's resolution walks Factory.curated_package, i.e. organisation.ai_package,
       # and would load the package, its rungs and the rung's credential a second time
       # (measured: three queries). Handing the row already loaded above to the
       # association lets it judge the SAME object, rungs and credentials preloaded.
       @organisation.association(:ai_package).target = @package if @package
+      @chat_problem = ::Lalabase::Llm::Factory.chat_failure(@organisation, utility: false)&.first
+      @access_chosen = @chat_problem.nil?
+      @activation_ready = !@organisation.ai_enabled? && ::Lalabase::Llm::Factory.activation_ready?(@organisation)
       @ai_available = @organisation.ai_enabled? &&
                       ::Lalabase::Llm::FeatureRegistry.keys.any? { |key| @organisation.ai_available_for?(key).available? }
       @protocol_since = protocol_since

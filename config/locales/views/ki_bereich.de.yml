@@ -65,37 +65,23 @@ de:
         # daneben, aus demselben Grund: alles zu einer Unterseite an einer Stelle.
         configuration:
           title: "Eigene Konfiguration"
-          intro: >-
-            Hier hinterlegst du die Zugangsdaten deines eigenen KI-Anbieters und wählst das
-            Modell, auf dem die KI läuft. Beides gilt, solange kein KI-Paket gewählt ist.
-          current: "Hinterlegt: %{provider} · %{token}"
+          intro: "Hier richtest du deinen eigenen Zugang für den Chat und seine Hilfsaufgaben ein. Er gilt, solange kein Paket gewählt ist."
+          current: "Hinterlegt ist %{provider}."
+          unused: "Das Paket „%{package}“ bestimmt den Chat-Zugang. Die Modellliste unten gehört zum eigenen Zugang. „Speichern und prüfen“ speichert diesen Zugang, ohne ihn zu testen."
           current_model: "Modell: %{model}"
-          current_model_default: "Modell: %{model} (Standard)"
           check_never: "Dieser Zugang wurde noch nie geprüft."
           check_ok: "Zuletzt geprüft am %{date}, die Verbindung stand."
           check_failed: "Zuletzt geprüft am %{date}, die Verbindung kam nicht zustande."
           none_title: "Noch kein eigener Zugang hinterlegt"
-          none_body: >-
-            Ohne eigene Zugangsdaten läuft die KI über das gewählte Paket oder über den
-            Zugang des Betreibers. Das Modell wählst du, sobald ein Zugang gespeichert ist.
+          none_body: "Wähle ein Paket oder richte hier einen eigenen Chat-Zugang ein. Bei einem eigenen Anbieter speicherst du zuerst den Schlüssel und wählst dann ein Modell. Für einen eigenen Endpunkt gibst du den Modellnamen direkt ein."
           # Die Modellwahl des gespeicherten Zugangs: ein eigenes Formular, das den
           # Schlüssel nie verlangt (Lalabase::Llm::ModelCatalogue liefert die Liste).
           model_title: "Modell"
-          model_choice_label: "Modell für alle KI-Funktionen"
-          model_choice_hint: >-
-            Auf diesem Modell laufen der Assistent und alle anderen KI-Funktionen über
-            deinen Zugang. Der Schlüssel bleibt, wie er ist.
-          model_default_option: "Standard: %{model}"
+          model_choice_label: "Chat-Modell"
+          model_choice_hint: "Wähle das Modell für den Chat und seine Hilfsaufgaben. Dein Schlüssel bleibt gespeichert."
+          model_prompt: "Chat-Modell wählen"
           model_not_listed_option: "%{model} (nicht in der Liste)"
-          model_default_hint: >-
-            Ohne eigene Wahl gilt das Standardmodell, ein kleines und günstiges Modell des
-            Anbieters. Größere Modelle antworten gründlicher und kosten bei deinem Anbieter
-            mehr.
-          model_list_unavailable: >-
-            Die Modell-Liste von %{provider} ließ sich gerade nicht laden. Zur Wahl stehen
-            deshalb nur das Standardmodell und das gespeicherte Modell. Lade die Seite in
-            einer Minute neu. Bleibt die Liste aus, prüfe den Schlüssel mit „Speichern und
-            prüfen“.
+          model_list_unavailable: "Die Modellliste von %{provider} ist zurzeit nicht verfügbar. Ein bereits gewähltes Modell bleibt gespeichert. Prüfe deinen Schlüssel oder versuche es später erneut."
           model_endpoint_list_hint: >-
             Die Liste kommt von deinem Endpunkt. Ein Modell, das dort fehlt, trägst du unter
             „Zugang ändern“ ein.
@@ -106,18 +92,12 @@ de:
           access_change_title: "Zugang ändern"
           access_change_hint: "Anbieter, Schlüssel oder Endpunkt"
           provider_label: "Anbieter"
-          provider_hint: >-
-            Bestimmt, welche Felder unten gelten. Ein anderer Anbieter braucht seinen eigenen
-            Schlüssel, und das Modell fällt auf dessen Standard zurück.
+          provider_hint: "Wenn du Anbieter oder Endpunkt wechselst, gib den Schlüssel erneut ein und wähle ein neues Modell."
+          provider_prompt: "Anbieter wählen"
           key_label: "Schlüssel"
           key_hint: >-
             Wird verschlüsselt gespeichert und nie im Klartext angezeigt. Leer lassen,
             um den bestehenden Schlüssel zu behalten.
-          service_account_label: "Service-Account-JSON"
-          service_account_hint: >-
-            Vertex arbeitet ausschließlich mit einem Service-Account. Ein einfacher
-            API-Schlüssel würde still den globalen Endpunkt nutzen und die Verarbeitung
-            in der EU aushebeln.
           organization_id_label: "Organisation-ID (optional)"
           organization_id_hint: "Nur nötig, wenn dein OpenAI-Konto mehrere Organisationen führt."
           api_base_label: "Endpunkt-URL"
@@ -129,10 +109,8 @@ de:
           save: "Nur speichern"
           save_and_check: "Speichern und prüfen"
           remove_title: "Zugang entfernen"
-          remove_body: >-
-            Löscht Schlüssel, Endpunkt und Modellnamen dieser Organisation. Der gewählte
-            Anbieter bleibt stehen: Danach greift wieder der Zugang des Betreibers, sofern
-            für diesen Anbieter einer hinterlegt ist.
+          remove_body: "Löscht Schlüssel, Endpunkt und Modell. Der Chat ist danach erst wieder mit einem neuen eigenen Zugang oder einem gewählten Paket verfügbar."
+          remove_body_package: "Löscht den eigenen Schlüssel, Endpunkt und das Modell. Das gewählte Paket bleibt für den Chat zuständig."
           remove_button: "Zugang entfernen"
         # Own block rather than another entry in `pages:` above. Born because S4, S5 and
         # S6 were built at the same time and three lines in `pages:` would have been three
@@ -255,7 +233,7 @@ de:
             description_none: "Systempaket wählen oder eigene Zugangsdaten hinterlegen"
             description_custom: "Eigene Zugangsdaten, kein Paket"
             description_package: "Verarbeitung: %{jurisdiction} · Stufe: %{tier}"
-            no_tier: "Standard"
+            no_tier: "Keine Stufe gewählt"
             description_switching: "Der Wechsel läuft. Die Suche baut sich im Hintergrund neu auf."
             description_check_failed: "Verbindungstest am %{date} fehlgeschlagen"
             state_missing: "muss eingerichtet werden"

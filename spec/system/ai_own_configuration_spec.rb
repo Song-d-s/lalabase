@@ -37,13 +37,15 @@ RSpec.describe 'Own AI configuration', type: :system do
       visit organisation_ai_configuration_path(organisation)
       wait_for_stimulus('#ai_configuration_form', 'ai-configuration-fields')
 
+      expect(find('#ai_provider').value).to eq('')
+      expect(drawn_fields).to eq([])
+      select AiCredential.provider_display_names.fetch('anthropic'), from: 'ai_provider'
       expect(drawn_fields).to eq(%w[ai_access_token])
 
       select AiCredential.provider_display_names.fetch('openai'), from: 'ai_provider'
       expect(drawn_fields).to eq(%w[ai_access_token ai_organization_id_field])
 
-      select AiCredential.provider_display_names.fetch('google'), from: 'ai_provider'
-      expect(drawn_fields).to eq(%w[ai_access_token_json])
+      expect(page).to have_no_css('#ai_provider option[value="google"]', visible: :all)
 
       select AiCredential.provider_display_names.fetch('openai_compatible'), from: 'ai_provider'
       expect(drawn_fields).to eq(%w[ai_access_token ai_api_base_field preferred_chat_model_field])
@@ -61,13 +63,16 @@ RSpec.describe 'Own AI configuration', type: :system do
       visit organisation_ai_configuration_path(organisation)
 
       expect(page).to have_select('ai_model_choice', selected: I18n.t(
-        'views.organisations.ai_overview.configuration.model_default_option', model: 'Claude Haiku 4.5'
+        'views.organisations.ai_overview.configuration.model_prompt'
       ))
       expect(page).to have_no_css('#ai_access_token', visible: :visible)
 
       select 'Claude Opus 5.5 (claude-opus-5-5)', from: 'ai_model_choice'
       within('#ai_model_form') { click_button I18n.t('views.organisations.ai_overview.configuration.save') }
 
+      # The browser already selected the option before submit. Wait for
+      # the server-rendered current model before reading the database.
+      expect(page).to have_css('#ai_configuration_current', text: 'Claude Opus 5.5 (claude-opus-5-5)')
       expect(page).to have_select('ai_model_choice', selected: 'Claude Opus 5.5 (claude-opus-5-5)')
       expect(organisation.reload).to have_attributes(preferred_chat_model: 'claude-opus-5-5',
                                                      ai_access_token: anthropic_key)

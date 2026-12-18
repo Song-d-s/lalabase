@@ -30,7 +30,7 @@ RSpec.describe Admin::AiRoutingSummary do
       create(:ai_credential, :active, provider: 'openai', name: 'System OpenAI')
 
       expect(summary.source).to eq(:package)
-      expect(summary.label).to eq('Mistral (EU)')
+      expect(summary.label).to eq('Mistral (EU) (api.mistral.ai)')
       expect(summary.model).to eq('mistral-large-3')
       expect(summary.package).to eq(package)
       expect(summary.tier.key).to eq('fast')
@@ -53,7 +53,7 @@ RSpec.describe Admin::AiRoutingSummary do
       admin_org = Admin::Organisation.find(organisation.id)
 
       expect(described_class.for(admin_org).source).to eq(:package)
-      expect(described_class.for(admin_org).label).to eq('Mistral (EU)')
+      expect(described_class.for(admin_org).label).to eq('Mistral (EU) (api.mistral.ai)')
     end
 
     it 'flags a rung credential that cannot serve chat' do
@@ -96,27 +96,29 @@ RSpec.describe Admin::AiRoutingSummary do
       organisation.update!(preferred_chat_model: nil)
 
       expect(summary.model).to be_nil
+      expect(summary.broken).to be(true)
+      expect(summary.label).to be_nil
     end
   end
 
-  describe 'an org on the system credential' do
+  describe 'an org without a selection' do
     let(:organisation) { create(:organisation, ai_provider: 'openai') }
 
-    it 'names the ACTIVE credential of the org provider and its default model' do
+    it 'does not offer an active credential or its default model' do
       create(:ai_credential, provider: 'openai', name: 'Alt OpenAI', active: false)
-      active = create(:ai_credential, :active, provider: 'openai', name: 'System OpenAI',
-                                               default_model: 'gpt-5')
+      create(:ai_credential, :active, provider: 'openai', name: 'System OpenAI',
+                                      default_model: 'gpt-5')
 
-      expect(summary.source).to eq(:system)
-      expect(summary.label).to eq(active.display_label)
-      expect(summary.model).to eq('gpt-5')
-      expect(summary.broken).to be(false)
+      expect(summary.source).to eq(:none)
+      expect(summary.label).to be_nil
+      expect(summary.model).to be_nil
+      expect(summary.broken).to be(true)
     end
 
     it 'flags an active credential whose purpose does not cover chat' do
       create(:ai_credential, :active, :embedding_only, provider: 'openai', name: 'Nur Embeddings')
 
-      expect(summary.source).to eq(:system)
+      expect(summary.source).to eq(:none)
       expect(summary.broken).to be(true)
     end
 
@@ -131,8 +133,8 @@ RSpec.describe Admin::AiRoutingSummary do
   # org that is not calling anything yet.
   it 'answers for an org with the AI opt-in switched off' do
     create(:ai_credential, :active, provider: 'openai', name: 'System OpenAI')
-    organisation = create(:organisation, ai_enabled: false)
+    organisation = create(:organisation, ai_enabled: false, ai_package: create(:ai_package, :with_tiers), ai_package_tier_key: 'fast')
 
-    expect(described_class.for(organisation).source).to eq(:system)
+    expect(described_class.for(organisation).source).to eq(:package)
   end
 end

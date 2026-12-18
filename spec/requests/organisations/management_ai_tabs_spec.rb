@@ -238,7 +238,7 @@ RSpec.describe 'Management: the tab row of the KI section', type: :request do
     end
 
     def choose_access
-      organisation.update!(ai_package: create(:ai_package, :with_tiers, active: true))
+      organisation.update!(ai_package: create(:ai_package, :with_tiers, active: true), ai_package_tier_key: 'fast')
     end
 
     it 'is "Zugang einrichten" while no access is chosen' do

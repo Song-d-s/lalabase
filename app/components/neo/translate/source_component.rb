@@ -47,8 +47,7 @@ module Neo
           available: available?.to_s, recipient: recipient }
       end
 
-      # The provider of the rung this feature routes on (a utility feature: the
-      # cheapest one), named as the AI settings name it.
+      # Translations use the fast tier on a package and the selected own access otherwise.
       def recipient
         return nil unless available?
 

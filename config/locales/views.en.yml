@@ -208,7 +208,8 @@ en:
       delete_chat: Are you sure you want to delete this chat?
       ai_activate: Activate AI features for this organisation? Content of your organisation will then be transferred to the selected AI provider (USA) for processing.
       ai_deactivate: Deactivate AI features for this organisation? No content will be transferred to the AI provider anymore.
-      ai_configuration_remove: Remove the own access? Key, endpoint and model name are deleted and cannot be restored.
+      ai_configuration_remove: "Permanently delete your own access? Chat will no longer have access."
+      ai_configuration_remove_package: "Permanently delete your own access? The selected package continues to govern chat."
       delete_import_file: Are you sure you want to delete '%{filename}'?
       delete_note: Are you sure?
       start_import: Are you sure you want to start the import? This action cannot be undone.

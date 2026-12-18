@@ -33,10 +33,15 @@ RSpec.describe 'Organisations::AiSettings activation (GDPR AI opt-in)', type: :r
     end
   end
 
+  def set_up_chat
+    organisation.update!(ai_provider: 'anthropic', ai_access_token: 'own-test', preferred_chat_model: 'chosen-model')
+  end
+
   describe 'as account_admin' do
     before { sign_in admin }
 
     it 'activates AI and records timestamp + acting admin' do
+      set_up_chat
       post activate_organisation_ai_settings_path(organisation)
 
       expect(response).to redirect_to(organisation_ai_overview_path(organisation))
@@ -64,6 +69,7 @@ RSpec.describe 'Organisations::AiSettings activation (GDPR AI opt-in)', type: :r
     # filtered embeddings) is unit-tested in embeddings/activation_backfill_spec;
     # this request test pins the WHEN: activate — and only activate — runs it.
     it 'runs the activation backfill exactly on activate' do
+      set_up_chat
       allow(Embeddings::ActivationBackfill).to receive(:call)
 
       post activate_organisation_ai_settings_path(organisation)
@@ -81,6 +87,7 @@ RSpec.describe 'Organisations::AiSettings activation (GDPR AI opt-in)', type: :r
     end
 
     it 're-activation overwrites the previous activation record' do
+      set_up_chat
       previous_admin = create(:user)
       old_time = 3.weeks.ago
       organisation.update!(ai_enabled: false, ai_activated_at: old_time, ai_activated_by: previous_admin)
@@ -98,6 +105,8 @@ RSpec.describe 'Organisations::AiSettings activation (GDPR AI opt-in)', type: :r
     # lasting trace: ai_activated_at/_by hold the LATEST activation, so without these
     # rows every earlier one is overwritten and gone.
     describe 'the opt-in protocol' do
+      before { set_up_chat }
+
       # Deliberately tenant-SCOPED, not Activity.unscoped: the row landing in the right
       # mandant is one of the things #log_ai_switch's with_tenant exists to guarantee,
       # and an unscoped lookup would find a misfiled row just as happily as a correct
@@ -296,16 +305,19 @@ RSpec.describe 'Organisations::AiSettings activation (GDPR AI opt-in)', type: :r
       post test_connection_organisation_ai_settings_path(organisation)
 
       expect(flash[:alert]).not_to eq(I18n.t('shared.ai.disabled_admin_hint'))
-      # No system credential in this example, so the honest answer is "no access", not
-      # "AI is off" — a statement about the ACCESS, which is what the button asks about.
-      expect(flash[:alert]).to eq(I18n.t('flash.ai_settings.no_client', provider: 'OpenAI (GPT)'))
+      # The database provider value is irrelevant without a key or package.
+      expect(flash[:alert]).to eq(I18n.t('shared.ai.unavailable.no_chat_access'))
     end
 
     # L10: the verdict outlives the flash now. Without this the hub card is decoration —
     # it renders a state nothing ever writes.
-    it 'records the failed verdict on the organisation, not just in the flash' do
+    it 'records the failed verdict on the organisation, not just in the flash', :chat_wire do
+      organisation.update!(ai_provider: 'openai', ai_access_token: wire.key('own'), preferred_chat_model: 'gpt-test')
+      wire.status = '401 Unauthorized'
       post test_connection_organisation_ai_settings_path(organisation)
 
+      expect(wire.calls).to eq([['GET', 'api.openai.com', '/v1/models', nil, 'own']])
+      expect(flash[:alert]).to eq(I18n.t('flash.ai_settings.connection_key_rejected', provider: 'OpenAI (GPT)'))
       expect(organisation.reload.ai_connection_failed?).to be(true)
       expect(organisation.ai_connection_checked_at).to be_present
     end
@@ -330,9 +342,9 @@ RSpec.describe 'Organisations::AiSettings activation (GDPR AI opt-in)', type: :r
       def exercise_routes
         organisation.update!(ai_enabled: true)
         factory = Lalabase::Llm::Factory
-        %i[chat ticket_summary].each do |feature|
-          factory.for_feature(feature, organisation).chat(messages: [{ role: 'user', content: 'Test' }])
-        end
+        messages = [{ role: 'user', content: 'Test' }]
+        factory.for_feature(:chat, organisation).chat(messages:)
+        factory.for_feature(:ticket_summary, organisation).chat(messages:)
         factory.for_feature(:semantic_search, organisation, space: :active).embed_with_usage(text: 'Test')
         factory.for_feature(:content_indexing, organisation, space: :configured).embed_with_usage(text: 'Test')
       end
@@ -392,9 +404,9 @@ RSpec.describe 'Organisations::AiSettings activation (GDPR AI opt-in)', type: :r
 
         activation_notice
         organisation.update!(ai_enabled: true)
-        %i[chat ticket_summary].each do |feature|
-          Lalabase::Llm::Factory.for_feature(feature, organisation).chat(messages: [{ role: 'user', content: 'Test' }])
-        end
+        messages = [{ role: 'user', content: 'Test' }]
+        Lalabase::Llm::Factory.for_feature(:chat, organisation).chat(messages:)
+        Lalabase::Llm::Factory.for_feature(:ticket_summary, organisation).chat(messages:)
         expect(llm_requests).to eq([%w[POST api.anthropic.com /v1/messages full-chat],
                                     %w[POST api.openai.com /v1/chat/completions quick-chat]])
         rows = Nokogiri::HTML(response.body).css('#ai_activation li').map { |item| item.text.squish }
@@ -419,10 +431,27 @@ RSpec.describe 'Organisations::AiSettings activation (GDPR AI opt-in)', type: :r
         service&.stop
       end
 
-      it 'names the provider of a system access without exposing its internal account name' do
-        create(:ai_credential, :active, :anthropic, :not_metered, name: 'Private account', display_name: nil,
-                                                                  default_model: 'system-chat')
+      def select_package_with(access)
+        package = create(:ai_package, :with_tiers)
+        package.tier_for('fast').update!(chat_credential: access, chat_model: nil)
+        package.embedding_credential.update_columns(enabled: false)
+        organisation.update!(ai_package: package, ai_package_tier_key: 'fast')
+      end
+
+      it 'excludes an unassigned system access from the preview and execution' do
+        create(:ai_credential, :active, :anthropic, :not_metered, name: 'Private account')
         organisation.update!(ai_provider: 'anthropic')
+        expect(activation_notice).not_to match(/Anthropic|Private account/)
+        organisation.update!(ai_enabled: true)
+        expect { Lalabase::Llm::Factory.for_feature(:chat, organisation) }
+          .to raise_error(Lalabase::Llm::Factory::MissingCredentialError)
+        expect(llm_requests).to be_empty
+      end
+
+      it 'names the provider of a system access without exposing its internal account name' do
+        access = create(:ai_credential, :active, :anthropic, :not_metered, name: 'Private account', display_name: nil,
+                                                                           default_model: 'system-chat')
+        select_package_with(access)
         notice = activation_notice
         organisation.update!(ai_enabled: true)
         Lalabase::Llm::Factory.for_feature(:chat, organisation).chat(messages: [{ role: 'user', content: 'Test' }])
@@ -451,9 +480,9 @@ RSpec.describe 'Organisations::AiSettings activation (GDPR AI opt-in)', type: :r
       end
 
       it 'names a provider once when its access carries the provider name as its label' do
-        create(:ai_credential, :active, :anthropic, :not_metered, display_name: 'Anthropic (Claude)',
-                                                                  default_model: 'system-chat')
-        organisation.update!(ai_provider: 'anthropic')
+        access = create(:ai_credential, :active, :anthropic, :not_metered, display_name: 'Anthropic (Claude)',
+                                                                           default_model: 'system-chat')
+        select_package_with(access)
         activation_notice
 
         rows = Nokogiri::HTML(response.body).css('#ai_activation li').map { |item| item.text.squish }
@@ -473,6 +502,7 @@ RSpec.describe 'Organisations::AiSettings activation (GDPR AI opt-in)', type: :r
     # and that is a statement about the pair.
     describe 'where the switch is rendered' do
       it 'offers the activate action on the hub while AI is off, and no deactivate' do
+        set_up_chat
         get organisation_ai_overview_path(organisation)
 
         expect(response.body).to include(activate_organisation_ai_settings_path(organisation))
@@ -606,10 +636,12 @@ RSpec.describe 'Organisations::AiSettings activation (GDPR AI opt-in)', type: :r
   # writes the fragment only after the embedding call returns), and the first symptom was
   # a search missing content days later, with the banner blaming "AI ranking".
   #
-  # The activation itself must survive every branch below: the opt-in is a compliance act
-  # and may never be blocked by a technical state — only described honestly.
+  # Chat can be enabled independently of a missing embedding lane.
   describe 'what activation reports back' do
-    before { sign_in admin }
+    before do
+      set_up_chat
+      sign_in admin
+    end
 
     def flash_after_activate
       post activate_organisation_ai_settings_path(organisation)

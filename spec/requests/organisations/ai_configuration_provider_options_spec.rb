@@ -2,20 +2,9 @@
 
 # What: Request spec for the provider dropdown of "Eigene Konfiguration".
 # Type: Request spec — S1 "honest facade" regression guard.
-# Why (philosophy): Before S1 the dropdown offered every AiCredential::PROVIDERS
-#   entry, including providers the Lalabase::Llm::Factory cannot build (google,
-#   cohere). An org admin could select "Google (Gemini)" and the first chat then
-#   failed with Provider::Error — far away from the cause. The dropdown must
-#   only ever offer AiCredential.implemented_providers (derived from the
-#   Factory registry), on BOTH render paths: #show and the #update failure
-#   re-render (a second, easily-forgotten assignment site).
-# Contract: option values ⊆ implemented_providers; cohere never appears
-#   (google joined the implemented set with the GoogleVertexProvider slice).
-#
-# ⚠️ The dropdown MOVED with S7 (doc/ki_bereich_navigation_plan.md, E6-A): it sat in
-#   the two-axis form on ai_settings#show and now lives on its own screen. The guard
-#   moved with it rather than being deleted — both assignment sites still exist, they
-#   are just in Organisations::AiConfigurationsController now.
+# The administrator can choose from providers that work with an organisation's
+# own key. Vertex needs fields that are available only on an operator account.
+# Check the initial form and the one rendered after validation fails.
 
 require 'rails_helper'
 
@@ -34,16 +23,15 @@ RSpec.describe 'Organisations::AiConfigurations provider dropdown (S1 honest fac
   before { sign_in admin }
 
   describe 'GET #show' do
-    it 'offers only implemented providers (incl. google since Slice 3) — no cohere' do
+    it 'offers only supported own providers and starts without a choice' do
       get organisation_ai_configuration_path(organisation)
 
       expect(response).to have_http_status(:ok)
-      AiCredential.implemented_providers.each do |provider|
-        expect(response.body).to include(%(value="#{provider}")),
-                                 "expected option for implemented provider #{provider}"
-      end
-      expect(response.body).to include('value="google"')
-      expect(response.body).not_to include('value="cohere"')
+      field = Nokogiri::HTML(response.body).at_css('#ai_provider')
+      expect(field.css('option').map { |option| option['value'] })
+        .to contain_exactly('', 'openai', 'anthropic', 'openai_compatible')
+      expect(field.at_css('option[selected]')&.[]('value')).to be_blank
+      expect(field.at_css('option')['value']).to eq('')
     end
   end
 
@@ -59,7 +47,7 @@ RSpec.describe 'Organisations::AiConfigurations provider dropdown (S1 honest fac
       expect(response).to have_http_status(:unprocessable_content)
       expect(response.body).not_to include('value="cohere"')
       expect(response.body).to include('value="openai"')
-      expect(response.body).to include('value="google"')
+      expect(response.body).not_to include('value="google"')
     end
   end
 end

@@ -127,8 +127,8 @@ module Admin
     end
 
     # The two lanes the detail page states about this org. They are asked
-    # SEPARATELY because they route separately: chat resolves package rung >
-    # BYOK > system credential, while the search lane must name the space that
+    # SEPARATELY because they route separately: chat uses the selected tier or
+    # the organisation’s own access, while the search lane must name the space that
     # SERVES queries — reading the configured lane would name the new provider
     # while the old one still receives every query during a staged switch.
     def load_ai_routing
@@ -152,8 +152,7 @@ module Admin
 
     # Counted off the RESOLVED routing, not off has_own_ai_credentials?: the
     # predicate answers "brought a token", which lumps curated package orgs in
-    # with orgs on the plain system credential — two different recipients under
-    # one number.
+    # with organisations that have no working chat access.
     def build_ai_stats
       {
         sources: @ai_routing_by_org_id.values.map(&:source).tally,

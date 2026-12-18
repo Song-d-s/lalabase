@@ -209,7 +209,8 @@ de:
       delete_chat: Sind Sie sicher, dass Sie diesen Chat löschen möchten?
       ai_activate: KI-Features für diese Organisation aktivieren? Inhalte Ihrer Organisation werden dann zur Verarbeitung an den gewählten KI-Anbieter (USA) übertragen.
       ai_deactivate: KI-Features für diese Organisation deaktivieren? Es werden keine Inhalte mehr an den KI-Anbieter übertragen.
-      ai_configuration_remove: Eigenen Zugang entfernen? Schlüssel, Endpunkt und Modellname werden gelöscht und lassen sich nicht wiederherstellen.
+      ai_configuration_remove: "Eigenen Zugang unwiderruflich löschen? Der Chat ist danach ohne Zugang."
+      ai_configuration_remove_package: "Eigenen Zugang unwiderruflich löschen? Das gewählte Paket bleibt für den Chat zuständig."
       delete_import_file: Sind Sie sicher, dass Sie '%{filename}' löschen möchten?
       delete_note: Sind Sie sicher?
       start_import: Möchten Sie den Import wirklich starten? Dieser Vorgang kann nicht rückgängig gemacht werden.

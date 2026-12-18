@@ -50,36 +50,48 @@
       </div>
     <% end %>
 
-    <%# The stored state, as a sentence rather than as pre-filled fields — the key is the
-        one thing this page must never echo back, so it names what is there and how it last
-        answered instead. §3.2 wants exactly this line on the access card. %>
+    <% if @governing_package %>
+      <p class="mb-4 text-sm text-cream-900">
+        <%= t('views.organisations.ai_overview.configuration.unused', package: @governing_package.name) %>
+      </p>
+    <% end %>
     <div class="mb-8 rounded-lg border border-cream-300 bg-cream-100 p-4" id="ai_configuration_current">
       <% if @has_own_access %>
         <p class="text-sm font-bold text-cream-900">
-          <%= t('views.organisations.ai_overview.configuration.current',
-                provider: AiCredential.provider_display_names[@stored_provider] || @stored_provider,
-                token: @masked_token) %>
-        </p>
-        <% model_line = ai_current_model_line(@model_catalogue) %>
-        <% if model_line %>
-          <p class="mt-1 text-sm text-cream-900"><%= model_line %></p>
-        <% end %>
-        <p class="mt-1 text-sm text-cream-700">
-          <%# ⚠️ :long, NOT :short. `time.formats.short` is "%d %b %H:%M" — no year, so a
-              verdict from 2024 renders "05 Mär 14:32" and reads like this afternoon. On
-              this line that is not a formatting detail, it IS the statement: L10 persists
-              the verdict precisely so its AGE can be judged. :long matches the AI protocol
-              page one click away, which shows the same kind of timestamp. %>
-          <% if @stored.ai_connection_never_tested? %>
-            <%= t('views.organisations.ai_overview.configuration.check_never') %>
-          <% elsif @stored.ai_connection_ok? %>
-            <i class="bi bi-check-circle mr-1 text-green-700" aria-hidden="true"></i><%= t('views.organisations.ai_overview.configuration.check_ok',
-                  date: l(@stored.ai_connection_checked_at, format: :long)) %>
+          <% provider = Lalabase::Llm::Factory.own_chat_recipient_label(@stored) || AiCredential.provider_display_names[@stored_provider] %>
+          <% if provider %>
+            <%= t('views.organisations.ai_overview.configuration.current', provider: provider) %>
           <% else %>
-            <i class="bi bi-exclamation-triangle mr-1 text-red-700" aria-hidden="true"></i><%= t('views.organisations.ai_overview.configuration.check_failed',
-                  date: l(@stored.ai_connection_checked_at, format: :long)) %>
+            <%= t('shared.ai.unavailable.missing_provider') %>
           <% end %>
         </p>
+        <p class="mt-1 text-sm text-cream-900">
+          <% if @stored_provider == AiCredential::PROVIDER_GOOGLE %>
+            <%= t('shared.ai.unavailable.own_vertex') %>
+          <% elsif @model_catalogue.none? %>
+            <%= t('shared.ai.unavailable.unsuitable_access') %>
+          <% else %>
+            <%= ai_current_model_line(@model_catalogue) %>
+          <% end %>
+        </p>
+        <% unless @governing_package || @model_catalogue.none? || @model_catalogue.chosen.blank? %>
+          <p class="mt-1 text-sm text-cream-700">
+            <%# ⚠️ :long, NOT :short. `time.formats.short` is "%d %b %H:%M" — no year, so a
+                verdict from 2024 renders "05 Mär 14:32" and reads like this afternoon. On
+                this line that is not a formatting detail, it IS the statement: L10 persists
+                the verdict precisely so its AGE can be judged. :long matches the AI protocol
+                page one click away, which shows the same kind of timestamp. %>
+            <% if @stored.ai_connection_never_tested? %>
+              <%= t('views.organisations.ai_overview.configuration.check_never') %>
+            <% elsif @stored.ai_connection_ok? %>
+              <i class="bi bi-check-circle mr-1 text-green-700" aria-hidden="true"></i><%= t('views.organisations.ai_overview.configuration.check_ok',
+                    date: l(@stored.ai_connection_checked_at, format: :long)) %>
+            <% else %>
+              <i class="bi bi-exclamation-triangle mr-1 text-red-700" aria-hidden="true"></i><%= t('views.organisations.ai_overview.configuration.check_failed',
+                    date: l(@stored.ai_connection_checked_at, format: :long)) %>
+            <% end %>
+          </p>
+        <% end %>
       <% else %>
         <p class="text-sm font-bold text-cream-900">
           <%= t('views.organisations.ai_overview.configuration.none_title') %>
@@ -93,8 +105,8 @@
     <%# ── The model of the stored access ──────────────────────────────────────────
         A form of its own: it sends the stored provider and the model, never a key, so
         the model changes at any time without the key being typed again (the actor
-        keeps what a write does not name). A list where the provider gives one, with
-        its default first; a text field only for an endpoint that lists nothing. %>
+        keeps what a write does not name). A text field is available when a
+        compatible endpoint does not supply a list. %>
     <% unless @model_catalogue.none? %>
       <%= form_with url: organisation_ai_configuration_path(@organisation), method: :patch,
                     id: 'ai_model_form', class: 'mb-10' do %>
@@ -112,20 +124,18 @@
             <div class="md:col-span-2">
               <% if @model_catalogue.free_text? %>
                 <%= text_field_tag :preferred_chat_model, @model_catalogue.chosen,
-                      id: 'ai_model_choice', autocomplete: 'off', class: field_class %>
+                      id: 'ai_model_choice', required: true, autocomplete: 'off', class: field_class %>
                 <p class="mt-2 text-xs text-cream-600"><%= t('views.organisations.ai_overview.configuration.model_free_text_hint') %></p>
               <% else %>
                 <%= select_tag :preferred_chat_model,
                       options_for_select(ai_model_options(@model_catalogue), @model_catalogue.chosen.to_s),
-                      id: 'ai_model_choice', class: field_class %>
+                      id: 'ai_model_choice', required: true, class: field_class %>
                 <% if @model_catalogue.unavailable? %>
                   <p class="mt-2 text-xs text-cream-900" id="ai_model_list_unavailable">
                     <i class="bi bi-exclamation-triangle mr-1" aria-hidden="true"></i><%= t('views.organisations.ai_overview.configuration.model_list_unavailable',
                           provider: AiCredential.provider_display_names[@stored_provider] || @stored_provider) %>
                   </p>
-                <% elsif @model_catalogue.default %>
-                  <p class="mt-2 text-xs text-cream-600"><%= t('views.organisations.ai_overview.configuration.model_default_hint') %></p>
-                <% else %>
+                <% elsif @stored_provider == AiCredential::PROVIDER_OPENAI_COMPATIBLE %>
                   <p class="mt-2 text-xs text-cream-600"><%= t('views.organisations.ai_overview.configuration.model_endpoint_list_hint') %></p>
                 <% end %>
               <% end %>
@@ -182,7 +192,7 @@
             <div class="md:col-span-2">
               <%= select_tag :ai_provider,
                     options_for_select(@provider_options, @selected_provider),
-                    include_blank: false,
+                    include_blank: t('views.organisations.ai_overview.configuration.provider_prompt'), required: true,
                     class: field_class,
                     data: { ai_configuration_fields_target: 'provider',
                             action: 'change->ai-configuration-fields#sync' } %>
@@ -199,10 +209,7 @@
               provider stood on the page, switched off. Guard:
               spec/system/ai_own_configuration_spec.rb. %>
 
-          <%# ── Key: single line ─────────────────────────────────────────────────
-              Every provider but google. %>
-          <% key_providers = [AiCredential::PROVIDER_OPENAI, AiCredential::PROVIDER_ANTHROPIC,
-                              AiCredential::PROVIDER_OPENAI_COMPATIBLE] %>
+          <% key_providers = AiCredential.own_chat_providers %>
           <% key_shown = key_providers.include?(@selected_provider) %>
           <div data-ai-configuration-fields-target="group"
                data-providers="<%= key_providers.join(' ') %>" <%= 'hidden' unless key_shown %>>
@@ -221,35 +228,6 @@
                       disabled: !key_shown,
                       autocomplete: 'off',
                       class: field_class %>
-              </div>
-            </div>
-          </div>
-
-          <%# ── Key: service-account JSON (google) ─────────────────────────────────
-              A textarea, not a password field with an "sk-…" placeholder. Vertex is
-              service-account-only — an API key would silently use the GLOBAL endpoint and
-              void EU data residency, which is why Organisation#own_ai_token_usable? refuses
-              anything that is not service-account JSON here. %>
-          <% sa_shown = @selected_provider == AiCredential::PROVIDER_GOOGLE %>
-          <div data-ai-configuration-fields-target="group"
-               data-providers="<%= AiCredential::PROVIDER_GOOGLE %>" <%= 'hidden' unless sa_shown %>>
-            <div class="<%= row_class %>">
-              <div class="md:col-span-1">
-                <label for="ai_access_token_json" class="block text-sm font-bold text-cream-900">
-                  <%= t('views.organisations.ai_overview.configuration.service_account_label') %>
-                </label>
-                <p class="mt-1 text-xs text-cream-600"><%= t('views.organisations.ai_overview.configuration.service_account_hint') %></p>
-              </div>
-              <div class="md:col-span-2">
-                <%# Same NAME as the single-line field above — exactly one of the two is ever
-                    enabled, so exactly one value is posted. %>
-                <%= text_area_tag :ai_access_token, '',
-                      id: 'ai_access_token_json',
-                      disabled: !sa_shown,
-                      rows: 8,
-                      autocomplete: 'off',
-                      spellcheck: 'false',
-                      class: "#{field_class} font-mono text-xs" %>
               </div>
             </div>
           </div>
@@ -277,12 +255,8 @@
           </div>
 
           <%# ── Endpoint + model (openai_compatible only) ────────────────────────
-              Both are REQUIRED there, not optional extras: Organisation#own_ai_token_usable?
-              returns true for openai_compatible only when both are set, and BYOK is terminal
-              — so a key stored without them leaves the organisation counting as "KI nicht
-              konfiguriert" with nothing on screen saying why. That is the whole of L7.
-              The model is typed here because nothing can list the models of an endpoint
-              before it is stored; once it is, the choice above offers its list. %>
+              SaveAiConfiguration requires the endpoint and model together.
+              A stored endpoint can also supply the list above. %>
           <% compatible_shown = @selected_provider == AiCredential::PROVIDER_OPENAI_COMPATIBLE %>
           <div data-ai-configuration-fields-target="group"
                data-providers="<%= AiCredential::PROVIDER_OPENAI_COMPATIBLE %>" <%= 'hidden' unless compatible_shown %>>
@@ -363,13 +337,15 @@
         <h3 class="text-sm font-bold text-red-900">
           <i class="bi bi-trash mr-2" aria-hidden="true"></i><%= t('views.organisations.ai_overview.configuration.remove_title') %>
         </h3>
-        <p class="mt-2 text-sm text-red-900"><%= t('views.organisations.ai_overview.configuration.remove_body') %></p>
+        <p class="mt-2 text-sm text-red-900">
+          <%= t("views.organisations.ai_overview.configuration.#{@governing_package ? 'remove_body_package' : 'remove_body'}") %>
+        </p>
         <div class="mt-4">
           <%= render Neo::Buttons::ButtonComponent.new(
             variant: :danger,
             size: :medium,
             icon: 'trash',
-            confirm: t('views.confirm.ai_configuration_remove'),
+            confirm: t(@governing_package ? 'views.confirm.ai_configuration_remove_package' : 'views.confirm.ai_configuration_remove'),
             form: { action: organisation_ai_configuration_path(@organisation), method: :delete }
           ) do %>
             <%= t('views.organisations.ai_overview.configuration.remove_button') %>

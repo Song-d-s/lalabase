@@ -25,7 +25,7 @@ RSpec.describe 'AI opt-in-only surfaces ask their feature row (R4)', type: :requ
   # sit behind — unrelated to the AI gate, but without it chats#index never renders.
   let(:organisation) do
     create(:organisation, code_indexing_enabled: true,
-                          ai_provider: 'openai', ai_access_token: 'sk-test-1234567890abcdef',
+                          ai_provider: 'openai', preferred_chat_model: 'gpt-test', ai_access_token: 'sk-test-1234567890abcdef',
                           embedding_access_token: 'sk-test-1234567890abcdef')
   end
   let(:user) { create(:user) }

@@ -6,7 +6,7 @@ module Admin
     # The column keys of the three switches, in the order the model lists them.
     FEATURE_ATTRIBUTES = %i[imports code assistant].zip(::Organisation::ADMIN_FEATURE_FLAGS).to_h.freeze
     COLUMNS = (DEFAULT_COLUMNS + %i[created provider model] + FEATURE_ATTRIBUTES.keys).freeze
-    SOURCES = %i[byok package system none].freeze
+    SOURCES = %i[byok package none].freeze
 
     def organisation_columns
       directory_columns(COLUMNS, default: DEFAULT_COLUMNS) { |key| organisation_column_label(key) }
@@ -82,7 +82,7 @@ module Admin
     def organisation_chat_model(routing)
       return if routing.source == :none
 
-      routing.model.presence || t('admin.organisations.ai_routing.model_default')
+      routing.model.presence
     end
 
     # One entry per source of every organisation; "none" only when one has no access.
