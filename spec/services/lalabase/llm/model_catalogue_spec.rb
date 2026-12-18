@@ -8,12 +8,20 @@
 
 require 'rails_helper'
 
-RSpec.describe Lalabase::Llm::ModelCatalogue do
+RSpec.describe Lalabase::Llm::ModelCatalogue, :ci_guard do
   let(:organisation) do
     create(:organisation, :ai_disabled, ai_provider: 'anthropic', ai_access_token: "sk-ant-#{'a' * 95}")
   end
   let(:provider_class) { Lalabase::Llm::AnthropicProvider }
-  let(:probe) { instance_double(provider_class, class: provider_class) }
+  let(:probe) { probe_for(organisation) }
+
+  def probe_for(org)
+    instance_double(provider_class, provider_name: provider_class.provider_name, api_base: org.ai_api_base,
+                                    organisation_id_param: org.ai_organization_id).tap do |access|
+      allow(access).to receive(:api_key) { org.ai_access_token }
+      allow(access).to receive(:configured_chat_model) { org.preferred_chat_model }
+    end
+  end
 
   def models(*pairs)
     pairs.map { |id, label| Lalabase::Llm::Provider::ChatModel.new(id: id, label: label || id) }
@@ -28,11 +36,46 @@ RSpec.describe Lalabase::Llm::ModelCatalogue do
     described_class.call(organisation: organisation)
   end
 
+  describe 'explicit model selection', :chat_wire, :aggregate_failures do
+    %w[openai anthropic].each do |name|
+      context name do
+        let(:organisation) { create(:organisation, :ai_disabled, ai_provider: name, ai_access_token: wire.key(name)) }
+        let(:listing) { ['GET', "api.#{name}.com", '/v1/models', nil, name] }
+
+        it 'lists available models without choosing one' do
+          result = catalogue
+
+          expect(result.models).not_to be_empty
+          expect(result.to_h).to eq(state: :listed, models: result.models, chosen: nil)
+          expect(wire.calls).to eq([listing])
+        end
+
+        it 'keeps the previous choice when the list is empty' do
+          organisation.update!(preferred_chat_model: 'selected')
+          wire.empty_models = true
+
+          expect(catalogue.to_h).to eq(state: :unavailable, models: [], chosen: 'selected')
+          expect(wire.calls).to eq([listing])
+          expect(organisation.reload.preferred_chat_model).to eq('selected')
+        end
+
+        it 'keeps the previous choice when listing fails' do
+          organisation.update!(preferred_chat_model: 'selected')
+          wire.status = '401 Unauthorized'
+
+          expect(catalogue.to_h).to eq(state: :unavailable, models: [], chosen: 'selected')
+          expect(wire.calls).to eq([listing])
+          expect(organisation.reload.preferred_chat_model).to eq('selected')
+        end
+      end
+    end
+  end
+
   describe 'without an own access' do
     it 'answers :none and asks nobody' do
       allow(Lalabase::Llm::Factory).to receive(:own_chat_probe).with(organisation).and_return(nil)
 
-      expect(catalogue).to have_attributes(state: :none, none?: true, models: [], default: nil, chosen: nil)
+      expect(catalogue).to have_attributes(state: :none, none?: true, models: [], chosen: nil)
     end
   end
 
@@ -46,8 +89,9 @@ RSpec.describe Lalabase::Llm::ModelCatalogue do
       expect(catalogue.models.map(&:id)).to eq(%w[claude-opus-5-5 claude-haiku-4-5-20251001])
     end
 
-    it 'names the default by the name the list gives it' do
-      expect(catalogue.default.to_h).to eq(id: 'claude-haiku-4-5-20251001', label: 'Claude Haiku 4.5')
+    it 'keeps the supplied labels without promoting any model' do
+      expect(catalogue.models.last.to_h).to eq(id: 'claude-haiku-4-5-20251001', label: 'Claude Haiku 4.5')
+      expect(catalogue.to_h).to eq(state: :listed, models: catalogue.models, chosen: nil)
     end
 
     it 'has no choice while none is stored' do
@@ -67,10 +111,10 @@ RSpec.describe Lalabase::Llm::ModelCatalogue do
                                            chosen_outside_list: 'claude-3-opus-20240229')
     end
 
-    it 'names a default the list does not hold by its id' do
+    it 'does not add an unlisted model by id' do
       stub_probe(models(['claude-opus-5-5', 'Claude Opus 5.5']))
 
-      expect(catalogue.default.to_h).to eq(id: 'claude-haiku-4-5-20251001', label: 'claude-haiku-4-5-20251001')
+      expect(catalogue.to_h).to eq(state: :listed, models: models(['claude-opus-5-5', 'Claude Opus 5.5']), chosen: nil)
     end
 
     it 'lists a model once and drops one without an id' do
@@ -81,13 +125,13 @@ RSpec.describe Lalabase::Llm::ModelCatalogue do
   end
 
   describe 'a provider with a list that does not answer' do
-    it 'answers :unavailable for an error, with the default and the stored choice' do
+    it 'answers :unavailable with only the stored choice on error' do
       organisation.update!(preferred_chat_model: 'claude-opus-5-5')
       stub_probe(Lalabase::Llm::Provider::AuthError.new('401'))
 
       expect(catalogue).to have_attributes(state: :unavailable, unavailable?: true, models: [],
                                            chosen: 'claude-opus-5-5', chosen_outside_list: 'claude-opus-5-5')
-      expect(catalogue.default.id).to eq('claude-haiku-4-5-20251001')
+      expect(catalogue.to_h).to eq(state: :unavailable, models: [], chosen: 'claude-opus-5-5')
     end
 
     it 'answers :unavailable for an error no provider maps' do
@@ -135,14 +179,14 @@ RSpec.describe Lalabase::Llm::ModelCatalogue do
     it 'answers :listed with what the endpoint lists, and has no default' do
       stub_probe(models(['my-model'], ['other-model']))
 
-      expect(catalogue).to have_attributes(state: :listed, default: nil, chosen: 'my-model',
+      expect(catalogue).to have_attributes(state: :listed, chosen: 'my-model',
                                            chosen_outside_list: nil)
     end
 
     it 'answers :free_text when the endpoint lists nothing' do
       stub_probe([])
 
-      expect(catalogue).to have_attributes(state: :free_text, free_text?: true, models: [], default: nil,
+      expect(catalogue).to have_attributes(state: :free_text, free_text?: true, models: [],
                                            chosen: 'my-model')
     end
 
@@ -223,7 +267,8 @@ RSpec.describe Lalabase::Llm::ModelCatalogue do
     it 'does not hand one organisation the list of another' do
       other = create(:organisation, :ai_disabled, ai_provider: 'anthropic',
                                                   ai_access_token: organisation.ai_access_token)
-      other_probe = instance_double(provider_class, class: provider_class, chat_models: models(['claude-other']))
+      other_probe = probe_for(other)
+      allow(other_probe).to receive(:chat_models).and_return(models(['claude-other']))
       stub_probe(models(['claude-opus-5-5', 'Claude Opus 5.5']))
       allow(Lalabase::Llm::Factory).to receive(:own_chat_probe).with(other).and_return(other_probe)
 

@@ -9,37 +9,30 @@
 #   neither of which is a statement about the access. And its result lived exactly as
 #   long as one flash, which is why the hub card could not report a broken access at all.
 #   Both halves are invisible in a happy-path test, so they are what this file is about.
-# Contract: probes GATE-FREE; lists models, then asks for one tiny answer; classifies
-#   into exactly four outcomes; names a failure only for the organisation's own access
-#   at an endpoint nobody typed;
-#   stores ok/failed plus a timestamp on the organisation and NEVER the provider's
-#   error text.
+# Contract: setup may list models without enabling AI. Only a configured model
+#   can receive the short prompt. A package answer requires opt-in and quota.
+#   Store a verdict and timestamp without the provider's error text.
 
 require 'rails_helper'
 
-RSpec.describe Lalabase::Llm::ConnectionCheck do
+RSpec.describe Lalabase::Llm::ConnectionCheck, :ci_guard do
   let(:organisation) { create(:organisation, :ai_disabled) }
 
   # instance_double verifies the method really exists — a probe stubbed on a name the
   # providers no longer carry would make every example here vacuously green.
   def stub_probe(listing, answer: true, customer_endpoint: false, own_access: true)
     probe = instance_double(Lalabase::Llm::OpenAiProvider, customer_endpoint?: customer_endpoint,
-                                                           billing_credential: nil)
+                                                           provider_name: organisation.ai_provider, configured_chat_model: 'chosen',
+                                                           verify_chat_access!: true, organisation: organisation,
+                                                           billing_credential: (create(:ai_credential, :not_metered) unless own_access))
     allow(probe).to receive(:connectivity_check) { listing.is_a?(Exception) ? raise(listing) : listing }
     allow(probe).to receive(:answer_check) { answer.is_a?(Exception) ? raise(answer) : answer }
     allow(Lalabase::Llm::Factory).to receive(:chat_probe).with(organisation).and_return(probe)
-    allow(Lalabase::Llm::Factory).to receive(:own_chat_access?).with(organisation).and_return(own_access)
     probe
   end
 
   describe 'the gates it deliberately does not run through (L6)' do
-    # ⚠️ This service can only be held to WHICH SEAM it calls, never to whether that
-    # seam is gated — #stub_probe replaces the seam, so a gate re-added inside
-    # Factory.chat_probe is invisible from here. Measured, not assumed: with
-    # ensure_ai_enabled! put back into .chat_probe, every example in this file stayed
-    # green. The gate-free property itself is pinned where it lives, on the real seam,
-    # in spec/services/lalabase/llm/factory_spec.rb (".chat_probe (the diagnostic
-    # exception)").
+    # The wire examples below also verify that setup works before activation.
     it 'takes the gate-free seam rather than the gated one' do
       allow(Lalabase::Llm::Factory).to receive(:for_chat)
       stub_probe(true)
@@ -51,7 +44,152 @@ RSpec.describe Lalabase::Llm::ConnectionCheck do
     end
   end
 
-  describe 'the four outcomes' do
+  describe 'the access on the wire', :chat_wire, :aggregate_failures do
+    context 'after saving an own access' do
+      let(:organisation) do
+        create(:organisation, ai_provider: 'openai', ai_access_token: wire.key('original'), preferred_chat_model: 'gpt-own')
+      end
+      let(:package) { create(:ai_package, :with_tiers) }
+      let(:checked_at) { 5.minutes.ago.change(usec: 0) }
+
+      def select_package
+        tier = package.tier_for('fast')
+        tier.chat_credential.update!(access_token: wire.key('package'))
+        tier.update!(chat_model: 'gpt-package')
+        Organisation.find(organisation.id).update_columns(ai_package_id: package.id, ai_package_tier_key: 'fast',
+                                                          ai_connection_status: 'ok', ai_connection_checked_at: checked_at)
+      end
+
+      def check_own
+        described_class.call(organisation: organisation, own_only: true)
+      end
+
+      it 'does not probe a package selected after the save, while the general check tests that package' do
+        select_package
+
+        expect(organisation.ai_package_id).to be_nil
+        expect(check_own).to have_attributes(outcome: :missing_credential, reason: :access_changed)
+        expect(wire.calls).to be_empty
+        expect(organisation.reload.ai_connection_checked_at).to eq(checked_at)
+
+        expect(described_class.call(organisation: organisation)).to have_attributes(outcome: :ok)
+        expect(wire.calls).to eq([['GET', 'api.openai.com', '/v1/models', nil, 'package'],
+                                  ['POST', 'api.openai.com', '/v1/chat/completions', 'gpt-package', 'package']])
+      end
+
+      it 'stops after the model list if a package takes over during the request' do
+        wire.on_request = lambda do |_request|
+          select_package
+          nil
+        end
+
+        expect(check_own).to have_attributes(outcome: :missing_credential, reason: :access_changed)
+        expect(wire.calls).to eq([['GET', 'api.openai.com', '/v1/models', nil, 'original']])
+        expect(organisation.reload.ai_connection_checked_at).to eq(checked_at)
+      end
+
+      it 'uses the current key for both requests after rotation of the own access' do
+        Organisation.find(organisation.id).update_columns(ai_access_token: wire.key('rotated'))
+
+        expect(check_own).to have_attributes(outcome: :ok)
+        expect(wire.calls).to eq([['GET', 'api.openai.com', '/v1/models', nil, 'rotated'],
+                                  ['POST', 'api.openai.com', '/v1/chat/completions', 'gpt-own', 'rotated']])
+      end
+    end
+
+    context 'on a Vertex package' do
+      let(:package) { create(:ai_package, :with_tiers) }
+      let(:access) { create(:ai_credential, :google, :not_metered, access_token: wire.service_account) }
+      let(:organisation) { create(:organisation, ai_package: package, ai_package_tier_key: 'fast') }
+
+      before do
+        package.tier_for('fast').update_columns(chat_credential_id: access.id, chat_model: 'gemini-selected')
+      end
+
+      it 'mints one token and tests the selected model in the assigned region' do
+        expect(described_class.call(organisation: organisation)).to have_attributes(outcome: :ok)
+        expect(wire.calls).to eq([['POST', 'www.googleapis.com', '/oauth2/v4/token', nil, 'mint'],
+                                  ['POST', 'europe-west3-aiplatform.googleapis.com',
+                                   '/v1/projects/lala-eu/locations/europe-west3/publishers/google/models/gemini-selected:generateContent',
+                                   'gemini-selected', 'vertex']])
+        expect(AiUsage.count).to be_zero
+      end
+
+      it 'blocks both chat and the token exchange for an invalid region even with surrounding whitespace' do
+        access.update_columns(additional_config: { 'project_id' => 'sample', 'location' => ' global ' })
+
+        expect(organisation.reload.ai_available_for?(:chat).reason).to eq(:unsuitable_access)
+        expect(described_class.call(organisation: organisation)).to have_attributes(outcome: :missing_credential, reason: :unsuitable_access)
+        expect(wire.calls).to be_empty
+        expect(AiUsage.count).to be_zero
+      end
+    end
+
+    { 'openai' => ['api.openai.com', '/v1/chat/completions'], 'anthropic' => ['api.anthropic.com', '/v1/messages'] }.each do |name, (host, path)|
+      context name do
+        let(:organisation) do
+          create(:organisation, :ai_disabled, ai_provider: name, ai_access_token: wire.key(name),
+                                              ai_connection_status: 'ok', ai_connection_checked_at: 1.hour.ago)
+        end
+        let(:listing) { ['GET', host, '/v1/models', nil, name] }
+
+        it 'reports only a reachable list until an explicit model is saved' do
+          expect(described_class.call(organisation: organisation)).to have_attributes(outcome: :missing_model, ok?: false)
+          expect(wire.calls).to eq([listing])
+          expect(organisation.reload.ai_connection_status).to be_nil
+          expect(organisation.ai_connection_checked_at).to be_nil
+        end
+
+        it 'reports an empty list without an answer attempt' do
+          wire.empty_models = true
+
+          expect(described_class.call(organisation: organisation)).to have_attributes(outcome: :no_models, ok?: false)
+          expect(wire.calls).to eq([listing])
+          expect(organisation.reload.ai_connection_failed?).to be(true)
+        end
+
+        it 'tests the chosen model on the same access even before activation' do
+          organisation.update!(preferred_chat_model: 'selected')
+
+          expect(described_class.call(organisation: organisation)).to have_attributes(outcome: :ok, ok?: true)
+          expect(wire.calls).to eq([listing, ['POST', host, path, 'selected', name]])
+          expect(organisation.reload.ai_connection_ok?).to be(true)
+        end
+
+        it 'does not restore success if the key was removed while waiting for the answer' do
+          organisation.update!(preferred_chat_model: 'selected')
+          wire.on_request = lambda do |request|
+            if request.first == 'POST'
+              Organisation.find(organisation.id).update_columns(ai_access_token: nil, ai_connection_status: nil,
+                                                                ai_connection_checked_at: nil)
+            end
+            nil
+          end
+
+          expect(described_class.call(organisation: organisation))
+            .to have_attributes(outcome: :missing_credential, reason: :access_changed)
+          expect(wire.calls).to eq([listing, ['POST', host, path, 'selected', name]])
+          expect(organisation.reload.ai_connection_status).to be_nil
+        end
+
+        it 'stops between listing and answering if another administrator removes the key' do
+          organisation.update!(preferred_chat_model: 'selected')
+          wire.on_request = lambda do |_request|
+            Organisation.find(organisation.id).update_columns(ai_access_token: nil, ai_connection_status: nil,
+                                                              ai_connection_checked_at: nil)
+            nil
+          end
+
+          expect(described_class.call(organisation: organisation))
+            .to have_attributes(outcome: :missing_credential, reason: :access_changed)
+          expect(wire.calls).to eq([listing])
+          expect(organisation.reload.ai_connection_status).to be_nil
+        end
+      end
+    end
+  end
+
+  describe 'the outcomes' do
     it 'reports :ok when the provider answers' do
       stub_probe(true)
 
@@ -123,7 +261,7 @@ RSpec.describe Lalabase::Llm::ConnectionCheck do
       expect(organisation.reload.ai_connection_failed?).to be(true)
     end
 
-    # A package rung or a system credential refuses chats as well (the 400 for
+    # A package rung can refuse chats as well (the 400 for
     # `temperature` hit them too): listing its models alone would be the false green
     # again, for an organisation whose chats run there.
     it "asks an operator's access for an answer while the organisation may chat there" do
@@ -140,8 +278,10 @@ RSpec.describe Lalabase::Llm::ConnectionCheck do
     it "does not ask an operator's access while AI is off for the organisation" do
       probe = stub_probe(true, own_access: false)
 
-      expect(described_class.call(organisation: organisation)).to have_attributes(outcome: :ok)
+      expect(described_class.call(organisation: organisation))
+        .to have_attributes(outcome: :connection_only, reason: :ai_disabled, ok?: false)
       expect(probe).not_to have_received(:answer_check)
+      expect(organisation.reload.ai_connection_status).to be_nil
     end
 
     it "does not ask an operator's access once the quota is spent" do
@@ -150,8 +290,10 @@ RSpec.describe Lalabase::Llm::ConnectionCheck do
       allow(Lalabase::Llm::Gate).to receive(:ensure_within_quota!)
         .and_raise(Lalabase::Llm::QuotaExceededError, 'AI quota exhausted')
 
-      expect(described_class.call(organisation: organisation)).to have_attributes(outcome: :ok)
+      expect(described_class.call(organisation: organisation))
+        .to have_attributes(outcome: :connection_only, reason: :quota_exceeded, ok?: false)
       expect(probe).not_to have_received(:answer_check)
+      expect(organisation.reload.ai_connection_status).to be_nil
     end
 
     # Its own key pays: the opt-in and the quota are no question there, and "configure
@@ -252,7 +394,7 @@ RSpec.describe Lalabase::Llm::ConnectionCheck do
       expect(organisation.ai_connection_checked_at).to be_between(before, Time.current)
     end
 
-    it 'stores the failed verdict for every non-ok outcome' do
+    it 'stores a failed verdict for an empty list or a refused key' do
       stub_probe(false)
       described_class.call(organisation: organisation)
       expect(organisation.reload.ai_connection_failed?).to be(true)

@@ -36,7 +36,9 @@ en:
         not_alone: "You are no longer alone in this conversation. You no longer decide on the proposal."
         proposal_gone: "This proposal no longer stands."
       save_ai_configuration:
-        unknown_provider: "Unknown provider."
+        unknown_provider: "Choose a supported provider."
+        own_vertex: "Vertex is available only through a package. Choose another provider for your own access."
+        missing_model: "Choose a chat model. Your previous model is still saved."
         incomplete: "%{provider} still needs: %{fields}. Without them the own access would be incomplete, and AI would count as not configured for the organisation."
         unusable_token: "The stored key does not match the format %{provider} expects. Saving it would switch AI off for the organisation rather than set it up."
         token_reentry_required: "The provider or the endpoint is about to change. Please enter the key again for that: it is never shown in clear, and without this step an existing key could be sent to a new address by someone who does not know it."

@@ -18,8 +18,8 @@
 # lane — the old space keeps serving search until the new one is complete.
 #
 # Domain failures use precise codes: :package_not_found / :package_not_published /
-# :package_not_curated / :unknown_tier / :tier_not_offered /
-# :tier_credential_unusable.
+# :package_not_curated / :missing_tier / :unknown_tier / :tier_not_offered /
+# :tier_model_missing / :tier_credential_unusable.
 
 module Actors
   class SelectAiPackage < BaseActor
@@ -30,8 +30,7 @@ module Actors
 
     # @param organisation [Organisation] whose package choice changes
     # @param params [Hash, ActionController::Parameters] :ai_package_id (blank =
-    #   back to "Eigene Konfiguration"), :ai_package_tier_key (blank = the
-    #   default rung)
+    #   back to "Eigene Konfiguration"), :ai_package_tier_key (required for a package)
     # @param current_user [User] REQUIRED since P4e, and no longer only for the
     #   ai_package_selected_by stamp: #log_choice writes an Activity, whose `actor`
     #   is a mandatory belongs_to (activity.rb:48, actor_id NOT NULL). With nil the
@@ -91,6 +90,8 @@ module Actors
       # The protocol is stamped for a rung change too: same columns, same
       # responsibility trail. Who moved this org onto the expensive rung is as
       # much an operating fact as who chose the jurisdiction (§7).
+      access_changed = previous_package&.id != package&.id || previous_tier_key != tier_key
+      @organisation.assign_attributes(ai_connection_status: nil, ai_connection_checked_at: nil) if access_changed
       @organisation.update!(ai_package: package, ai_package_tier_key: tier_key,
                             ai_package_selected_at: Time.current,
                             ai_package_selected_by: @current_user)
@@ -226,10 +227,7 @@ module Actors
         'to_package_id' => package&.id,
         'to_package' => package_label(package),
         'to_jurisdiction' => package&.effective_jurisdiction,
-        # Blank and DEFAULT_KEY mean the same rung (see #resolve_tier_key), so the
-        # trail states the rung rather than reproducing the difference between two
-        # ways of writing it.
-        'from_tier_key' => previous_tier_key.presence || ::AiPackageTier::DEFAULT_KEY,
+        'from_tier_key' => previous_tier_key.presence,
         'to_tier_key' => tier_key,
         # Whether this choice also triggered a paid re-embedding — the operating
         # half of the same decision, and the only field here that cannot be
@@ -318,9 +316,7 @@ module Actors
       # reachable by hand-built POST alone. What it did buy was a hole:
       # #published_package_must_carry_the_full_ladder validates `if curated? &&
       # active?`, so an UNPUBLISHED package may legitimately lose a rung, and
-      # writes onto exactly that package were the ones the exemption let through
-      # (Factory#curated_tier and AiPackage#utility_tier then degrade silently, by
-      # design — their fallbacks are cost decisions, but they assume a full ladder).
+      # writes onto exactly that package were the ones the exemption let through.
       #
       # Unfreezing that customer is a UI job, not an Actor permission: render the
       # current package's card outside the filters (P4, together with the guided
@@ -330,29 +326,19 @@ module Actors
       package
     end
 
-    # Blank means the default rung — the state every org starts in, and the one
-    # the P2 card still posts when it only selects a package. A deselection
-    # carries no ladder at all, so the column goes back to NULL rather than
-    # keeping a rung that no longer refers to anything.
+    # The chooser submits the tier it displayed. A missing parameter cannot
+    # confer consent to another tier. Deselecting clears both columns.
     def resolve_tier_key(package)
       return nil if package.nil?
 
-      key = param(:ai_package_tier_key).presence || ::AiPackageTier::DEFAULT_KEY
+      key = param(:ai_package_tier_key)
+      reject!(:missing_tier) if key.blank?
       reject!(:unknown_tier, key: key) unless ::AiPackageTier::KEYS.include?(key)
-      # Through the model, not a lookup of its own: the catalogue card judges the
-      # blank-key case before offering its button (AiPackage#default_selection_tier),
-      # and a second detect here is how the two would drift into a button that
-      # only ever produces this refusal.
       tier = package.tier_for(key)
       reject!(:tier_not_offered, key: key) if tier.nil?
-      # A rung whose credential can no longer serve chat: the Factory refuses it
-      # (curated_chat_resolution asks usable_for?(:chat) — enabled, purpose,
-      # endpoint) rather than degrading to the provider default. Without this the
-      # org would be moved onto the rung and only find out at the next chat
-      # message — a write that succeeds and breaks the feature. The rung
-      # validation on AiPackageTier does not cover it, because the credential is
-      # edited AFTER the package was saved.
-      reject!(:tier_credential_unusable, key: key) unless tier.chat_credential&.usable_for?(:chat)
+      failure = tier.chat_failure
+      reject!(:tier_model_missing, key: key) if failure == :missing_model
+      reject!(:tier_credential_unusable, key: key) if failure
 
       key
     end

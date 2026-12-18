@@ -5,10 +5,8 @@ require 'rails_helper'
 # What:  the Rack::Attack bucket of the AI connection test (ai_connection_checks/user):
 #        "Verbindung testen" and a save with "Speichern und prüfen" count per signed-in
 #        person, and every other request stays out of it.
-# Why:   each test asks the configured model for one short answer, booked nowhere and
-#        past the opt-in and the quota (Lalabase::Llm::ConnectionCheck). On a package or
-#        a system credential those tokens are the operator's, and any account admin of
-#        any organisation may press the button.
+# Why:   a successful test asks the selected model for a short answer without
+#        a booking. A package answer also requires opt-in and quota.
 # How:   the discriminator on requests built like the browser's, and the real
 #        middleware with Rack::Attack switched on for the limit itself.
 RSpec.describe 'The throttle bucket of the AI connection test', :ci_guard, type: :request do
@@ -46,8 +44,10 @@ RSpec.describe 'The throttle bucket of the AI connection test', :ci_guard, type:
     end
   end
 
-  describe 'through the middleware' do
-    let(:organisation) { create(:organisation) }
+  describe 'through the middleware', :chat_wire do
+    let(:organisation) do
+      create(:organisation, ai_provider: 'openai', ai_access_token: wire.key('test'), preferred_chat_model: 'selected')
+    end
     let(:admin) do
       create(:user).tap do |each|
         ActsAsTenant.with_tenant(organisation) do
@@ -68,9 +68,6 @@ RSpec.describe 'The throttle bucket of the AI connection test', :ci_guard, type:
     end
 
     it 'passes up to the limit across both buttons and answers 429 past it' do
-      probe = instance_double(Lalabase::Llm::OpenAiProvider, connectivity_check: true, answer_check: true,
-                                                             customer_endpoint?: false)
-      allow(Lalabase::Llm::Factory).to receive_messages(chat_probe: probe, own_chat_access?: true)
       sign_in admin
 
       Prosopite.pause do
@@ -79,14 +76,15 @@ RSpec.describe 'The throttle bucket of the AI connection test', :ci_guard, type:
           expect(response).to have_http_status(:redirect)
         end
         patch organisation_ai_configuration_path(organisation),
-              params: { ai_provider: 'openai', ai_access_token: "sk-#{'x' * 30}", check: '1' }
+              params: { ai_provider: 'openai', ai_access_token: wire.key('test'), preferred_chat_model: 'selected', check: '1' }
         expect(response).to have_http_status(:redirect)
 
         post test_connection_organisation_ai_settings_path(organisation)
       end
 
       expect(response).to have_http_status(:too_many_requests)
-      expect(probe).to have_received(:answer_check).exactly(Rack::Attack::AI_CONNECTION_CHECKS_LIMIT).times
+      expect(wire.calls).to eq([['GET', 'api.openai.com', '/v1/models', nil, 'test'],
+                                ['POST', 'api.openai.com', '/v1/chat/completions', 'selected', 'test']] * Rack::Attack::AI_CONNECTION_CHECKS_LIMIT)
     end
   end
 end

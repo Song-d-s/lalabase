@@ -19,9 +19,9 @@ require 'ipaddr'
 # 2026-08-05). Making the endpoint settable is the whole point of S7, and it is
 # also what turns E2's "never drop the stored key" into an exfiltration primitive
 # if left unguarded: keep the key, repoint the endpoint, and the next chat call
-# hands the decrypted BYOK token to whoever owns that URL — a key the UI only ever
-# shows masked (Organisation#masked_ai_token). #reject_token_reentry! and
-# #reject_unsafe_api_base! are the two halves that close it, and they are the
+# hands the decrypted BYOK token to whoever owns that URL.
+# #reject_token_reentry! and
+# #api_base_error are the two halves that close it, and they are the
 # reason this actor refuses writes the old #update happily accepted.
 
 module Actors
@@ -44,21 +44,12 @@ module Actors
     # halves of one decision cannot file under different names.
     ACTIVITY_ACTION = AiConfigurationAudit::ACTION
 
-    # Which fields an own access needs, per provider — L7. Not decoration: an
-    # organisation whose own access is incomplete is not "partly configured", it is
-    # BROKEN, because BYOK is terminal (Organisation#has_valid_ai_configuration?
-    # never falls back to the system credential once own credentials are present).
-    # Saving an unusable combination therefore switches AI off in practice while the
-    # form reports success — which is what this table exists to prevent.
-    #
-    # PRESENCE only. The shape of a key is a different question and belongs to its
-    # owner: #reject_unusable_token! asks Organisation#own_ai_token_usable?, which
-    # knows that `google` needs a service-account JSON and `openai` an sk-/org- key.
-    # Answering that here would be a second copy of a rule that already exists.
+    # Native providers can list models after the first save. Chat stays
+    # unavailable until a model has been chosen. A custom endpoint also
+    # accepts a model the administrator supplies without a directory.
     REQUIRED_FIELDS = {
       AiCredential::PROVIDER_OPENAI => %i[ai_access_token],
       AiCredential::PROVIDER_ANTHROPIC => %i[ai_access_token],
-      AiCredential::PROVIDER_GOOGLE => %i[ai_access_token],
       AiCredential::PROVIDER_OPENAI_COMPATIBLE => %i[ai_access_token ai_api_base preferred_chat_model]
     }.freeze
 
@@ -67,10 +58,7 @@ module Actors
     # column outside the audit is a change nobody can reconstruct afterwards.
     WRITABLE = AiConfigurationAudit::COLUMNS
 
-    # Seconds the endpoint's DNS lookup may take. It runs while #perform holds the
-    # organisation's row lock, so a stalled resolver must not hold that lock for the
-    # system resolver's own limits. A name that does not answer in time is refused
-    # like one that does not resolve.
+    # Bound DNS work before acquiring the organisation's row lock.
     API_BASE_LOOKUP_TIMEOUT = 3
 
     def initialize(organisation:, params:, current_user:)
@@ -85,27 +73,30 @@ module Actors
     end
 
     def perform
-      # FIRST, and inside the actor's transaction. Everything below compares an
-      # intended state against a stored one — the completeness check, the re-entry
-      # rule, the audit row's "from" side — and all three are lies if the stored
-      # side is a row somebody else has already moved. Same lock Actors::SelectAiPackage
-      # takes for the same reason (its rationale is spelled out at
-      # AiSettingsController#select_package): a pre-lock read speaks about a row this
-      # request may no longer be writing. lock! reloads, so it must run before any
-      # assignment.
+      provider = AiCredential.normalize_provider(@params[:ai_provider])
+      reject!(:own_vertex) if provider == AiCredential::PROVIDER_GOOGLE
+      reject!(:unknown_provider) unless AiCredential.own_chat_providers.include?(provider)
+
+      @params[:ai_provider] = provider
+
+      # DNS must finish before the row lock. After the lock reloads the
+      # organisation, check that the intended URL is still the one tested.
+      # All credential comparisons and the audit use the locked record.
+      endpoint = @params.fetch(:ai_api_base, @organisation.ai_api_base).presence
+      endpoint_error = api_base_error(endpoint)
       @organisation.lock!
-
-      provider = @params[:ai_provider].to_s
-      reject!(:unknown_provider) unless AiCredential::PROVIDERS.include?(provider)
-
       previous = current_values
       # Assigned, not merged into a parallel hash: every check below then asks the
       # RECORD, which is also what Organisation#own_ai_token_usable? reads. One
       # representation of "what is about to be stored" instead of two that can drift.
       @organisation.assign_attributes(writable_attributes)
-      drop_model_of_previous_provider(previous)
+      raise ActiveRecord::StaleObjectError.new(@organisation, 'update') unless @organisation.ai_api_base.presence == endpoint
 
-      reject_invalid!(provider, previous)
+      check_model!(previous)
+
+      reject_invalid!(provider, previous, endpoint_error)
+      access_changed = previous != current_values && !@organisation.ai_package&.curated?
+      @organisation.assign_attributes(ai_connection_status: nil, ai_connection_checked_at: nil) if access_changed
       @organisation.save!
 
       log_change(previous)
@@ -117,9 +108,9 @@ module Actors
     # model are missing" is more useful than "the key does not fit", and both are more
     # useful than the re-entry demand, which is about a write the customer may not
     # realise they are making.
-    def reject_invalid!(provider, previous)
+    def reject_invalid!(provider, previous, endpoint_error)
       reject_incomplete!(provider)
-      reject_unsafe_api_base!
+      reject!(endpoint_error) if endpoint_error
       reject_token_reentry!(previous)
       reject_unusable_token!(provider)
     end
@@ -149,9 +140,7 @@ module Actors
     #
     # Removing an access is therefore a SEPARATE, explicit action, not something a save
     # can do by omission: Actors::RemoveAiConfiguration, the companion E2-A asks for. It
-    # is not optional decoration — Factory#resolve_credentials takes the BYOK branch for
-    # as long as a token is stored, so without it an organisation without a package would
-    # have no way back to the system credential at all.
+    # is the only way to clear a stored key.
     def writable_attributes
       WRITABLE.each_with_object({}) do |field, attrs|
         next unless @params.key?(field)
@@ -161,34 +150,31 @@ module Actors
       end
     end
 
-    # A model belongs to its provider: "claude-…" names nothing at OpenAI. The form of
-    # the access no longer sends the model for a provider that has a list (its choice
-    # is a form of its own, which keeps the stored key), so a change of provider that
-    # says nothing about the model would otherwise carry the old provider's model
-    # along, and every chat would ask the new provider for a model it does not have.
-    # Cleared, the provider's default serves. A write that names a model keeps it.
-    #
-    def drop_model_of_previous_provider(previous)
-      return if @params.key?(:preferred_chat_model)
-
-      @organisation.preferred_chat_model = nil if @organisation.ai_provider != provider_stored_in(previous)
+    # The model belongs to the provider and its endpoint. The access form
+    # omits it for native providers. Preserve it for a rotation at the same
+    # recipient. Without an existing key the old model was never shown,
+    # so it cannot become operative on first setup.
+    def check_model!(previous)
+      if previous['ai_access_token'].blank? || recipient_changed?(previous)
+        @organisation.preferred_chat_model = nil unless @params.key?(:preferred_chat_model)
+      elsif previous['preferred_chat_model'].present? && @organisation.preferred_chat_model.blank?
+        reject!(:missing_model)
+      end
     end
 
-    # A stored key without a provider column is an OpenAI access: that is where the
-    # Factory sends it (Factory#chat_provider_name, Organisation#has_own_ai_credentials?).
-    # So naming OpenAI for such a row moves nothing, neither the model nor the key.
-    def provider_stored_in(previous)
-      previous['ai_provider'].presence || AiCredential::PROVIDER_OPENAI
+    def recipient_changed?(previous)
+      @organisation.ai_provider != AiCredential.normalize_provider(previous['ai_provider']) ||
+        @organisation.ai_api_base != previous['ai_api_base']
     end
 
     # Reads the RECORD, i.e. what is about to be stored — a form that leaves the token
     # blank is keeping the stored one, and that stored one satisfies the requirement.
     #
-    # fetch WITHOUT a default, deliberately: a provider added to AiCredential::PROVIDERS
+    # fetch WITHOUT a default, deliberately: a provider added to AiCredential.own_chat_providers
     # but not to the table above would otherwise get zero requirements and save an
     # unusable access in silence. Loud here beats plausible later; same choice
     # AiSettingsController::SEARCH_OUTCOMES makes for the same reason. Unreachable by a
-    # request — #perform rejects anything outside PROVIDERS first — so the KeyError can
+    # request — #perform rejects unsupported providers first — so the KeyError can
     # only ever be a developer's missing table row.
     def reject_incomplete!(provider)
       missing = REQUIRED_FIELDS.fetch(provider).select { |field| @organisation.public_send(field).blank? }
@@ -212,13 +198,13 @@ module Actors
     # Lalabase::Llm::PublicEndpointAdapter asks again for every connection and sends the
     # socket to exactly the address it judged. The embedding lane (embedding_api_base)
     # has no org-side write path yet; when S5 adds one, it calls the same owner.
-    def reject_unsafe_api_base!
-      base = @organisation.ai_api_base
+    def api_base_error(base)
       return if base.blank?
 
       uri = parsed_api_base(base)
-      reject!(:api_base_not_https) unless uri.is_a?(URI::HTTPS) && uri.hostname.present?
-      reject!(:api_base_not_public) unless public_host?(uri.hostname)
+      return :api_base_not_https unless uri.is_a?(URI::HTTPS) && uri.hostname.present? && uri.userinfo.nil?
+
+      :api_base_not_public unless public_host?(uri.hostname)
     end
 
     def parsed_api_base(base)
@@ -234,7 +220,7 @@ module Actors
     # The other half of the exfiltration guard. Keeping a stored key (E2-A) is safe only
     # as long as the key keeps pointing where its owner pointed it. Moving the provider
     # or the endpoint underneath a key the current admin never saw is a way to READ that
-    # key — the UI only ever renders it masked — so such a move has to be paid for by
+    # key — the UI never renders it — so such a move has to be paid for by
     # typing the key in again.
     #
     # Not a validation of the key itself: supplying a new token satisfies this in every
@@ -242,8 +228,7 @@ module Actors
     def reject_token_reentry!(previous)
       return if @params[:ai_access_token].present?
       return if previous['ai_access_token'].blank?
-      return unless @organisation.ai_provider != provider_stored_in(previous) ||
-                    @organisation.ai_api_base != previous['ai_api_base']
+      return unless recipient_changed?(previous)
 
       reject!(:token_reentry_required)
     end
@@ -251,8 +236,7 @@ module Actors
     # Asks the ONE owner of "does this key shape fit this provider"
     # (Organisation#own_ai_token_usable?, public since S7 for exactly this call) BEFORE
     # the write, so the answer cannot become "not configured" only after a save that
-    # reported success. Presence alone let `openai` store a garbage key and `google` a
-    # non-JSON one, and BYOK is terminal, so both switched AI off in practice.
+    # reported success. Presence alone let `openai` store a malformed key and report success.
     def reject_unusable_token!(provider)
       return if @organisation.own_ai_token_usable?(provider)
 

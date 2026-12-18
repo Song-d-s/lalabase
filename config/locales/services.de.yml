@@ -36,7 +36,9 @@ de:
         not_alone: "In dieser Unterhaltung bist du nicht mehr allein. Über den Vorschlag entscheidest du nicht mehr."
         proposal_gone: "Dieser Vorschlag gilt nicht mehr."
       save_ai_configuration:
-        unknown_provider: "Unbekannter Anbieter."
+        unknown_provider: "Bitte wähle einen unterstützten Anbieter."
+        own_vertex: "Vertex ist nur über ein Paket verfügbar. Wähle für den eigenen Zugang einen anderen Anbieter."
+        missing_model: "Wähle ein Chat-Modell. Dein bisheriges Modell bleibt gespeichert."
         incomplete: "Für %{provider} fehlt noch: %{fields}. Ohne diese Angaben wäre der eigene Zugang unvollständig, und die KI würde für die Organisation als nicht konfiguriert gelten."
         unusable_token: "Der hinterlegte Schlüssel passt nicht zum Format, das %{provider} erwartet. Gespeichert würde er die KI für die Organisation abschalten, statt sie einzurichten."
         token_reentry_required: "Anbieter oder Endpunkt sollen sich ändern. Bitte trage den Schlüssel dafür erneut ein: er wird nie im Klartext angezeigt, und ohne diesen Schritt könnte ein bestehender Schlüssel an eine neue Adresse geschickt werden, ohne dass jemand ihn kennt."
