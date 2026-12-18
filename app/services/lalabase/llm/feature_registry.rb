@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# THE requirements side of the AI features — which lane, which pin, which metering
+# THE requirements side of the AI features — which lane, which tier, which metering
 # action, which seam. Read by the UI gate (Organisation#ai_available_for?) AND by the
 # routing (Lalabase::Llm::Factory.for_feature), so the two cannot drift apart.
 # Entry point: fetch
@@ -33,7 +33,7 @@ module Lalabase
     module FeatureRegistry
       class InvalidFeatureError < StandardError; end
 
-      # The two lanes route INDEPENDENTLY (chat off ai_*, embeddings off embedding_*)
+      # Chat and embeddings route independently (chat off ai_*, embeddings off embedding_*)
       # and their switching costs differ by orders of magnitude: a chat switch takes
       # effect immediately, an embedding switch forces a full reindex — without which
       # every search silently returns zero hits (plan §7.1, real incident 2026-07-30).
@@ -46,20 +46,12 @@ module Lalabase
       # (Factory#speech_access).
       LANES = %i[chat embedding speech].freeze
 
-      # The reasons, derived from states that actually exist (plan E4): five of the
-      # chat and embedding lanes, four of the speech lane. Quota is
-      # deliberately NOT among them: it is dynamic, it has its own UI (AiQuotaHelper +
-      # shared/ai/*), and folding it in here would make the button disappear where the
-      # right UX is "button plus quota banner".
-      REASONS = %i[ai_disabled no_credential provider_incapable pinned_elsewhere
-                   unsupported_provider
+      # Quota has a separate, dynamic gate. The UI can keep the button visible
+      # and explain the current budget in its quota banner.
+      REASONS = %i[ai_disabled no_credential provider_incapable unsupported_provider
                    speech_not_set_up own_key_without_speech speech_outside_package speech_outside_choice].freeze
 
-      Feature = Struct.new(:key, :lanes, :pin, :pin_reason, :action, :seam, :utility, keyword_init: true) do
-        def pinned?
-          pin.present?
-        end
-
+      Feature = Struct.new(:key, :lanes, :action, :seam, :utility, keyword_init: true) do
         # A HELPER path (KI-Pakete P3, doc/ki_pakete_plan.md §2.1): it takes the
         # package's cheapest rung no matter which rung the org picked, because an
         # expensive model buys almost nothing here.
@@ -76,11 +68,9 @@ module Lalabase
       # anything useful, and asking a second time for the reason would run the
       # resolution twice — two runs that can disagree.
       #
-      # `lane` is set only on a failure, and names the lane that failed; `reason` nil
-      # means available. `required_provider` names the provider the failing (or, on
-      # success, the first declared) lane resolves to — the interpolation for
-      # shared.ai.unavailable.*.
-      Availability = Struct.new(:available, :reason, :required_provider, :lane, keyword_init: true) do
+      # For a lane failure the hint uses the provider from that resolution.
+      # On success there is no failed lane and no provider to look up again.
+      Availability = Struct.new(:available, :reason, :provider_name, :lane, keyword_init: true) do
         def available?
           !!available
         end
@@ -96,31 +86,11 @@ module Lalabase
 
         unknown = feature.lanes - LANES
         raise InvalidFeatureError, "Feature #{feature.key.inspect} declares unknown lane(s) #{unknown.inspect}" if unknown.any?
-
-        # A pin and a utility marking contradict each other TODAY: a pin names
-        # ONE provider this path may run on, a utility marking says "take the
-        # cheapest rung the org's configuration offers" — and that rung routinely
-        # sits on a different provider. The combination is not forbidden in
-        # principle, it just has no defined precedence yet, and letting it load
-        # would pick one silently. Whoever needs both decides here first
-        # (KI-Pakete P3).
-        if feature.pinned? && feature.utility?
-          raise InvalidFeatureError,
-                "Feature #{feature.key.inspect} is both pinned to #{feature.pin.inspect} and marked utility — " \
-                'the pin names a provider, the utility rung names a different one; decide which wins before using both'
-        end
-
-        # pin_reason is MANDATORY with a pin — the machine-readable version of the
-        # comments the pins carry today, and unlike a comment it disappears together
-        # with the pin instead of outliving it (plan §5.1).
-        return unless feature.pinned? && feature.pin_reason.blank?
-
-        raise InvalidFeatureError, "Feature #{feature.key.inspect} is pinned to #{feature.pin.inspect} without a pin_reason"
       end
 
-      def build_feature(key:, lanes:, action:, seam:, pin: nil, pin_reason: nil, utility: false)
-        Feature.new(key: key, lanes: lanes.freeze, pin: pin, pin_reason: pin_reason,
-                    action: action, seam: seam, utility: utility).tap { |feature| validate_entry!(feature) }
+      def build_feature(key:, lanes:, action:, seam:, utility: false)
+        Feature.new(key: key, lanes: lanes.freeze, action: action, seam: seam, utility: utility)
+               .tap { |feature| validate_entry!(feature) }
       end
 
       # The 15 entries: the 12 of plan §E2, since K5b the glossary extraction, the
@@ -128,51 +98,24 @@ module Lalabase
       # rather than repeating its string, so a renamed action breaks loudly here
       # instead of quietly mis-attributing metering (plan §7.7).
       #
-      # `utility: true` is a CODE property of the path, not a customer setting
-      # (KI-Pakete P3, doc/ki_pakete_plan.md §2.1 — it settles the "Utility-Achse"
-      # the Reichweite plan deferred in its E2). It says: on this path a more
-      # expensive model buys close to nothing, so the org runs it on the cheapest
-      # rung its configuration offers, whichever rung it picked for chat. Two
-      # things it does NOT say, both easy to misread:
-      #
-      # * It is not a provider statement (E7). The rung is still the org's own —
-      #   the jurisdiction it chose holds, only the model within it gets cheaper.
-      #   That is why this line may live here while a provider name may not, and
-      #   why the whole interpretation of the flag lives in the Factory.
-      # * It is not a promise that anything changes. An org whose configuration
-      #   has no ladder at all has no cheaper rung to take, so helper paths there
-      #   route exactly as they did before this flag existed.
+      # The Factory resolves each tier's provider, credential and model.
+      # Helper features use the cheapest tier (utility: true). Other chat features
+      # use the organisation's chosen tier. Their providers can differ. With a
+      # single chat configuration, both paths use that configuration.
       FEATURES = [
         # The assistant's write paths (AssistantChatsController and
         # AssistantChatpostsController) enqueue the very same ChatResponseJob, so this
         # is one routing decision. Whoever wants a separate route splits the entry then.
-        # Routes by key since R6 — a marking here (utility:, pin:) would be LIVE.
-        # It deliberately carries none: the chat answer is what the customer
-        # reads and judges the AI by, so the rung stays the org's own choice.
+        # Customer-facing answers use the organisation's selected tier.
         build_feature(key: :chat, lanes: %i[chat],
                       action: ActionRegistry::CHAT_MESSAGE, seam: 'ChatResponseJob'),
         build_feature(key: :document_summary, lanes: %i[chat], utility: true,
                       action: ActionRegistry::SUMMARY, seam: 'SummaryProcessingService'),
-        # Unpinned since #391/S2 — verified in TicketSummaryService#call, which
-        # since KI-Pakete P3 both GATES and ROUTES on this row (for_feature).
-        # The plan's §E2 table still shows the old pin.
         build_feature(key: :ticket_summary, lanes: %i[chat], utility: true,
                       action: ActionRegistry::SUMMARY, seam: 'TicketSummaryService'),
-        # Unpinned since #391/S2 — verified in Actors::CreateAiPost#perform.
-        # Routes by key since R6; unmarked for the same reason as :chat above —
-        # the answer lands in front of the customer, so the rung is theirs.
         build_feature(key: :ask_ai_post, lanes: %i[chat],
                       action: ActionRegistry::POST_AI, seam: 'Actors::CreateAiPost'),
-        # THE one technically justified pin, and the only one left of the original
-        # eight. Since R3 this line is also the only PLACE a pin exists: the seam
-        # builds it (factory.rb#for_feature) and the gate reads it, so
-        # provider_pin_guard_spec's door-1 allowlist is empty.
         build_feature(key: :customer_description, lanes: %i[chat],
-                      pin: ::AiCredential::PROVIDER_OPENAI,
-                      pin_reason: 'gpt-6-luna is a reasoning model: reasoning_effort travels via ' \
-                                  'provider_options and OpenAiProvider::REASONING_MODEL_PATTERN switches ' \
-                                  'the request to the max_completion_tokens dialect (no temperature). ' \
-                                  'Sending that to Anthropic or Gemini does not degrade — it breaks.',
                       action: ActionRegistry::CUSTOMER_DESCRIPTION, seam: 'CustomerDescriptionGenerator'),
         # Extraction, not composition: the answer is a list of names out of a
         # transcript, and the cheap model finds them.
@@ -338,26 +281,16 @@ module Lalabase
           # First failure wins, in DECLARED lane order — reason and lane belong
           # together, so an org missing both configurations is told about one lane at
           # a time instead of getting a mixed answer.
-          return Availability.new(available: false, reason: reason, required_provider: provider, lane: lane)
+          return Availability.new(available: false, reason: reason, provider_name: provider, lane: lane)
         end
 
-        # On success `lane` stays nil (nothing failed); required_provider names the
-        # first declared lane's provider, i.e. what this feature is "about".
-        Availability.new(available: true, reason: nil, lane: nil,
-                         required_provider: lane_provider(feature.lanes.first, feature, organisation))
+        Availability.new(available: true)
       end
 
       # The sentence a surface shows when it withholds a feature. ONE place, because
       # the reason set and its copy are the same contract this module already owns —
       # the guard spec below already enforces a shared.ai.unavailable.<reason> per
       # locale for every reason but :ai_disabled.
-      #
-      # R3 is what made it worth extracting: three surfaces refuse the same feature
-      # (the customer-export view, Actors::GenerateGroupCustomerDescriptions and its
-      # async twin in BulkCustomerDescriptionGenerator). They differ in WHICH reasons
-      # they explain — the view speaks only for :pinned_elsewhere — but never in WHAT
-      # they say about one, and hand-writing that mapping a third time is the point
-      # where a convention stops being one (CLAUDE.md, "fehlende Abstraktion").
       #
       # :ai_disabled deliberately reuses the canonical opt-in copy rather than a forked
       # key (E4) — the same decision the locale file records above the block.
@@ -368,15 +301,11 @@ module Lalabase
       # context, so an admin reads "an administrator can enable it" about themself.
       # The admin/member split lives with the surfaces that know their audience.
       # @return [String, nil] nil for an available feature
-      def unavailable_hint(availability, organisation)
+      def unavailable_hint(availability, _organisation)
         return nil if availability&.available?
         return I18n.t('shared.ai.disabled_member_hint') if availability.nil? || availability.reason == :ai_disabled
 
-        # `current` is consumed only by :pinned_elsewhere (a pin is a chat-lane
-        # property in v1); passing it always keeps the branch out of the caller.
-        I18n.t("shared.ai.unavailable.#{availability.reason}",
-               provider: provider_label(availability.required_provider),
-               current: provider_label(Factory.chat_provider_name(organisation)))
+        I18n.t("shared.ai.unavailable.#{availability.reason}", provider: provider_label(availability.provider_name))
       end
 
       # The name an admin knows from the AI settings screen, not the routing key —
@@ -414,27 +343,7 @@ module Lalabase
         # end — only one package version later.
         provider = Factory.chat_provider_name(organisation, utility: feature.utility?)
 
-        if feature.pinned?
-          # These two lines ARE the S4 pair (ai_available_pinned? /
-          # ai_pinned_elsewhere?, deleted in R3), ORDER included: that a usable
-          # credential for the pinned provider exists is NOT enough. Running the
-          # feature would ship the org's data to a provider its admin did not choose,
-          # so the pin question is asked BEFORE the credential question — and it is
-          # also the more actionable explanation. Swapping them leaves every boolean
-          # identical and only changes the REASON, which is why the org that fails
-          # BOTH halves is pinned twice in organisation_ai_availability_spec.
-          return [:pinned_elsewhere, feature.pin] unless provider == feature.pin
-          return [:no_credential, feature.pin] unless organisation.has_valid_ai_configuration?(feature.pin)
-
-          return nil
-        end
-
-        # The same two questions has_valid_ai_configuration? answers internally, split
-        # so the UI can tell "legacy provider we cannot build" from "no credential".
-        # The BOOLEAN is identical either way — that is what keeps an unpinned chat
-        # row equivalent to the pre-registry formula
-        # (ai_enabled? && has_valid_ai_configuration?(chat_provider_name)), which the
-        # equivalence matrix still compares against (plan §8).
+        # Distinguish an unsupported provider from a missing credential for the UI.
         return [:unsupported_provider, provider] unless AiCredential.implemented_providers.include?(provider)
         return [:no_credential, provider] unless organisation.has_valid_ai_configuration?(provider, utility: feature.utility?)
 
@@ -442,9 +351,6 @@ module Lalabase
       end
       private_class_method :chat_failure
 
-      # No pin handling here on purpose: in v1 a pin is a CHAT-lane property (no
-      # embedding path is pinned), and Factory.for_feature routes the embedding lane
-      # the same way — gate and route stay paired.
       def embedding_failure(organisation)
         provider = Factory.embedding_provider_name(organisation)
         return [:unsupported_provider, provider] unless AiCredential.implemented_providers.include?(provider)
@@ -461,16 +367,6 @@ module Lalabase
       end
       private_class_method :embedding_failure
 
-      # Which provider a lane resolves to for this org — the pin for a pinned chat
-      # feature, otherwise the org's own choice for that lane.
-      def lane_provider(lane, feature, organisation)
-        return feature.pin if lane == :chat && feature.pinned?
-        return Factory.chat_provider_name(organisation, utility: feature.utility?) if lane == :chat
-        return Factory.speech_access(organisation).provider_name if lane == :speech
-
-        Factory.embedding_provider_name(organisation)
-      end
-      private_class_method :lane_provider
       private_class_method :build_feature
     end
   end

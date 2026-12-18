@@ -12,13 +12,8 @@
 # twin: BulkCustomerDescriptionGenerator#generate_all carries the same billed
 # refuse for the async job path (enqueue-then-billed race, retry_on replays).
 #
-# Refuses orgs that cannot use the feature at all, for the same structural reason
-# (R3, doc/ai_feature_registry_plan.md): :customer_description is pinned to OpenAI
-# and cannot follow the org's choice, so the feature is switched OFF and explained
-# rather than silently routed there — and the same gate now also names a missing
-# credential instead of letting it surface per session. Same twin in generate_all:
-# the org can switch providers, or lose its credential, between enqueue and
-# execution.
+# Check the organisation's chat availability before enqueue or synchronous
+# generation. The bulk generator checks again when a queued job runs.
 module Actors
   class GenerateGroupCustomerDescriptions < BaseActor
     # mode: :enqueued | :synchronous; results: generate_all counters (sync only).
@@ -65,23 +60,8 @@ module Actors
 
     private
 
-    # The whole feature question, asked once (R3): may this org use
-    # :customer_description at all? The same registry row
-    # CustomerDescriptionGenerator routes on, so a refusal here and the provider the
-    # call would have reached are two readings of one line.
-    #
-    # BEFORE the billed guard on purpose: this is the cheaper refusal (no reload,
-    # no DB round-trip) and the more fundamental one — a group that may not use
-    # this feature at all needs no billing verdict.
-    #
-    # Wider than the S4 predecessor, which asked the PROVIDER question alone
-    # (ai_pinned_elsewhere?) and deliberately let a missing credential fall through
-    # to MissingCredentialError, because answering "this feature needs OpenAI" to an
-    # admin whose OpenAI key merely expired would have sent them to the wrong
-    # screen. That objection is what the registry dissolves: the reason travels with
-    # the answer, so :no_credential now says "no usable access for OpenAI" instead —
-    # up front, once, and localized, rather than once per time session out of the
-    # per-session rescue.
+    # Check before reloading the group for billing so a direct POST receives
+    # the same explanation as the export page.
     def guard_feature_available!
       availability = @group.organisation&.ai_available_for?(:customer_description)
       return if availability&.available?

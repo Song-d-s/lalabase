@@ -32,7 +32,7 @@ RSpec.describe 'Organisations::Documents as a glossary source', :ci_guard, type:
   let(:gs) { 'views.organisations.documents.glossary_source' }
   let(:available) { Lalabase::Llm::FeatureRegistry::Availability.new(available: true) }
   let(:unavailable) do
-    Lalabase::Llm::FeatureRegistry::Availability.new(available: false, reason: :no_credential, required_provider: 'openai')
+    Lalabase::Llm::FeatureRegistry::Availability.new(available: false, reason: :no_credential, provider_name: 'openai')
   end
 
   before { ai(available) }

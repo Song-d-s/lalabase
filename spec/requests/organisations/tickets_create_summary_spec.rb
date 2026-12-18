@@ -49,7 +49,7 @@ RSpec.describe 'Tickets create_summary', type: :request do
     # happens to add.
     allow_any_instance_of(Organisation)
       .to receive(:has_valid_ai_configuration?).with('openai', any_args).and_return(true)
-    allow(Lalabase::Llm::Factory).to receive(:build).and_return(provider)
+    allow(Lalabase::Llm::Factory).to receive(:for_feature).and_return(provider)
   end
 
   def successful_provider(summary_text)
@@ -85,7 +85,7 @@ RSpec.describe 'Tickets create_summary', type: :request do
   context 'when no provider can be resolved (missing credential)' do
     before do
       allow_any_instance_of(Organisation).to receive(:has_valid_ai_configuration?).with('openai', any_args).and_return(true)
-      allow(Lalabase::Llm::Factory).to receive(:build)
+      allow(Lalabase::Llm::Factory).to receive(:for_feature)
         .and_raise(Lalabase::Llm::Factory::MissingCredentialError, 'no credential')
     end
 
@@ -199,7 +199,7 @@ RSpec.describe 'Tickets create_summary', type: :request do
     end
 
     it 'redirects to the project before any AI call' do
-      expect(Lalabase::Llm::Factory).not_to receive(:build)
+      expect(Lalabase::Llm::Factory).not_to receive(:for_feature)
 
       post_create_summary(headers: {})
 

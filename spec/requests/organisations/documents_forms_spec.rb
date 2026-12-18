@@ -53,7 +53,7 @@ RSpec.describe 'Document forms', type: :request do
     allow(Lalabase::Llm::FeatureRegistry).to receive(:resolve).and_call_original
     allow(Lalabase::Llm::FeatureRegistry).to receive(:resolve)
       .with(feature_key, anything)
-      .and_return(Lalabase::Llm::FeatureRegistry::Availability.new(available: false, reason: :no_credential, required_provider: 'openai'))
+      .and_return(Lalabase::Llm::FeatureRegistry::Availability.new(available: false, reason: :no_credential, provider_name: 'openai'))
   end
 
   def get_new_frame

@@ -14,16 +14,6 @@
     </p>
   </div>
   <div class="flex flex-wrap items-center gap-2">
-    <%# R3 (doc/ai_feature_registry_plan.md): asks the FEATURE, not a
-        provider. :customer_description is the one pinned entry in the
-        registry (gpt-6-luna is a reasoning model, reasoning_effort travels
-        via provider_options) — and Factory.for_feature routes the generator
-        off that same row, so this button and the call behind it cannot
-        disagree about where the data goes.
-
-        The gate is stricter than "a usable OpenAI credential exists": for a
-        pinned feature the org must actually ROUTE there, otherwise the
-        button would spend its data at a provider its admin did not choose. %>
     <% if editable %>
       <% descriptions = @current_organisation.ai_available_for?(:customer_description) %>
       <% if descriptions.available? %>
@@ -47,14 +37,8 @@
             <%= t("#{ce}.regenerate_descriptions_button") %>
           <% end %>
         <% end %>
-      <%# Show the button DISABLED with its reason for every reason the
-          hint can explain to THIS page's audience (adversarial review
-          R3-B1): unavailable_hint carries a correct, actionable sentence
-          for :no_credential too, so withholding it would leave the admin
-          with an expired key staring at nothing exactly where they look.
-          Only :ai_disabled stays silent here — surfacing opt-in hints is
-          the flat R4 rollout, not this page's job. %>
-      <% elsif %i[pinned_elsewhere no_credential].include?(descriptions.reason) %>
+      <%# Hide AI actions without opt-in. Show an actionable hint for a broken chat configuration. %>
+      <% elsif %i[no_credential unsupported_provider].include?(descriptions.reason) %>
         <%# Disabled rather than absent: the action stays visible where the
             user looks for it, and the sentence next to it answers "why can
             I not click this?" on the spot. No title: attribute — the

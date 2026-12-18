@@ -51,7 +51,7 @@ RSpec.describe 'Organisations::Posts ask_ai code→flash mapping', type: :reques
     let!(:ai_user) { create(:user, is_ai: true) }
 
     before do
-      allow(Lalabase::Llm::Factory).to receive(:build).and_return(provider)
+      allow(Lalabase::Llm::Factory).to receive(:for_feature).and_return(provider)
       allow(provider).to receive(:chat).and_return(chat_result)
     end
 
@@ -65,26 +65,26 @@ RSpec.describe 'Organisations::Posts ask_ai code→flash mapping', type: :reques
     let!(:ai_user) { create(:user, is_ai: true) }
 
     it 'AiDisabledError → disabled_member_hint (only the user post is saved)' do
-      allow(Lalabase::Llm::Factory).to receive(:build).and_raise(Lalabase::Llm::AiDisabledError.new('off'))
+      allow(Lalabase::Llm::Factory).to receive(:for_feature).and_raise(Lalabase::Llm::AiDisabledError.new('off'))
       expect { ask_ai }.to change { post_count }.by(1)
       expect(flash[:alert]).to eq(I18n.t('shared.ai.disabled_member_hint'))
     end
 
     it 'QuotaExceededError → quota_exhausted_member_hint' do
-      allow(Lalabase::Llm::Factory).to receive(:build).and_raise(Lalabase::Llm::QuotaExceededError.new('q'))
+      allow(Lalabase::Llm::Factory).to receive(:for_feature).and_raise(Lalabase::Llm::QuotaExceededError.new('q'))
       ask_ai
       expect(flash[:alert]).to eq(I18n.t('shared.ai.quota_exhausted_member_hint'))
     end
 
     it 'MissingCredentialError → ai_not_configured' do
-      allow(Lalabase::Llm::Factory).to receive(:build)
+      allow(Lalabase::Llm::Factory).to receive(:for_feature)
         .and_raise(Lalabase::Llm::Factory::MissingCredentialError.new('no cred'))
       ask_ai
       expect(flash[:alert]).to eq(I18n.t('flash.posts.ai_not_configured'))
     end
 
     it 'chat AuthError → ai_invalid_key' do
-      allow(Lalabase::Llm::Factory).to receive(:build).and_return(provider)
+      allow(Lalabase::Llm::Factory).to receive(:for_feature).and_return(provider)
       allow(provider).to receive(:chat).and_raise(Lalabase::Llm::Provider::AuthError.new('401'))
       ask_ai
       expect(flash[:alert]).to eq(I18n.t('flash.posts.ai_invalid_key'))
@@ -96,7 +96,7 @@ RSpec.describe 'Organisations::Posts ask_ai code→flash mapping', type: :reques
     # (Provider::HTTP_STATUS_ERRORS).
     context 'when the provider refuses the request' do
       before do
-        allow(Lalabase::Llm::Factory).to receive(:build).and_return(provider)
+        allow(Lalabase::Llm::Factory).to receive(:for_feature).and_return(provider)
         allow(provider).to receive(:chat).and_raise(
           Lalabase::Llm::Provider::RequestRefusedError.new('openai HTTP 404: no such model in org-of-the-access')
         )
@@ -123,7 +123,7 @@ RSpec.describe 'Organisations::Posts ask_ai code→flash mapping', type: :reques
             body: "<html><title>403 Forbidden</title>#{SecureRandom.hex(4000)}</html>", request: nil, response: nil
           )
         )
-        allow(Lalabase::Llm::Factory).to receive(:build)
+        allow(Lalabase::Llm::Factory).to receive(:for_feature)
           .and_return(Lalabase::Llm::AnthropicProvider.new(api_key: 'sk-ant-test'))
 
         expect { ask_ai }.to change { post_count }.by(1)
@@ -149,7 +149,7 @@ RSpec.describe 'Organisations::Posts ask_ai code→flash mapping', type: :reques
   context 'missing AI user → generic fallback' do
     before do
       # No is_ai user in the DB.
-      allow(Lalabase::Llm::Factory).to receive(:build).and_return(provider)
+      allow(Lalabase::Llm::Factory).to receive(:for_feature).and_return(provider)
       allow(provider).to receive(:chat).and_return(chat_result)
     end
 

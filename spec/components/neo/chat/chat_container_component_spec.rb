@@ -173,7 +173,7 @@ RSpec.describe Neo::Chat::ChatContainerComponent, type: :component do
       allow(Lalabase::Llm::FeatureRegistry).to receive(:resolve)
         .with(feature_key, anything)
         .and_return(Lalabase::Llm::FeatureRegistry::Availability.new(
-                      available: false, reason: reason, required_provider: 'openai', lane: :chat
+                      available: false, reason: reason, provider_name: 'openai', lane: :chat
                     ))
     end
 

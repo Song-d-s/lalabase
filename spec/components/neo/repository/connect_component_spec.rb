@@ -217,7 +217,7 @@ RSpec.describe Neo::Repository::ConnectComponent, type: :component do
       allow(Lalabase::Llm::FeatureRegistry).to receive(:resolve)
         .with(feature_key, anything)
         .and_return(Lalabase::Llm::FeatureRegistry::Availability.new(
-                      available: false, reason: reason, required_provider: 'openai', lane: :embedding
+                      available: false, reason: reason, provider_name: 'openai', lane: :embedding
                     ))
     end
 

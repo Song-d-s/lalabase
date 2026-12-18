@@ -14,8 +14,8 @@ require 'rails_helper'
 #   configured        → the switch, as before
 #   opted in, no config → the reason, no switch  (the state R4 introduces)
 #   not opted in      → unchanged; surfaces silent before R4 stay silent
-# Plus a mutation guard per surface: today every unpinned row answers the same, so a
-# mistyped key is invisible in production. Refusing exactly ONE row and leaving a second
+# A key mismatch is easy to miss when two features use the same tier.
+# Refusing exactly ONE row and leaving a second
 # untouched is what makes the key visible. Never a blanket stub on resolve — that answers
 # for every key and makes the file blind to the very defect it guards (#402 review).
 RSpec.describe 'AI opt-in-only surfaces ask their feature row (R4)', type: :request do
@@ -50,7 +50,7 @@ RSpec.describe 'AI opt-in-only surfaces ask their feature row (R4)', type: :requ
     allow(Lalabase::Llm::FeatureRegistry).to receive(:resolve)
       .with(feature_key, anything)
       .and_return(Lalabase::Llm::FeatureRegistry::Availability.new(
-                    available: false, reason: reason, required_provider: 'openai'
+                    available: false, reason: reason, provider_name: 'openai'
                   ))
   end
 

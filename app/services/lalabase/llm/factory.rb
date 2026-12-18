@@ -79,8 +79,12 @@ module Lalabase
         # organisation into a NoMethodError instead of the fail-closed
         # AiDisabledError this seam promises (and specs pin) for every entry.
         ensure_ai_enabled!(organisation)
-        build(provider_name: chat_provider_name(organisation, utility: utility),
-              organisation: organisation, utility: utility)
+        provider_name = chat_provider_name(organisation, utility: utility)
+        klass = chat_provider_class(provider_name)
+        creds = resolve_credentials(provider_name, organisation, utility: utility)
+        # Quota and billing must use the same credential, including for package tiers.
+        Gate.ensure_within_quota!(organisation, credential: creds[:credential])
+        instantiate_chat(klass, creds, organisation)
       end
       private_class_method :build_chat
 
@@ -262,8 +266,7 @@ module Lalabase
       # #routing_disclosure names the chat page's own path (the organisation's
       # rung); a utility feature runs on the cheapest rung, and two rungs can sit
       # on two providers, so a surface that names the recipient of a utility call
-      # asks here with the feature's own flag. A pinned feature is not answered:
-      # its recipient is the pin, and no surface names one today.
+      # asks here with the feature's own flag.
       #
       # @return [String] the credential's display label, else the provider's name
       def chat_recipient_label(organisation, utility: false)
@@ -370,7 +373,7 @@ module Lalabase
 
       # @return [Lalabase::Speech::Route]
       # @raise [AiDisabledError, MissingCredentialError, QuotaExceededError] in the
-      #   order of #build
+      #   order of #build_chat
       def for_speech(organisation)
         ensure_ai_enabled!(organisation)
         access = speech_access(organisation)
@@ -518,8 +521,7 @@ module Lalabase
       end
 
       # Feature-keyed routing (doc/ai_feature_registry_plan.md R1): reads the SAME
-      # registry row Organisation#ai_available_for? gates on, so removing a pin is one
-      # line and there is no second place to forget it (plan §5.2).
+      # registry row Organisation#ai_available_for? uses to select the lane and tier.
       #
       # ADVISORY-FREE by design: this method only routes. It asks no availability
       # question and skips no gate — the lane entry points above still run
@@ -546,12 +548,6 @@ module Lalabase
         # chat, the same silent-failure class the space: kwarg exists to prevent.
         raise ArgumentError, "Feature #{key.inspect} routes the chat lane — space: does not apply" unless space.nil?
 
-        # A pin is a CHAT-lane property in v1 — the same rule the registry gates on.
-        return build(provider_name: feature.pin, organisation: organisation) if feature.pin
-
-        # …and so is the utility rung (P3). Both come off the SAME registry row,
-        # which is what lets the registry refuse the contradictory combination at
-        # load time instead of resolving it here (FeatureRegistry#validate_entry!).
         build_chat(organisation, utility: feature.utility?)
       end
 
@@ -1011,26 +1007,7 @@ module Lalabase
       end
       private_class_method :operator_endpoint?
 
-      # `utility:` selects the package rung the credentials come from (P3); it is
-      # meaningless on the PINNED path, which by definition does not run on the
-      # org's package at all — see #resolve_credentials, where a rung of a
-      # different provider is skipped either way.
-      def build(provider_name:, organisation:, utility: false)
-        ensure_ai_enabled!(organisation)
-        klass = chat_provider_class(provider_name)
-        creds = resolve_credentials(provider_name, organisation, utility: utility)
-        # Quota gate (S3): covers for_chat AND the direct-build callers (summary /
-        # ticket summary / customer description), so no chat-side path bypasses the
-        # gate (test 27). AFTER the opt-in gate; inert for BYOK / non-quota creds.
-        # Judged on the JUST-resolved credential (P0), not a second name-based
-        # lookup — the gate must gate the credential the call will actually bill.
-        # Error precedence is unchanged: with no usable credential, resolution
-        # raises MissingCredentialError and the quota question never arises.
-        Gate.ensure_within_quota!(organisation, credential: creds[:credential])
-        instantiate_chat(klass, creds, organisation)
-      end
-
-      # The DIAGNOSTIC twin of #build: the very provider this org's chat would run
+      # The DIAGNOSTIC twin of #build_chat: the very provider this org's chat would run
       # on, built WITHOUT the two gates (S7/E3, gap L6).
       #
       # Gate-free on purpose, and the reasoning is the same one
@@ -1054,7 +1031,7 @@ module Lalabase
       # credentials would be free to report a green result for a credential no request
       # ever uses, which is precisely the class of defect L5 describes on the other axis.
       #
-      # @return [Lalabase::Llm::Provider] never nil — raises like #build does
+      # @return [Lalabase::Llm::Provider] never nil — raises like #build_chat does
       #   (MissingCredentialError, Provider::Error) so the caller can name the cause.
       def chat_probe(organisation)
         provider_name = chat_provider_name(organisation)
@@ -1080,8 +1057,8 @@ module Lalabase
         instantiate_chat(PROVIDER_CLASSES.fetch(provider_name), own_chat_credentials(organisation), organisation)
       end
 
-      # Split out of #build so the probe above cannot drift from it. Kept as two
-      # methods rather than one, because the ORDER in #build is load-bearing: an
+      # Split out of #build_chat so the probe above cannot drift from it. Kept as two
+      # methods rather than one, because the ORDER in #build_chat is load-bearing: an
       # unknown provider must raise before #resolve_credentials gets a chance to raise
       # MissingCredentialError, otherwise the error names the wrong cause.
       def chat_provider_class(provider_name)
@@ -1111,14 +1088,7 @@ module Lalabase
       #   resolved system AiCredential feeding gate + attribution; nil on BYOK).
       def resolve_credentials(provider_name, organisation, utility: false)
         tier = curated_tier(curated_package(organisation), organisation, utility: utility)
-        # The package governs the org's OWN lane, not a pinned one: for_feature
-        # builds a pinned provider BY NAME (feature.pin), and handing that build
-        # the package credential of a DIFFERENT provider would send e.g. a Mistral
-        # token to OpenAiProvider — the silent wrong-token swap the P0 pin exists
-        # to prevent, arriving from the other side. Comparing the provider is also
-        # what keeps this ONE branch: a nil tier (custom, or no package) falls
-        # through to the two existing branches below, which is what "custom
-        # subsumes BYOK + system" means (§6.1 Detailkonflikt 2).
+        # Keep a tier's credential together with the provider it belongs to.
         return curated_chat_resolution(tier) if tier&.chat_credential&.provider == provider_name
 
         if organisation_has_own?(organisation, provider_name)
@@ -1132,23 +1102,8 @@ module Lalabase
             raise MissingCredentialError,
                   "No active credential configured for provider #{provider_name.inspect}"
           end
-          # ⚠️ The SYSTEM key, therefore the SYSTEM model. organisation
-          # .preferred_chat_model deliberately does NOT take part — same rule and same
-          # reason as the curated branch above (§6.1 Detailkonflikt 1), which this branch
-          # broke until the review of S7.
-          #
-          # It used to win here too, which was harmless only for as long as the column
-          # was reachable from a console alone. S7 turns it into a free text field on the
-          # customer's own configuration screen, and the two branches are NOT mutually
-          # exclusive from the customer's side: an org on BYOK openai_compatible still
-          # lands here for every seam pinned to `openai` (:customer_description is one),
-          # because has_own_ai_credentials?('openai') is false for it. Measured before the
-          # fix: api_key = the operator's system key, chat_model = "o3-pro-expensive".
-          #
-          # Two things went with that, and the second is the quieter one: the customer
-          # picked which model runs on OUR invoice, and the pin was defeated — a pin
-          # names a model because REASONING_MODEL_PATTERN switches the request dialect,
-          # so overriding it is not a matter of taste but a broken request.
+          # The system credential owns its model, even if a preference from
+          # an organisation's own access is still stored.
           {
             api_key: credential.access_token,
             organization_id: credential.organization_id,
@@ -1235,9 +1190,8 @@ module Lalabase
       # whatever was resolved here. ChatResponseJob once handed the Runner the
       # customer-editable column that way, which named the model on the operator's
       # system key and overrode a package rung's effective_chat_model. It hands nil
-      # now (pinned by spec/jobs/chat_response_job_spec.rb). A new caller of
-      # provider#chat hands none either, unless its feature pins one model on one
-      # provider (CustomerDescriptionGenerator).
+      # now (covered by spec/jobs/chat_response_job_spec.rb). All chat features
+      # should let the provider use the model resolved here.
 
       # GDPR org-level opt-in gate (audit 2026-07-03, item 1.2): no tenant content
       # may leave towards an LLM provider unless an org admin explicitly enabled

@@ -2,7 +2,7 @@
 
 require 'rails_helper'
 
-RSpec.describe Lalabase::Llm::Factory do
+RSpec.describe Lalabase::Llm::Factory, :ci_guard do
   let(:organisation) { create(:organisation) }
 
   before { ActsAsTenant.current_tenant = organisation }
@@ -560,18 +560,8 @@ RSpec.describe Lalabase::Llm::Factory do
         expect(described_class.for_chat(organisation).default_chat_model).to eq('gpt-4o')
       end
 
-      # ── THE regression. Nobody finds this one by reading: the two attributes it
-      # asserts come from the SAME branch, and only together do they say what was
-      # wrong. Measured before the fix — api_key was the operator's system key while
-      # chat_model was the customer's free text, i.e. the customer chose which model
-      # runs on our invoice.
-      #
-      # The route is not hypothetical and not "BYOK orgs are excluded": this org HAS
-      # its own access, for openai_compatible. Every seam pinned to `openai`
-      # (:customer_description is one) therefore lands on the system branch for it,
-      # because has_own_ai_credentials?('openai') is false. The pin is the second
-      # casualty — it names a model because REASONING_MODEL_PATTERN switches the
-      # request dialect, so an override is a broken request, not a preference.
+      # Exercise the low-level resolver with a preference belonging to a
+      # different credential. A system credential always owns its model.
       it 'ignores organisation.preferred_chat_model — the customer does not pick the model on our key' do
         organisation.update!(ai_provider: 'openai_compatible', ai_access_token: 'byok-token',
                              ai_api_base: 'https://api.mistral.ai/v1',
@@ -687,8 +677,8 @@ RSpec.describe Lalabase::Llm::Factory do
         .to raise_error(Lalabase::Llm::AiDisabledError)
     end
 
-    it 'raises AiDisabledError from .build (direct entry) when the org has not opted in' do
-      expect { described_class.build(provider_name: 'openai', organisation: disabled_org) }
+    it 'raises AiDisabledError for customer descriptions when the org has not opted in' do
+      expect { described_class.for_feature(:customer_description, disabled_org) }
         .to raise_error(Lalabase::Llm::AiDisabledError)
     end
 
@@ -758,13 +748,13 @@ RSpec.describe Lalabase::Llm::Factory do
   # name-based resolution would gate/bill a different credential than the one
   # that served the call.
   describe 'billing credential carried on the provider (P0)' do
-    it '.build carries the resolved system credential' do
+    it 'carries the resolved system credential on the customer description provider' do
       credential = create(:ai_credential, :active, provider: 'openai')
-      provider = described_class.build(provider_name: 'openai', organisation: organisation)
+      provider = described_class.for_feature(:customer_description, organisation)
       expect(provider.billing_credential).to eq(credential)
     end
 
-    it '.build carries nil for a BYOK org (we do not bill that call)' do
+    it '.for_chat carries nil for a BYOK org (we do not bill that call)' do
       create(:ai_credential, :active, provider: 'openai')
       organisation.update!(ai_provider: 'openai', ai_access_token: 'sk-org-own-key-123456789')
       provider = described_class.for_chat(organisation)
@@ -964,17 +954,16 @@ RSpec.describe Lalabase::Llm::Factory do
           .to raise_error(described_class::MissingCredentialError, /cannot serve chat.*enabled: false/)
       end
 
-      # A pin bypasses the org's choice by DESIGN (registry :customer_description).
-      # Handing that build the package credential would send a Mistral token to
-      # OpenAiProvider — the silent wrong-token swap, arriving from the other side.
-      it 'does not hand the package credential to a pinned build of another provider' do
-        openai_standard = create(:ai_credential, :active, provider: 'openai', access_token: 'sk-system-openai-123')
-        put_on_package
+      it 'keeps customer descriptions on the selected package tier with a competing system credential' do
+        create(:ai_credential, :active, provider: 'openai', access_token: 'sk-system-openai-123')
+        put_on_package(tier_key: 'thorough')
 
         provider = described_class.for_feature(:customer_description, organisation)
 
-        expect(provider).to be_a(Lalabase::Llm::OpenAiProvider)
-        expect(provider.billing_credential).to eq(openai_standard)
+        expect(provider).to be_a(Lalabase::Llm::OpenAiCompatibleProvider)
+        expect(provider.api_base).to eq(mistral_chat.api_base)
+        expect(provider.billing_credential).to eq(mistral_chat)
+        expect(provider.default_chat_model).to eq('mistral-large-latest')
       end
     end
 
@@ -1398,10 +1387,9 @@ RSpec.describe Lalabase::Llm::Factory do
           .to eq(embedding_provider: 'openai_compatible', embedding_model: 'mistral-embed',
                  embedding_dims: 1024)
         expect(embedder.billing_credential).to eq(mistral_embed)
-        # 5. The gate names the same provider the routing does — the drift
-        #    doc/ki_provider_reichweite_plan.md §1.2 counts three incidents of.
+        # 5. No refusal or additional provider lookup is needed on success.
         expect(availability).to be_available
-        expect(availability.required_provider).to eq('openai_compatible')
+        expect(availability.provider_name).to be_nil
         # 6. And a space built now would be pinned to the PACKAGE's credential,
         #    not to whatever active_for_provider answers later (§7b.2).
         expect(described_class.embedding_credentials_for(organisation)[:ai_credential_id])
@@ -1542,7 +1530,7 @@ RSpec.describe Lalabase::Llm::Factory do
     # The counter-half, and the reason the flag is per row rather than per
     # service directory: two of the meetings services sit on the org's rung and
     # two helper paths beside them do not.
-    %i[chat meeting_summary meeting_analysis ask_ai_post].each do |key|
+    %i[chat customer_description meeting_summary meeting_analysis ask_ai_post].each do |key|
       it "routes #{key} on the rung the org chose" do
         provider = described_class.for_feature(key, org_on_thorough)
 

@@ -163,7 +163,7 @@ RSpec.describe 'Project repository manual reindex', type: :request do
         .with(:repository_indexing, anything)
         .and_return(Lalabase::Llm::FeatureRegistry::Availability.new(
                       available: false, reason: :provider_incapable,
-                      required_provider: 'anthropic', lane: :embedding
+                      provider_name: 'anthropic', lane: :embedding
                     ))
       sign_in user
     end
@@ -187,7 +187,7 @@ RSpec.describe 'Project repository manual reindex', type: :request do
       allow(Lalabase::Llm::FeatureRegistry).to receive(:resolve)
         .with(:chat, anything)
         .and_return(Lalabase::Llm::FeatureRegistry::Availability.new(
-                      available: false, reason: :no_credential, required_provider: 'openai'
+                      available: false, reason: :no_credential, provider_name: 'openai'
                     ))
       allow(Lalabase::Llm::FeatureRegistry).to receive(:resolve)
         .with(:repository_indexing, anything).and_call_original

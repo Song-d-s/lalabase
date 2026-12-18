@@ -51,18 +51,8 @@ class BulkCustomerDescriptionGenerator
   #     errors: Array      # Array of error messages for failed sessions
   #   }
   def generate_all
-    # Feature gate — twin of Actors::GenerateGroupCustomerDescriptions#
-    # guard_feature_available! (R3), for the same reason the billed twin below
-    # exists: this generator is reachable through the ASYNC job path, and between
-    # enqueue and execution the org can switch its chat provider or lose its
-    # credential (and a retry_on replays a job that was legal when queued). Without
-    # this, an org that moved to Mistral would still have its time entries sent to
-    # OpenAI by a job it queued yesterday.
-    #
-    # ONE question where the opt-in and the pin used to be two hand-written halves:
-    # the batch is refused up-front with ONE localized sentence naming the actual
-    # reason, instead of looping every session into N raw English exception messages
-    # (the per-session rescue would surface them all in the flash).
+    # A queued job loads the organisation after a possible provider change or
+    # opt-out. Recheck availability here to report one reason for the whole batch.
     availability = group.organisation&.ai_available_for?(:customer_description)
     unless availability&.available?
       @results[:errors] << Lalabase::Llm::FeatureRegistry.unavailable_hint(availability, group.organisation)
