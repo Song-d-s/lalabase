@@ -3,14 +3,14 @@
 require 'rails_helper'
 
 # The STRUCTURE half of R1 (doc/ai_feature_registry_plan.md §8) — the table itself:
-# that every entry is fully defined, that a pin can never lose its reason, that the
+# that every entry is fully defined and provider-independent, that the
 # seams and metering actions it names actually exist, and that the module stays
 # decoupled from the packages domain (E7).
 #
 # The BEHAVIOUR half — does the resolution answer the same thing the pre-registry
 # predicates answered — lives in spec/models/organisation_ai_availability_spec.rb,
 # because that is where the org states are.
-RSpec.describe Lalabase::Llm::FeatureRegistry do
+RSpec.describe Lalabase::Llm::FeatureRegistry, :ci_guard do
   let(:module_source) { File.read(Rails.root.join('app/services/lalabase/llm/feature_registry.rb')) }
   # Whole comment lines couple nothing — a rule about what the code READS must be
   # measured on code, exactly as provider_pin_guard_spec does it (`code_of`).
@@ -38,25 +38,25 @@ RSpec.describe Lalabase::Llm::FeatureRegistry do
 
     # Written out with literals, so the row cannot drift to a sibling's seam,
     # action or rung while every generic check above stays green.
-    it 'routes the glossary extraction through its classifier, on its own action, unpinned' do
+    it 'routes the glossary extraction through its classifier, on its own action, on the organisation tier' do
       feature = described_class.fetch(:glossary_extraction)
 
-      expect([feature.lanes, feature.seam, feature.action, feature.pin])
-        .to eq([%i[chat], 'Glossary::Classifier', 'glossary_extraction', nil])
+      expect([feature.lanes, feature.seam, feature.action, feature.utility?])
+        .to eq([%i[chat], 'Glossary::Classifier', 'glossary_extraction', false])
     end
 
     it 'routes the translation of a draft through its service, on its own action, on the cheapest rung' do
       feature = described_class.fetch(:draft_translation)
 
-      expect([feature.lanes, feature.seam, feature.action, feature.pin, feature.utility?])
-        .to eq([%i[chat], 'Translations::Draft', 'translation', nil, true])
+      expect([feature.lanes, feature.seam, feature.action, feature.utility?])
+        .to eq([%i[chat], 'Translations::Draft', 'translation', true])
     end
 
-    it 'routes the dictation through its session, on its own lane and action, unpinned' do
+    it 'routes the dictation through its session, on its own lane and action' do
       feature = described_class.fetch(:dictation)
 
-      expect([feature.lanes, feature.seam, feature.action, feature.pin, feature.utility?])
-        .to eq([%i[speech], 'Dictations::Session', 'dictation', nil, false])
+      expect([feature.lanes, feature.seam, feature.action, feature.utility?])
+        .to eq([%i[speech], 'Dictations::Session', 'dictation', false])
     end
 
     it 'raises loudly for an unknown key — a typo must not read as "not available"' do
@@ -84,34 +84,23 @@ RSpec.describe Lalabase::Llm::FeatureRegistry do
           expect(Lalabase::Llm::ActionRegistry).to be_known(feature.action)
         end
 
-        it 'carries a pin_reason whenever it is pinned' do
-          expect(feature.pin_reason).to be_present if feature.pinned?
+        it 'offers no provider override' do
+          expect(feature).not_to respond_to(:pin)
+          expect(feature).not_to respond_to(:pin_reason)
+          expect(feature).not_to respond_to(:pinned?)
         end
       end
     end
 
-    # Verified against the code, not against the plan text: #391/S2 unpinned P3 and P4
-    # (both route by their own key via for_feature since R6), so exactly ONE entry
-    # carries a pin.
-    #
-    # Since R3 this table is the ONLY place a pin is written: the pin guard's door-1
-    # allowlist is empty, because CustomerDescriptionGenerator routes through
-    # Factory.for_feature instead of naming a provider itself. The literal below is
-    # therefore spelled out from the provider vocabulary rather than read back from
-    # the service — reading it from the service would only ask the registry what the
-    # registry already said.
-    it 'pins exactly one path, and it is the customer description' do
-      pinned = described_class.all.select(&:pinned?)
+    it 'routes customer descriptions as chat on the organisation tier' do
+      feature = described_class.fetch(:customer_description)
 
-      expect(pinned.map(&:key)).to eq([:customer_description])
-      expect(pinned.first.pin).to eq(::AiCredential::PROVIDER_OPENAI)
-      expect(pinned.first.seam).to eq('CustomerDescriptionGenerator')
+      expect([feature.lanes, feature.seam, feature.action, feature.utility?])
+        .to eq([%i[chat], 'CustomerDescriptionGenerator', 'customer_description', false])
     end
 
-    it 'names the technical reason for the pin, not a preference' do
-      reason = described_class.fetch(:customer_description).pin_reason
-
-      expect(reason).to include('reasoning', 'provider_options', 'REASONING_MODEL_PATTERN')
+    it 'does not treat a different chat provider as a reason for refusal' do
+      expect(described_class::REASONS).not_to include(:pinned_elsewhere)
     end
 
     # ProjectIndexerJob#generate_layer_4_and_3 builds a chat provider AND an embedding
@@ -124,24 +113,18 @@ RSpec.describe Lalabase::Llm::FeatureRegistry do
     end
   end
 
-  # The load-time assertion from plan §5.1: pin_reason is a FIELD, not a comment, so
-  # it cannot outlive the pin — and a half-defined entry cannot be deployed. Tested
-  # against a synthetic entry (precedent: ServiceConventionDetectors), because the
-  # real table is by definition valid.
   describe '.validate_entry!' do
     def entry(**attrs)
       described_class::Feature.new({ key: :synthetic, lanes: %i[chat], action: nil,
                                      seam: 'ChatResponseJob' }.merge(attrs))
     end
 
-    it 'rejects a pin without a pin_reason' do
-      expect { described_class.validate_entry!(entry(pin: 'openai')) }
-        .to raise_error(described_class::InvalidFeatureError, /pin_reason/)
+    it 'rejects a provider override at construction' do
+      expect { entry(pin: 'openai') }.to raise_error(ArgumentError, /unknown keywords?: pin/)
     end
 
-    it 'accepts a pin with a pin_reason' do
-      expect { described_class.validate_entry!(entry(pin: 'openai', pin_reason: 'because')) }
-        .not_to raise_error
+    it 'rejects an override even with a justification' do
+      expect { entry(pin: 'openai', pin_reason: 'because') }.to raise_error(ArgumentError, /pin_reason/)
     end
 
     it 'rejects an entry without a lane' do
@@ -154,17 +137,11 @@ RSpec.describe Lalabase::Llm::FeatureRegistry do
         .to raise_error(described_class::InvalidFeatureError, /telepathy/)
     end
 
-    # KI-Pakete P3. A pin names ONE provider this path may run on; a utility
-    # marking says "take the cheapest rung available", and that rung routinely
-    # sits on another provider. The combination has no defined precedence, and
-    # resolving it silently in the Factory is how a pin turns into a suggestion.
-    # Refusing at LOAD time means nobody can deploy the ambiguity.
-    it 'rejects an entry that is both pinned and utility' do
-      expect { described_class.validate_entry!(entry(pin: 'openai', pin_reason: 'because', utility: true)) }
-        .to raise_error(described_class::InvalidFeatureError, /pinned.*utility|utility.*pinned/m)
+    it 'rejects overrides for utility entries too' do
+      expect { entry(pin: 'openai', utility: true) }.to raise_error(ArgumentError, /unknown keywords?: pin/)
     end
 
-    it 'accepts a utility entry without a pin' do
+    it 'accepts a utility entry' do
       expect { described_class.validate_entry!(entry(utility: true)) }.not_to raise_error
     end
 
@@ -184,7 +161,7 @@ RSpec.describe Lalabase::Llm::FeatureRegistry do
   # Pinned as an exhaustive PARTITION, not as four positive assertions. The point
   # of the flag is the line between the two groups, and a list that only names
   # the utility side would let a new entry default into "follows the org" without
-  # anybody deciding — which is precisely how the eight original pins accumulated.
+  # anybody deciding.
   describe 'the utility partition (P3)' do
     it 'marks exactly the helper paths' do
       expect(described_class.all.select(&:utility?).map(&:key)).to contain_exactly(
@@ -280,7 +257,7 @@ RSpec.describe Lalabase::Llm::FeatureRegistry do
           # raises at render time, which is a bug this spec should catch rather than
           # hide behind a bare presence check.
           text = I18n.t("shared.ai.unavailable.#{reason}", locale: locale, default: nil,
-                                                           provider: 'OpenAI', current: 'Gemini')
+                                                           provider: 'OpenAI')
           expect(text).to be_present
           expect(text).not_to include('%{')
         end
@@ -316,7 +293,7 @@ RSpec.describe Lalabase::Llm::FeatureRegistry do
     let(:organisation) { build_stubbed(:organisation, ai_provider: 'google') }
 
     def availability(reason, provider = 'openai')
-      described_class::Availability.new(available: false, reason: reason, required_provider: provider)
+      described_class::Availability.new(available: false, reason: reason, provider_name: provider)
     end
 
     it 'says nothing about an available feature' do
@@ -325,14 +302,11 @@ RSpec.describe Lalabase::Llm::FeatureRegistry do
       expect(described_class.unavailable_hint(hint, organisation)).to be_nil
     end
 
-    # The pin's copy is the one that needs BOTH providers: without the second half
-    # the admin knows what the feature wants but not what the org is currently on,
-    # and a withheld button explains nothing.
-    it 'names the required AND the current provider for :pinned_elsewhere' do
-      text = described_class.unavailable_hint(availability(:pinned_elsewhere), organisation)
+    it 'names the provider of the failing speech lane' do
+      text = described_class.unavailable_hint(availability(:own_key_without_speech, 'anthropic'), organisation)
 
-      expect(text).to include(::AiCredential.provider_display_names.fetch('openai'))
-      expect(text).to include(::AiCredential.provider_display_names.fetch('google'))
+      expect(text).to include(::AiCredential.provider_display_names.fetch('anthropic'))
+      expect(text).not_to include(::AiCredential.provider_display_names.fetch('google'))
       expect(text).not_to include('%{')
     end
 

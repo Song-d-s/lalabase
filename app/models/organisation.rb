@@ -518,8 +518,9 @@ class Organisation < ApplicationRecord
 
   # Feature-keyed availability: "can this org use THIS feature?" — the question the
   # provider-keyed gates could not express (plan §3), because the answer hangs on
-  # three axes: LANE (chat and embeddings route independently), PIN (does the path
-  # follow the org's choice at all) and CAPABILITY (can that provider do the lane).
+  # three axes: LANE (chat and embeddings route independently), TIER (a utility path
+  # runs on the package's cheapest tier, every other chat path on the org's chosen
+  # one) and CAPABILITY (can that provider do the lane).
   # Every surface that approximated one of them built its own answer; this is the one
   # answer, and Lalabase::Llm::Factory.for_feature routes on the same registry row.
   #
@@ -555,14 +556,6 @@ class Organisation < ApplicationRecord
   # apart, and that still holds — it just belongs to the CALLER now
   # (TicketSummaryService#unavailable_status maps the registry's reason), because
   # only the caller knows how many states its surface can render.
-  #
-  # R3 REMOVED the S4 pair ai_available_pinned? / ai_pinned_elsewhere?. Both
-  # questions are now one reason on one answer: ai_available_for?(:customer_description)
-  # is false with reason :pinned_elsewhere, and the registry asks the pin question
-  # BEFORE the credential question for exactly the reason the pair was split in two —
-  # "you route elsewhere" and "your credential is missing" need different remedies.
-  # The pair's own regression (a usable credential for the pinned provider is NOT
-  # enough) lives on in spec/models/organisation_spec.rb.
 
   # Get masked version of organisation's AI token for display purposes
   #
@@ -741,7 +734,7 @@ class Organisation < ApplicationRecord
   # the routing WILL use, so the three refusals below are exactly the three
   # Factory#curated_embedding_resolution raises on:
   # * a rung of another provider — the caller asked about a lane this org does
-  #   not route (a pinned feature, or a stale provider argument),
+  #   not route (a stale provider argument),
   # * disabled, and
   # * a purpose that excludes embeddings.
   #

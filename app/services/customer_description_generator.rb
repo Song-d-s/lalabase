@@ -1,56 +1,11 @@
 # frozen_string_literal: true
 
-# ================================
-# CUSTOMER DESCRIPTION GENERATOR
-# ================================
-# This service generates customer-friendly descriptions for TimeSessions
-# using OpenAI's gpt-6-luna model. It analyzes ticket context, posts, and
-# user descriptions to create concise, professional summaries suitable
-# for client-facing reports and invoices.
-#
-# Key Features:
-# - Generates descriptions up to 160 characters
-# - Includes ticket title, content, and relevant posts
-# - Excludes private posts and personal names
-# - Professional, factual tone, in the language of the person who asked (Lalabase::Llm::Prompts)
-# - Fallback to user description on errors
-# - Retry mechanism for API timeouts
-#
-# Usage:
-#   generator = CustomerDescriptionGenerator.new(time_session)
-#   description = generator.generate
-#   time_session.update(customer_description: description)
-#
-# Requirements:
-# - OpenAI API credentials configured in organisation
-# - time_session with valid occurred_on date
-# - Optional: ticket with title/content and posts
-# ================================
-
+# Builds client-facing summaries in the requester's language, using the
+# organisation's selected chat tier. Failures leave the description empty.
 class CustomerDescriptionGenerator
   MAX_LENGTH = 250 # Maximum 250 characters for complete sentences
   MIN_LENGTH_FOR_LONG_SESSIONS = 500 # For sessions > 2 hours
   LONG_SESSION_THRESHOLD = 7200 # 2 hours in seconds
-  MAX_RETRIES = 3
-  # gpt-5-nano at 'minimal' until 2026-11-29; OpenAI shuts it down on 2026-12-11
-  # (#282). gpt-6-luna refuses 'minimal' and takes 'none' as its lowest effort. A
-  # comparison on sample sessions that day: correct German where gpt-5-nano made
-  # grammar slips, fewer invented details, shorter text for short sessions, and
-  # 'low' wrote nothing better than 'none'.
-  MODEL = 'gpt-6-luna'
-  REASONING_EFFORT = 'none'
-
-  # THE pin does not live here any more (R3, doc/ai_feature_registry_plan.md §5.2).
-  # It is one line in Lalabase::Llm::FeatureRegistry — the `pin:` of the
-  # :customer_description entry — and that is the SAME row
-  # Organisation#ai_available_for? gates on. Removing the pin is therefore one edit
-  # with no second place to forget it, which a constant shared between the gate and
-  # the route could describe but never guarantee.
-  #
-  # Why it is pinned at all is recorded there as `pin_reason:`: gpt-6-luna is a
-  # reasoning model, reasoning_effort travels via provider_options, and
-  # OpenAiProvider switches to the max_completion_tokens dialect (no temperature)
-  # for it. Sending that to Anthropic or Gemini does not degrade — it breaks.
 
   def initialize(time_session)
     @time_session = time_session
@@ -58,53 +13,25 @@ class CustomerDescriptionGenerator
     @organisation = time_session.organisation
   end
 
-  # Generate customer description with fallback and retry logic
-  #
-  # @return [String, nil] Generated description or nil on error
   def generate
     # GDPR opt-in gate: skip quietly for KI-off orgs so the seam's AiDisabledError
     # doesn't land in the rescue below as per-time-session error-log noise.
     return nil unless @organisation&.ai_enabled?
 
-    generate_with_retry
+    prompt = build_prompt(build_context)
+    clean_and_truncate(call_chat(prompt))
   rescue Lalabase::Llm::QuotaExceededError
     # Quota paused: best-effort feature, skip quietly (customer_description stays
     # empty) rather than logging an error for an expected state.
     Rails.logger.debug { "CustomerDescriptionGenerator: skipping TimeSession #{@time_session.id} — AI quota exhausted" }
     nil
   rescue StandardError => e
-    Rails.logger.error("CustomerDescriptionGenerator failed for TimeSession #{@time_session.id}: #{e.message}")
-    nil # Return nil instead of fallback, so customer_description stays empty
+    Rails.logger.error("CustomerDescriptionGenerator failed for TimeSession #{@time_session.id}: " \
+                       "#{Lalabase::Llm::Provider.error_kind(e)}")
+    nil
   end
 
   private
-
-  # Generate description with retry logic for timeouts
-  #
-  # @return [String] Generated description
-  def generate_with_retry
-    retries = 0
-    begin
-      generate_description
-    rescue Faraday::TimeoutError, Faraday::ConnectionFailed => e
-      retries += 1
-      if retries < MAX_RETRIES
-        Rails.logger.warn("Retry #{retries}/#{MAX_RETRIES} for TimeSession #{@time_session.id}: #{e.message}")
-        retry
-      end
-      nil # Return nil instead of fallback after max retries
-    end
-  end
-
-  # Core method to generate description via OpenAI
-  #
-  # @return [String] Generated description from OpenAI
-  def generate_description
-    context = build_context
-    prompt = build_prompt(context)
-    response = call_openai(prompt)
-    clean_and_truncate(response)
-  end
 
   # Build context data from ticket, posts, and user description
   #
@@ -147,7 +74,7 @@ class CustomerDescriptionGenerator
            .pluck(:plain_text_version) # No limit - include all relevant posts
   end
 
-  # Build prompt for OpenAI API
+  # Build the user prompt
   #
   # @param context [Hash] Context data
   # @return [String] Formatted prompt
@@ -218,16 +145,7 @@ class CustomerDescriptionGenerator
     text.strip.truncate(length, omission: '...')
   end
 
-  # Call OpenAI API with built prompt
-  #
-  # @param prompt [String] The prompt to send
-  # @return [String] Response from OpenAI
-  def call_openai(prompt)
-    # Routed by FEATURE KEY, not by a provider literal (R3): for_feature reads the
-    # registry row that also answers the gate, so the button that offers this and the
-    # call that performs it cannot disagree about where the data goes — they read the
-    # same line. Orgs routing elsewhere never reach here anyway: the actor refuses up
-    # front, the bulk generator carries the twin for the async path.
+  def call_chat(prompt)
     provider = Lalabase::Llm::Factory.for_feature(:customer_description, @organisation)
 
     start_time = Time.current
@@ -236,13 +154,7 @@ class CustomerDescriptionGenerator
         { role: 'system', content: system_prompt },
         { role: 'user', content: prompt }
       ],
-      model: MODEL,
-      max_tokens: 1000,
-      # gpt-6-luna is a reasoning model: the provider maps max_tokens →
-      # max_completion_tokens (plus OpenAiProvider::REASONING_RESERVE, so 1000 stays
-      # the answer budget) and omits temperature; reasoning_effort passes through
-      # provider_options so the answer stays fast and direct.
-      provider_options: { reasoning_effort: REASONING_EFFORT }
+      max_tokens: 1000
     )
     track_usage(provider, result)
 
@@ -250,11 +162,9 @@ class CustomerDescriptionGenerator
     log_api_call(duration, result)
 
     result[:content].to_s.strip.presence
-  rescue Lalabase::Llm::Provider::AuthError => e
-    Rails.logger.error "OpenAI API Unauthorized for TimeSession #{@time_session.id}: #{e.message}"
-    nil
-  rescue Lalabase::Llm::Provider::RateLimitError => e
-    Rails.logger.error "OpenAI Rate Limit reached for TimeSession #{@time_session.id}: #{e.message}"
+  rescue Lalabase::Llm::Provider::TruncatedError => e
+    # A reply that used the whole budget before emitting text is still billable.
+    track_usage(provider, e.result)
     nil
   end
 
@@ -267,7 +177,7 @@ class CustomerDescriptionGenerator
     )
   end
 
-  # System prompt for OpenAI
+  # System prompt
   #
   # @return [String] System prompt
   def system_prompt
@@ -356,17 +266,10 @@ class CustomerDescriptionGenerator
     truncated
   end
 
-  # Fallback to user description if generation fails
-  #
-  # @return [String] User description or default message
-  def fallback_description
-    @time_session.description.presence || I18n.t('services.customer_description.fallback')
-  end
-
   # Log API call for monitoring
   #
   # @param duration [Float] API call duration in seconds
-  # @param response [Hash] OpenAI response
+  # @param result [Hash] Chat response
   def log_api_call(duration, result)
     usage = result[:token_usage] || {}
     Rails.logger.info(
@@ -374,7 +277,7 @@ class CustomerDescriptionGenerator
       "time_session_id=#{@time_session.id} " \
       "duration_ms=#{(duration * 1000).round} " \
       "tokens=#{usage[:total_tokens]} " \
-      "model=#{MODEL}"
+      "model=#{result[:model_used]}"
     )
   end
 end

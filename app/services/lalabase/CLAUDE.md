@@ -201,22 +201,16 @@ Important:
    `doc/ki_sourcing_kontingent_plan.md`. Without metering, usage bypasses billing.
 2. Never hardcode an embedding model — resolve the provider through the factory (guard:
    `spec/services/embedding_provider_hardcode_guard_spec.rb`).
-3. **Never pin a chat provider** — resolution follows the organisation's provider choice,
-   and new code queries it through `Factory.for_feature(:key, org)` (since R6, the path for EVERY
-   registered seam; raw `for_chat` belongs only to the connection test, see below);
-   `Factory.build(provider_name: …)` overrides that choice. The choice is a
-   GDPR decision (which jurisdiction sees the data?), not a preference. Guard:
-   `spec/services/lalabase/llm/provider_pin_guard_spec.rb` with a shrink-only allowlist —
-   **EMPTY since R3 (2026-08-02)**. It recognizes three
-   entry points: `Factory.build`, `PROVIDER_CLASSES` and `<X>Provider.new` (allowlists for
-   entry points 1 and 3 are empty; entry point 2 allows only the factory itself + two credential concerns).
-   The one remaining pin (P5, `gpt-6-luna` is a reasoning model with its own
-   wire dialect) is no longer in the service, but as `pin:`/`pin_reason:` in the
-   `:customer_description` registry row; the seam builds it through its own
-   bare `build(...)`, which entry point 1 does not match. Anyone who truly needs a pin must put
-   it there — **the pin is then automatically paired with a refusal**, because the
-   gate reads the same row. Previously, this depended on discipline and failed three times in one week.
-   Plan: `doc/ki_provider_reichweite_plan.md`.
+3. **Chat uses the organisation's provider and model.** Call
+   `Factory.for_feature(:key, org)` and pass the messages and answer budget to
+   the returned provider. A registry row declares lanes and may mark utility work.
+   It cannot name a provider or override the organisation's model. The recipient
+   determines who receives the data and where it is processed.
+   `CustomerDescriptionGenerator` uses the ordinary `:customer_description` chat
+   row on the selected tier. The export, actor and queued batch check this same key.
+   `spec/services/lalabase/llm/provider_pin_guard_spec.rb` rejects provider
+   keywords on registry rows and guards against reintroducing `Factory.build`,
+   direct provider construction and access to `PROVIDER_CLASSES` outside its allowlist.
    **Gate and routing read the same registry row** (`llm/feature_registry.rb`,
    15 entries — one routing decision each, plan `doc/ai_feature_registry_plan.md`; since K5b
    `:glossary_extraction`, since 2026-12-04 `:draft_translation`, since 2026-12-17 `:dictation` as the last row).
@@ -233,44 +227,41 @@ Important:
    (`:repository_indexing, lane: :embedding`). The raw lanes remain with exactly two
    callers: the connection test (`for_chat`, no feature) and
    `OrganisationReindexer` (`for_embeddings`, must run when feature gates say
-   no). A new pin belongs in the registry, never in a service.
+   no).
    * **`utility: true` on a registry row** (P3, `doc/ki_pakete_plan.md` §2.1):
-     utility paths use the LOWEST package tier instead of the org's chosen one —
-     a code property of the path, not a customer setting, and **not a
-     provider decision** (E7): the package and thus the jurisdiction stay the same; only the
-     model within it becomes cheaper. Five rows carry it (`ticket_summary`,
-     `document_summary`, `meeting_participant_detection`,
-     `meeting_ticket_suggestions`, `repository_indexing`). With `kind: custom` /
-     `ai_package_id IS NULL`, there are no tiers — the flag changes nothing there.
+     Utility work uses the lowest tier of the same package. Two tiers may name
+     different providers. The six utility rows are `ticket_summary`, `document_summary`,
+     `meeting_participant_detection`, `meeting_ticket_suggestions`,
+     `repository_indexing` (chat only) and `draft_translation`. An own configuration
+     has one chat model for both kinds of work.
      The tier travels as the `utility:` kwarg through `chat_provider_name` /
      `curated_chat_credential` / `resolve_credentials` **and through
      `has_valid_ai_configuration?`**: two tiers can use different providers,
      so a gate without the kwarg evaluates a different row from the one the
-     request uses. `pin:` + `utility:` on the same row raises on LOAD
-     (contradictory, no defined precedence rule).
+     request uses.
      `:glossary_extraction` (K5b, 8 November 2026, seam `Glossary::Classifier`) is a chat row and
      deliberately NOT utility: distinguishing an organisation's specialist terms and names from ordinary words
      is the product itself here, so it runs on the organisation's own tier.
      `:draft_translation` (2026-12-04, seam `Translations::Draft`, action `translation`, 1 credit)
      is the translate button of a field somebody writes to others in. It IS utility: a small model
-     translates a message well, and the writer reads the result before it is sent. The utility
-     list is six. It is the first row whose text is neither stored nor read from a record: the
+     translates a message well, and the writer reads the result before it is sent. It is the first row whose text is neither stored nor read from a record: the
      door takes what the person typed (`app/services/CLAUDE.md`, `translations/`).
      `Factory.chat_recipient_label(organisation, utility:)` names the provider of ONE chat feature
      on the rung it routes on (the button says where the draft goes); `routing_disclosure` names
      the chat page's own rung.
    * **`organisation.ai_available_for?(:feature_key)` is THE path for a gate** and the
      only one that can also name the reason (`Availability`: `available?`, `reason`,
-     `required_provider`, `lane`). Routing counterpart:
+     `provider_name`, `lane`). Only the failing lane supplies a provider name.
+     Routing counterpart:
      `Factory.for_feature(:feature_key, org)`. A typo in the key raises `KeyError` —
      a gate must never answer “unavailable” because the key was wrong.
    * **The refusal TEXT has exactly one source**: `FeatureRegistry.unavailable_hint(availability, org)`
      (R3). Maps `reason` → `shared.ai.unavailable.<reason>`, interpolates display names
      instead of routing keys, and answers `:ai_disabled` with the canonical
      `shared.ai.disabled_member_hint` (E4: reuse, do not fork). Callers
-     decide only WHICH reasons they explain — the `:customer_description` view,
-     for example, explains only `:pinned_elsewhere`, because the pin text would send an admin who merely lacks a
-     credential to the wrong page. No manual `t('shared.ai.unavailable.…')`.
+     choose which reasons to show. The customer export explains missing access
+     or an unsupported provider and hides the action when AI is off. Use the
+     shared helper for both locales.
    * `ai_configured_for_chat?` (configuration only) **no longer exists** (P3): the
      predicate derived the ORG's tier, but its four callers
      (`TicketSummaryService` + the three summary entry points in
@@ -282,13 +273,8 @@ Important:
      `TicketSummaryService#unavailable_status` — `:ai_disabled` keeps its own
      interface, every other reason shares the setup modal). The underlying rule:
      only the interface itself knows how many states it can display.
-   * `ai_available_pinned?`/`ai_pinned_elsewhere?` (S4 pair) **no longer exist** (R3):
-     both questions are the reasons `:pinned_elsewhere` or `:no_credential` in ONE
-     answer. The registry checks the pin BEFORE the credential — exactly the distinction
-     for which the pair needed two predicates.
-   * `ai_available?(provider)` has had **no production caller** since R3 (the last
-     was the S4 pair). Retained as a low-level API and the comparison side of the equivalence matrix
-     (`spec/models/organisation_ai_availability_spec.rb`) — E3. No gate builds on it anymore.
+   * `ai_available?(provider)` is a low-level configuration check. Feature
+     gates use `ai_available_for?` to include lane and tier selection.
    * **R5 guards (2026-08-03, `feature_registry_guard_spec.rb`)**: Guard A —
      `Factory.for_chat`/`for_embeddings` only in the file allowlist (the factory itself
      calls without the qualifier and needs no entry); Guard B — every `seam:` row exists and actually
@@ -316,10 +302,8 @@ Important:
      further calls under the same justification. All counts are currently 1; a
      change is a diff someone reads.
    * `ai_available_for_chat?` **no longer exists** (R2, 2026-08-02): its 11 callers
-     now ask their own feature key. Currently, all unpinned chat features answer
-     identically — the key therefore documents semantics until packages/R3 make them
-     diverge. **A wrong key is thus invisible in production**, which is why each
-     of the 11 locations has its own mutation guard: a spec that refuses exactly ONE
+     now ask their own feature key. A wrong key can silently change the tier,
+     so the mutation checks refuse exactly one
      registry row and leaves a second untouched. Fully verified —
      changing each of the 11 locations to a foreign key breaks at least one example:
      `meetings_spec` (“feature keys (R2)”), `meeting_analyses_spec` /
@@ -340,12 +324,11 @@ Important:
    `ArgumentError` does not. Reads (`QueryEmbedding`, `NearestNeighbors`,
    `PowerSearchService`, `SpaceAlignment`) use `:active`; write/build paths use
    `:configured`.
-5. **`model:` on the embed call is essential, not decorative** (v2 PR 6a): `OpenAiProvider` and
-   `GoogleVertexProvider` answer `#default_embedding_model` from a CONSTANT and
-   ignore the configured model (intentional for Vertex — `default_model` there is the
-   CHAT model). Anyone serving a space whose model differs from the constant MUST pass the model
-   explicitly; otherwise, the vectors silently come from the wrong model.
-   Affects `QueryEmbedding.embed` and `OrganisationReindexer#reembed_batch`.
+5. **Preserve the model of an embedding space.** `QueryEmbedding.embed` and
+   `OrganisationReindexer#reembed_batch` pass the resolved space model explicitly.
+   The OpenAI and Vertex adapters still have embedding defaults that can differ
+   from the space. The chat model cannot define the vector space. Do not copy
+   this embedding override into a chat service.
 6. **The metered embed path is the only one** (AI packages P4a+): `#embed` delegates to
    `#embed_with_usage`, `#embed_batch` to `#embed_batch_with_usage` — ONE call site per
    form, so an unmetered caller cannot route around the counter. `OpenAiProvider`
@@ -361,8 +344,10 @@ Important:
    (`max_completion_tokens`; `REASONING_MODEL_PATTERN` reads the generation number, GPT-6 since
    2026-11-29).
    Without a reserve, reasoning tokens counted towards the limit, leaving
-   almost nothing of a short answer. A caller never adds a reserve itself; provider fields
-   (such as `reasoning_effort`) are sent only by a seam with a registry pin (`:customer_description`).
+   almost nothing of a short answer. Adapters own the reserve and any
+   provider-specific reasoning parameters. Customer descriptions request 1,000
+   answer tokens. A reply truncated before any text is still metered and leaves
+   the description empty.
    If an answer ends at the limit (`stop_reason 'length'`), it is truncated:
    `Meetings::BaseLlmService` then reports the `truncated` error instead of saving
    the partial text. If no text arrived before the limit, OpenAI, Vertex and Anthropic raise
@@ -455,8 +440,8 @@ Important:
    ⚠️ Not in the table: an answer whose status is no error (a 200 with an `error` object, an
    `error` event inside a stream, a 3xx or a 204), read as before. ⚠️ A failure without an
    answer (a timeout, a refused connection, an address that is not public) is no status and
-   stays the HTTP client's error in the OpenAI family: `CustomerDescriptionGenerator` and
-   its job ask again by that class. Guards:
+   stays the HTTP client's error in the OpenAI family. Customer descriptions
+   handle failures per session without transport-specific retries. Guards include
    `provider_spec.rb` (one example per status), `open_ai_provider_http_errors_spec.rb` (every
    call through the real client with every status; `spec/support/llm_http_statuses.rb`
    replaces the socket alone), "HTTP error mapping" in `google_vertex_provider_spec.rb`.

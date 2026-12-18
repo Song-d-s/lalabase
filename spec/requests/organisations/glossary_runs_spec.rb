@@ -42,7 +42,7 @@ RSpec.describe 'Organisations::Glossary runs', :ci_guard, type: :request do
 
   let(:available) { Lalabase::Llm::FeatureRegistry::Availability.new(available: true) }
   let(:unavailable) do
-    Lalabase::Llm::FeatureRegistry::Availability.new(available: false, reason: :no_credential, required_provider: 'openai')
+    Lalabase::Llm::FeatureRegistry::Availability.new(available: false, reason: :no_credential, provider_name: 'openai')
   end
   let(:gr) { 'views.organisations.glossary.runs' }
 

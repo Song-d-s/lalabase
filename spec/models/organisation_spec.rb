@@ -774,8 +774,7 @@ RSpec.describe Organisation, type: :model do
         # R2 removed the ai_available_for_chat? facade these examples asked; they now
         # name a FEATURE. :meeting_summary is not arbitrary — the meetings actions are
         # where the 403 was actually observed, and prod is exactly this shape
-        # (Vertex/europe-west3, gemini-2.5-flash, no BYOK). Every unpinned chat feature
-        # answers identically, so the S1c regression is unchanged in substance.
+        # (Vertex/europe-west3, gemini-2.5-flash, no BYOK).
         context 'the production shape: no BYOK, active google system credential' do
           before do
             allow(AiCredential).to receive(:active_for_provider).and_call_original
@@ -850,53 +849,38 @@ RSpec.describe Organisation, type: :model do
       end
     end
 
-    # The gate for a feature that CANNOT follow the org's choice. R3 deleted the S4
-    # pair (ai_available_pinned? / ai_pinned_elsewhere?) that used to answer this in
-    # two booleans; the SAME four cases are now one answer with a reason, and every
-    # example below is the pair's example rewritten against it — the two predicates'
-    # difference survives as the difference between :pinned_elsewhere and
-    # :no_credential.
-    describe '#ai_available_for? on the pinned feature' do
-      let(:pinned) { ::AiCredential::PROVIDER_OPENAI }
-
-      # THE regression this was written for: a usable OpenAI credential exists, but
-      # the org routes elsewhere. ai_available?('openai') — still the low-level API —
-      # says yes, and acting on that would spend the org's data at a provider its
-      # admin did not choose.
-      it 'refuses an org routing elsewhere even with a usable credential for the pinned provider' do
+    describe '#ai_available_for? on customer descriptions', :ci_guard do
+      it 'allows the configured compatible endpoint even with a competing system credential' do
         org = create(:organisation, ai_enabled: true, ai_provider: 'openai_compatible',
                                     ai_access_token: 'sk-mistral-own-token-1234567890',
                                     ai_api_base: 'https://api.mistral.ai/v1',
                                     preferred_chat_model: 'mistral-small-latest')
         create(:ai_credential, :active, provider: 'openai')
 
-        expect(org.ai_available?(pinned)).to be(true)
+        expect(org.ai_available?('openai')).to be(true)
         availability = org.ai_available_for?(:customer_description)
-        expect(availability).not_to be_available
-        expect(availability.reason).to eq(:pinned_elsewhere)
-        expect(availability.required_provider).to eq(pinned)
+        expect(availability).to be_available
+        expect(availability.reason).to be_nil
       end
 
-      it 'allows an org that routes to the pinned provider and can use it' do
-        org = create(:organisation, ai_enabled: true, ai_provider: pinned,
+      it 'allows an organisation with its own usable OpenAI credential' do
+        org = create(:organisation, ai_enabled: true, ai_provider: 'openai',
                                     ai_access_token: 'sk-org-own-1234567890abcdef')
 
         expect(org.ai_available_for?(:customer_description)).to be_available
       end
 
-      # "Cannot use" and "pinned elsewhere" stay different answers, and the split is
-      # what lets surfaces explain the absence correctly: right provider but no
-      # credential is NOT a pinning problem, so the provider hint must stay silent.
-      it 'separates "cannot use" from "pinned elsewhere" when the credential is missing' do
+      it 'reports the configured chat provider when its credential is missing' do
         allow(AiCredential).to receive(:active_for_provider).and_return(nil)
-        org = create(:organisation, ai_enabled: true, ai_provider: pinned, ai_access_token: nil)
+        org = create(:organisation, ai_enabled: true, ai_provider: 'openai', ai_access_token: nil)
 
         availability = org.ai_available_for?(:customer_description)
         expect(availability).not_to be_available
         expect(availability.reason).to eq(:no_credential)
+        expect(availability.provider_name).to eq('openai')
       end
 
-      it 'names the missing opt-in, not the pin — that org has a different problem' do
+      it 'reports missing opt-in before checking credentials' do
         org = create(:organisation, :ai_disabled, ai_provider: 'openai_compatible')
 
         availability = org.ai_available_for?(:customer_description)
@@ -905,18 +889,8 @@ RSpec.describe Organisation, type: :model do
       end
     end
 
-    # The gate half of S1b/S1c: surfaces whose routing follows Factory.for_chat
-    # must ask about the org's OWN chat provider. Pinned separately from
-    # ai_available?(provider) because that one stays in use for the still-pinned
-    # paths (P3/P4/P5) and must NOT start following the org choice.
-    #
-    # R2 removed the ai_available_for_chat? facade these examples were written
-    # against; they now ask the registry directly. THE REGRESSION IS UNCHANGED —
-    # only its spelling is. :chat is the honest key here because these examples are
-    # about the unpinned chat LANE itself, not about one surface; every unpinned
-    # chat feature answers identically (pinned by the equivalence matrix in
-    # spec/models/organisation_ai_availability_spec.rb).
-    describe '#ai_available_for?(:chat) — the unpinned chat lane (was #ai_available_for_chat?)' do
+    # Chat surfaces must ask about the organisation's own chat provider.
+    describe '#ai_available_for?(:chat) on the selected chat tier' do
       it 'follows the org choice — true on Mistral even with no OpenAI config at all' do
         allow(AiCredential).to receive(:active_for_provider).and_return(nil)
         org = create(:organisation, ai_enabled: true, ai_provider: 'openai_compatible',

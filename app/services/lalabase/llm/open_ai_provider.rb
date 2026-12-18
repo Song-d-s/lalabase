@@ -40,8 +40,7 @@ module Lalabase
       # different wire dialect than the chat-completions models: they require
       # `max_completion_tokens` (NOT `max_tokens`) and reject any `temperature` other
       # than the default. chat_parameters branches on this so the ONE seam can drive
-      # both families (e.g. the customer description generator's reasoning model, migrated
-      # onto this seam in S2).
+      # both families.
       #
       # "GPT-5 and later" is read from the generation number, so the next family needs
       # no new entry. Until 2026-11-29 the pattern named gpt-5 alone and every GPT-6
@@ -318,8 +317,7 @@ module Lalabase
       # A failure without an answer is no status: a timeout, a refused connection,
       # an address that is not public (PublicEndpointAdapter). So is an answer
       # without an error status that the client cannot read. Both pass as they
-      # came. ⚠️ CustomerDescriptionGenerator and its job ask again by the class of
-      # the first two; mapping them means changing those callers with it.
+      # came.
       #
       # ⚠️ Not seen here, and read as before: an answer whose status is no error.
       # A 200 that holds an `error` object, an `error` event inside a stream that

@@ -21,7 +21,7 @@ RSpec.describe Neo::Translate::SourceComponent, type: :component do
   end
 
   def availability(reason)
-    Lalabase::Llm::FeatureRegistry::Availability.new(available: reason.nil?, reason: reason, required_provider: 'openai')
+    Lalabase::Llm::FeatureRegistry::Availability.new(available: reason.nil?, reason: reason, provider_name: 'openai')
   end
 
   # Exactly the row of this feature answers; a component keyed to another row

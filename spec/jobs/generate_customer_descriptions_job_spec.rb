@@ -162,14 +162,14 @@ RSpec.describe GenerateCustomerDescriptionsJob, type: :job do
   end
 
   describe 'retry configuration' do
-    it 'retries Faraday::TimeoutError 3 times' do
+    it 'does not retry the whole group on Faraday::TimeoutError' do
       retries = described_class.rescue_handlers.find { |h| h.first == 'Faraday::TimeoutError' }
-      expect(retries).to be_present
+      expect(retries).to be_nil
     end
 
-    it 'retries Faraday::ConnectionFailed 2 times' do
+    it 'does not retry the whole group on Faraday::ConnectionFailed' do
       retries = described_class.rescue_handlers.find { |h| h.first == 'Faraday::ConnectionFailed' }
-      expect(retries).to be_present
+      expect(retries).to be_nil
     end
 
     it 'discards ActiveRecord::RecordNotFound' do

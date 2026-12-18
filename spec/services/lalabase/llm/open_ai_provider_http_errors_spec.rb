@@ -47,8 +47,7 @@ RSpec.describe Lalabase::Llm::OpenAiProvider, 'the HTTP status of an answer', :c
       end
 
       # No answer is no status. A timeout and a refused connection stay the HTTP
-      # client's own errors: CustomerDescriptionGenerator and its job ask again by
-      # their class, and the address check of an endpoint somebody typed raises a
+      # client's own errors. The address check of a custom endpoint raises a
       # ConnectionFailed of its own (PublicEndpointAdapter::EndpointNotPublicError).
       [Faraday::TimeoutError.new('execution expired'),
        Faraday::ConnectionFailed.new('Failed to open TCP connection'),
