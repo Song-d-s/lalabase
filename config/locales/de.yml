@@ -2549,7 +2549,7 @@ de:
         unsuitable_access: "Dieser Zugang ist für Chat nicht nutzbar. Prüfe das Paket oder die eigene Konfiguration."
         own_vertex: "Für Vertex fehlen Projekt und Region. Wähle ein passend eingerichtetes Paket."
         access_changed: "Der KI-Zugang wurde geändert. Starte die Anfrage erneut."
-        no_chat_access: "Wähle ein KI-Paket oder richte einen eigenen Zugang ein."
+        no_chat_access: "Für diese Organisation ist weder ein KI-Paket noch ein eigener Zugang gewählt. Ein Administrator kann das in den KI-Einstellungen festlegen."
         no_credential: "Für %{provider} ist kein nutzbarer Zugang hinterlegt. Ein Administrator kann ihn in den KI-Einstellungen ergänzen."
         provider_incapable: "%{provider} kann diese Funktion nicht bereitstellen — für die semantische Suche und die Indexierung ist ein Anbieter mit Embedding-Unterstützung nötig."
         unsupported_provider: "Der eingetragene Anbieter wird nicht mehr unterstützt. Bitte in den KI-Einstellungen einen aktuellen Anbieter wählen."

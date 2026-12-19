@@ -2471,7 +2471,7 @@ en:
         unsuitable_access: "This access cannot serve chat. Check the package or your own configuration."
         own_vertex: "Vertex requires a project and region. Choose a package configured for Vertex."
         access_changed: "AI access has changed. Start the request again."
-        no_chat_access: "Choose an AI package or set up your own access."
+        no_chat_access: "This organisation has chosen neither an AI package nor its own access. An administrator can set this up in the AI settings."
         no_credential: "No usable access is configured for %{provider}. An administrator can add it in the AI settings."
         provider_incapable: "%{provider} cannot serve this feature — semantic search and indexing need a provider that supports embeddings."
         unsupported_provider: "The configured provider is no longer supported. Choose a supported provider in the AI settings."

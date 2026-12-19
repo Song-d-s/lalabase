@@ -347,6 +347,13 @@ RSpec.describe Lalabase::Llm::FeatureRegistry, :ci_guard do
         expect { Lalabase::Llm::Factory.for_feature(:chat, organisation) }
           .to raise_error(Lalabase::Llm::Factory::MissingCredentialError) { |error| expect(error.hint).to eq(choice) }
       end
+
+      # Members read this sentence on every AI surface and cannot choose anything.
+      it 'tells a member who can make the choice, in both languages' do
+        %i[de en].each do |locale|
+          expect(I18n.t('shared.ai.unavailable.no_chat_access', locale: locale)).to match(/administrat/i)
+        end
+      end
     end
 
     # Every reason must be sayable, including the two no R3 surface produces today:
