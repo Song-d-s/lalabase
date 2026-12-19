@@ -248,7 +248,7 @@ RSpec.describe Actors::GenerateGroupCustomerDescriptions, :ci_guard, type: :serv
       expect(build_actor.call).to be_success
     end
 
-    it 'refuses a missing chat credential up front and by name' do
+    it 'refuses an organisation without a chat choice up front, naming no provider' do
       sessions_without_description(1)
       stub_llm_seam
       allow(AiCredential).to receive(:active_for_provider).and_return(nil)
@@ -258,7 +258,7 @@ RSpec.describe Actors::GenerateGroupCustomerDescriptions, :ci_guard, type: :serv
 
       expect(result.code).to eq(:feature_unavailable)
       expect(result.errors.first).to eq(
-        I18n.t('shared.ai.unavailable.no_credential', provider: AiCredential.provider_display_names.fetch('openai'))
+        I18n.t('shared.ai.unavailable.no_chat_access')
       )
       expect(CustomerDescriptionGenerator).not_to have_received(:new)
     end
@@ -275,7 +275,7 @@ RSpec.describe Actors::GenerateGroupCustomerDescriptions, :ci_guard, type: :serv
       expect(CustomerDescriptionGenerator).to have_received(:new).once
     end
 
-    it 'names Vertex when that chat configuration lacks a usable credential' do
+    it 'names no provider when only the provider column says Vertex' do
       sessions_without_description(1)
       allow(AiCredential).to receive(:active_for_provider).and_return(nil)
       organisation.update!(ai_provider: 'google', ai_access_token: nil, preferred_chat_model: nil)
@@ -285,7 +285,7 @@ RSpec.describe Actors::GenerateGroupCustomerDescriptions, :ci_guard, type: :serv
 
       expect(result.code).to eq(:feature_unavailable)
       expect(result.errors.first).to eq(
-        I18n.t('shared.ai.unavailable.no_credential', provider: AiCredential.provider_display_names.fetch('google'))
+        I18n.t('shared.ai.unavailable.no_chat_access')
       )
     end
 

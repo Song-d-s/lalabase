@@ -90,13 +90,13 @@ RSpec.describe 'Organisation AI feature availability', :ci_guard do
       description: { available: false, reason: :ai_disabled } },
     { label: 'Opt-in ohne Credential', builder: :state_opted_in_without_credential,
       embedding: { available: false, reason: :no_credential, lane: :embedding },
-      description: { available: false, reason: :no_credential } },
+      description: { available: false, reason: :no_chat_access } },
     { label: 'BYOK (beide Lanes)', builder: :state_byok,
       embedding: { available: true, reason: nil, lane: nil },
       description: { available: true, reason: nil } },
     { label: 'System-Credential', builder: :state_system_credential,
       embedding: { available: true, reason: nil, lane: nil },
-      description: { available: false, reason: :no_credential } },
+      description: { available: false, reason: :no_chat_access } },
     { label: 'Legacy-Provider (cohere)', builder: :state_legacy_provider,
       embedding: { available: false, reason: :unsupported_provider, lane: :embedding },
       description: { available: false, reason: :unsupported_provider } }
@@ -186,11 +186,13 @@ RSpec.describe 'Organisation AI feature availability', :ci_guard do
       expect(availability.provider_name).to be_nil
     end
 
-    it 'names the provider a missing credential is missing FOR' do
+    # Without a package or an own key nothing was chosen: the provider column may
+    # hold only its default, and naming it would send the admin after the wrong access.
+    it 'names no provider for chat when only the provider column names one' do
       org = state_opted_in_without_credential
       org.update!(ai_provider: 'google')
 
-      expect(org.ai_available_for?(:chat).provider_name).to eq('google')
+      expect(org.ai_available_for?(:chat)).to have_attributes(reason: :no_chat_access, provider_name: nil)
     end
 
     it 'raises on an unknown feature key instead of answering "not available"' do
@@ -222,7 +224,7 @@ RSpec.describe 'Organisation AI feature availability', :ci_guard do
       expect(org.ai_available_for?(:semantic_search)).to be_available
       chat = org.ai_available_for?(:chat)
       expect(chat).not_to be_available
-      expect(chat.reason).to eq(:no_credential)
+      expect(chat.reason).to eq(:no_chat_access)
       expect(chat.lane).to eq(:chat)
     end
 
@@ -251,7 +253,7 @@ RSpec.describe 'Organisation AI feature availability', :ci_guard do
       org = create(:organisation, ai_enabled: true, ai_provider: 'openai')
 
       expect(org.ai_available_for?(:chat)).not_to be_available
-      expect(org.ai_available_for?(:chat).reason).to eq(:no_credential)
+      expect(org.ai_available_for?(:chat).reason).to eq(:no_chat_access)
       expect(org.ai_available_for?(:semantic_search)).not_to be_available
       expect(org.ai_available_for?(:semantic_search).reason).to eq(:no_credential)
     end

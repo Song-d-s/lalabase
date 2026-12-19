@@ -782,7 +782,7 @@ RSpec.describe Organisation, type: :model do
 
           it 'would have failed at the seam, so withholding the button is the honest answer' do
             expect { Lalabase::Llm::Factory.for_chat(org) }
-              .to raise_error(Lalabase::Llm::Factory::MissingCredentialError) { |error| expect(error.provider_name).to eq('google') }
+              .to raise_error(Lalabase::Llm::Factory::MissingCredentialError) { |error| expect(error).to have_attributes(reason: :no_chat_access, provider_name: nil) }
           end
         end
       end
@@ -828,14 +828,14 @@ RSpec.describe Organisation, type: :model do
         expect(org.ai_available_for?(:customer_description)).to be_available
       end
 
-      it 'reports the configured chat provider when its credential is missing' do
+      it 'names no provider when nothing was chosen for chat' do
         allow(AiCredential).to receive(:active_for_provider).and_return(nil)
         org = create(:organisation, ai_enabled: true, ai_provider: 'openai', ai_access_token: nil)
 
         availability = org.ai_available_for?(:customer_description)
         expect(availability).not_to be_available
-        expect(availability.reason).to eq(:no_credential)
-        expect(availability.provider_name).to eq('openai')
+        expect(availability.reason).to eq(:no_chat_access)
+        expect(availability.provider_name).to be_nil
       end
 
       it 'reports missing opt-in before checking credentials' do

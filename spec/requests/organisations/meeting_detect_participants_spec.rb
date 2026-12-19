@@ -67,7 +67,7 @@ RSpec.describe 'Organisations::Meetings detect_participants', type: :request do
       post_detect
 
       expect(response).to have_http_status(:forbidden)
-      expect(response.parsed_body['error']).to eq(I18n.t('shared.ai.unavailable.no_credential', provider: AiCredential.provider_display_names.fetch('openai')))
+      expect(response.parsed_body['error']).to eq(I18n.t('shared.ai.unavailable.no_chat_access'))
     end
   end
 

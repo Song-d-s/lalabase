@@ -58,7 +58,7 @@ RSpec.shared_examples 'a chat service with explicit access' do |tier_key, search
 
     it 'does not send or bill a request with only a system account' do
       run_service.call
-      expect(service_error).to eq(I18n.t('shared.ai.unavailable.no_credential', provider: AiCredential.provider_display_names.fetch('openai')))
+      expect(service_error).to eq(I18n.t('shared.ai.unavailable.no_chat_access'))
       expect(wire.calls).to be_empty
       expect(AiUsage.count).to be_zero
     end

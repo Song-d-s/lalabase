@@ -408,13 +408,13 @@ RSpec.describe 'Organisations::TimeSessionGroups', :ci_guard, type: :request do
       )
     end
 
-    it 'names the configured provider when no usable credential is available' do
+    it 'names no provider when nothing was chosen for chat' do
       allow(AiCredential).to receive(:active_for_provider).and_return(nil)
       organisation.update!(ai_enabled: true, ai_provider: 'openai', ai_access_token: nil)
 
       get customer_export_organisation_time_session_group_path(organisation, time_session_group)
 
-      hint = I18n.t('shared.ai.unavailable.no_credential', provider: AiCredential.provider_display_names.fetch('openai'))
+      hint = I18n.t('shared.ai.unavailable.no_chat_access')
       expect(response.body).to include(CGI.escapeHTML(hint))
       expect(response.body).not_to include(CGI.escapeHTML(AiCredential.provider_display_names.fetch('openai_compatible')))
     end

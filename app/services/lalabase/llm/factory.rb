@@ -1030,11 +1030,11 @@ module Lalabase
       # Read the complete assignment in a single statement. This avoids
       # mixing an old organisation, a new tier and a cached credential.
       def current_chat_organisation(organisation)
-        raise MissingCredentialError.new(reason: :no_credential) unless organisation.is_a?(::Organisation) && organisation.persisted?
+        raise MissingCredentialError.new(reason: :no_chat_access) unless organisation.is_a?(::Organisation) && organisation.persisted?
 
         ::Organisation.uncached do
           ::Organisation.eager_load(ai_package: { tiers: :chat_credential }).where(id: organisation.id).to_a.first ||
-            raise(MissingCredentialError.new(reason: :no_credential))
+            raise(MissingCredentialError.new(reason: :no_chat_access))
         end
       end
       private_class_method :current_chat_organisation
@@ -1042,7 +1042,7 @@ module Lalabase
       # Both the registry and execution read this assignment. A dangling
       # reference is a failed package lookup, never an implicit deselection.
       def resolve_chat(organisation, utility: false, own: false, probe: false)
-        raise MissingCredentialError.new(reason: :no_credential) unless organisation
+        raise MissingCredentialError.new(reason: :no_chat_access) unless organisation
 
         package = organisation.try(:ai_package) unless own
         if package&.curated?
@@ -1063,7 +1063,8 @@ module Lalabase
         name = AiCredential.normalize_provider(org.try(:ai_provider))
         raise MissingCredentialError.new(reason: :missing_provider) if name.nil?
         raise MissingCredentialError.new(reason: :unsupported_provider, provider_name: name) unless PROVIDER_CLASSES.key?(name)
-        raise MissingCredentialError.new(reason: :no_credential, provider_name: name) if org.try(:ai_access_token).blank?
+        # Without a key nothing was chosen: the provider column may hold only its default.
+        raise MissingCredentialError.new(reason: :no_chat_access) if org.try(:ai_access_token).blank?
         raise MissingCredentialError.new(reason: :own_vertex, provider_name: name) unless AiCredential.own_chat_providers.include?(name)
         raise MissingCredentialError.new(reason: :unsuitable_access, provider_name: name) unless org.own_ai_token_usable?(name)
         raise MissingCredentialError.new(reason: :missing_model, provider_name: name) unless probe || org.preferred_chat_model.present?

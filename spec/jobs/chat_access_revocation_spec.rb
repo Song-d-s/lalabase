@@ -93,7 +93,7 @@ RSpec.describe 'Chat access at execution time', :chat_wire, :ci_guard, type: :jo
 
         expect(wire.calls).to be_empty
         expect(AiUsage.count).to be_zero
-        expect_refusal(job, result, :no_credential)
+        expect_refusal(job, result, :no_chat_access)
       end
 
       it 'uses the new choice once and excludes that usage from the system quota' do

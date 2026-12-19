@@ -894,7 +894,7 @@ RSpec.describe 'Organisations::Meetings', type: :request do
           sign_in writer
           expect(Meetings::SummaryJob).not_to receive(:perform_later)
           post create_summary_path
-          expect(flash[:alert]).to eq(I18n.t('shared.ai.unavailable.no_credential', provider: AiCredential.provider_display_names.fetch('google')))
+          expect(flash[:alert]).to eq(I18n.t('shared.ai.unavailable.no_chat_access'))
           expect(meeting.reload.summary_creation_flag).to be(false)
         end
       end

@@ -48,7 +48,7 @@ module Lalabase
 
       # Quota has a separate, dynamic gate. The UI can keep the button visible
       # and explain the current budget in its quota banner.
-      REASONS = %i[ai_disabled no_credential provider_incapable unsupported_provider
+      REASONS = %i[ai_disabled no_chat_access no_credential provider_incapable unsupported_provider
                    missing_model missing_tier missing_utility_tier missing_provider unsuitable_access own_vertex access_changed
                    speech_not_set_up own_key_without_speech speech_outside_package speech_outside_choice].freeze
 

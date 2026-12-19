@@ -57,7 +57,7 @@ RSpec.describe 'Tickets create_summary', type: :request do
       post_create_summary
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include(I18n.t('shared.ai.unavailable.no_credential', provider: AiCredential.provider_display_names.fetch('openai')))
+      expect(response.body).to include(I18n.t('shared.ai.unavailable.no_chat_access'))
       expect(ticket.reload.summary).to be_nil
     end
 
@@ -65,7 +65,7 @@ RSpec.describe 'Tickets create_summary', type: :request do
       post_create_summary(headers: {})
 
       expect(response).to redirect_to(organisation_project_tickets_path(organisation, project))
-      expect(flash[:alert]).to eq(I18n.t('shared.ai.unavailable.no_credential', provider: AiCredential.provider_display_names.fetch('openai')))
+      expect(flash[:alert]).to eq(I18n.t('shared.ai.unavailable.no_chat_access'))
     end
   end
 

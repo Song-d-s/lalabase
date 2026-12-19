@@ -161,16 +161,16 @@ RSpec.describe 'Explicit organisation chat access', :ci_guard, :chat_wire, :aggr
     expect(stale.ai_available_for?(:chat)).to be_available
     send_chat(org)
     remove(org)
-    refused(org.reload, :no_credential)
+    refused(org.reload, :no_chat_access)
     # A stale UI snapshot has no authority at the transport, even before reload.
     expect { send_chat(stale) }.to raise_error(Lalabase::Llm::Factory::MissingCredentialError)
-    refused(stale.reload, :no_credential)
-    refused(create(:organisation), :no_credential)
+    refused(stale.reload, :no_chat_access)
+    refused(create(:organisation), :no_chat_access)
     org.update!(ai_enabled: false)
     expect(org.reload.ai_available_for?(:chat).reason).to eq(:ai_disabled)
     expect { send_chat(org) }.to raise_error(Lalabase::Llm::AiDisabledError)
     org.update!(ai_enabled: true)
-    refused(org.reload, :no_credential)
+    refused(org.reload, :no_chat_access)
     expect(factory.activation_recipients(org).keys).not_to include(:chat, :utility)
     expect(factory.translation_recipient(org)).to be_nil
     org.update!(ai_access_token: wire.key('second'), preferred_chat_model: 'gpt-same')
@@ -191,10 +191,10 @@ RSpec.describe 'Explicit organisation chat access', :ci_guard, :chat_wire, :aggr
       expect(wire.calls).to eq(%w[alice bob bob alice].map { |marker| openai_request(marker) })
       a.update_columns(ai_provider: 'openai')
       remove(a)
-      refused(a.reload, :no_credential)
+      refused(a.reload, :no_chat_access)
       send_chat(b.reload)
       send_chat(Organisation.find(b.id))
-      refused(Organisation.find(a.id), :no_credential)
+      refused(Organisation.find(a.id), :no_chat_access)
       expect(wire.calls).to eq(%w[alice bob bob alice bob bob].map { |marker| openai_request(marker) })
     end
   end
@@ -260,9 +260,9 @@ RSpec.describe 'Explicit organisation chat access', :ci_guard, :chat_wire, :aggr
 
   it 'rejects an embedding default and even a legacy speech default, and checks purpose on the linked access' do
     access = create(:ai_credential, :embedding_only, :active, :not_metered, access_token: wire.key('embedding'))
-    refused(create(:organisation), :no_credential)
+    refused(create(:organisation), :no_chat_access)
     access.update_columns(purpose: 'speech') # A speech default cannot be published today.
-    refused(create(:organisation), :no_credential)
+    refused(create(:organisation), :no_chat_access)
     primary.update_columns(purpose: 'speech')
     refused(member.reload, :unsuitable_access)
     primary.update_columns(purpose: 'embedding')

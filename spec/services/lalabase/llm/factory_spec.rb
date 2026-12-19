@@ -417,7 +417,7 @@ RSpec.describe Lalabase::Llm::Factory, :ci_guard do
       organisation.update!(ai_provider: 'openai', ai_access_token: nil)
       expect(AiCredential).not_to receive(:active_for_provider)
       expect { described_class.for_chat(organisation) }
-        .to raise_error(described_class::MissingCredentialError) { |error| expect(error.reason).to eq(:no_credential) }
+        .to raise_error(described_class::MissingCredentialError) { |error| expect(error.reason).to eq(:no_chat_access) }
     end
 
     it 'raises MissingCredentialError when system credential exists but is disabled' do
