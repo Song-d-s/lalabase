@@ -2475,7 +2475,7 @@ en:
         no_chat_access: "Choose an AI package or set up your own access."
         no_credential: "No usable access is configured for %{provider}. An administrator can add it in the AI settings."
         provider_incapable: "%{provider} cannot serve this feature — semantic search and indexing need a provider that supports embeddings."
-        unsupported_provider: "The configured provider %{provider} is no longer supported. Please pick a current provider in the AI settings."
+        unsupported_provider: "The configured provider is no longer supported. Choose a supported provider in the AI settings."
         speech_not_set_up: "No speech recognition is set up on this instance. Its operator can do that; with the organisation's own key at OpenAI or Mistral it works without them."
         own_key_without_speech: "This organisation uses its own key for AI (%{provider}). That provider has no speech recognition that writes along live; OpenAI and Mistral do."
         speech_outside_package: "This organisation's AI package promises where its data goes. The speech recognition of this instance does not keep that promise, so it stays off."

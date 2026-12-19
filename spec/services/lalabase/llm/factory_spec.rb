@@ -62,11 +62,29 @@ RSpec.describe Lalabase::Llm::Factory, :ci_guard do
         .to raise_error(described_class::MissingCredentialError) { |error| expect(error.reason).to eq(:unsupported_provider) }
     end
 
-    it 'includes the offending provider name in the error message (diagnostic)' do
-      organisation.assign_attributes(ai_provider: 'gemini', ai_access_token: 'k')
-      organisation.save!(validate: false)
-      expect { described_class.for_chat(organisation) }
-        .to raise_error(/gemini/)
+    it 'keeps the unsupported provider diagnostic without displaying the stored identifier' do
+      organisation.update_columns(ai_provider: 'gemini', ai_enabled: true)
+      expect { described_class.for_chat(organisation) }.to raise_error(described_class::MissingCredentialError) do |error|
+        expect(error.provider_name).to eq('gemini')
+        expect(error.reason).to eq(:unsupported_provider)
+        expect(error.message).not_to include('gemini')
+      end
+    end
+
+    it 'keeps private paths out of both the availability hint and the chat refusal' do
+      organisation.update_columns(ai_provider: 'invalid.example/private-reference', ai_enabled: true)
+      gate = organisation.ai_available_for?(:chat)
+      expect(gate.reason).to eq(:unsupported_provider)
+      expect { described_class.for_chat(organisation) }.to raise_error(described_class::MissingCredentialError) do |error|
+        %i[de en].each do |locale|
+          I18n.with_locale(locale) do
+            hint = Lalabase::Llm::FeatureRegistry.unavailable_hint(gate, organisation)
+            expect(hint).to eq(I18n.t('shared.ai.unavailable.unsupported_provider', raise: true))
+            expect(hint).not_to match(/invalid\.example|private-reference/)
+            expect(error.hint).to eq(hint)
+          end
+        end
+      end
     end
   end
 

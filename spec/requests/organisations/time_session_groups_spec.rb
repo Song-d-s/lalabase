@@ -425,7 +425,8 @@ RSpec.describe 'Organisations::TimeSessionGroups', :ci_guard, type: :request do
       get customer_export_organisation_time_session_group_path(organisation, time_session_group)
 
       expect(generate_action_offered?).to be(false)
-      expect(response.body).to include(CGI.escapeHTML(I18n.t('shared.ai.unavailable.unsupported_provider', provider: 'cohere')))
+      expect(response.body).to include(CGI.escapeHTML(I18n.t('shared.ai.unavailable.unsupported_provider')))
+      expect(response.body).not_to include('cohere')
       expect(response.body).to include('Excel-Export')
     end
 
