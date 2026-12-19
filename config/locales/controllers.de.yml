@@ -247,7 +247,6 @@ de:
       summary_started: "Die Zusammenfassung wird erstellt."
       moved: "Meeting wurde nach „%{project}“ verschoben."
       summary_no_content: "Dieses Meeting enthält weder Notizen noch ein Transkript für eine Zusammenfassung."
-      summary_ai_unavailable: "Die KI-Zusammenfassung ist nicht verfügbar. Bitte prüfen Sie die KI-Einstellungen."
       summary_already_running: "Die Zusammenfassung wird bereits erstellt."
       search_enabled: "Für Suche & Chat freigegeben — der Inhalt wird indexiert."
       search_disabled: "Aus der Suche entfernt."
@@ -426,7 +425,6 @@ de:
       saved: "Einstellungen gespeichert."
     ai_settings:
       updated: "AI-Einstellungen wurden erfolgreich aktualisiert."
-      no_client: "Kein AI-Client für %{provider} konfiguriert."
       connection_success: "Verbindung zu %{provider} erfolgreich getestet."
       connection_no_models: "Verbindungstest fehlgeschlagen: Keine Modelle gefunden."
       connection_missing_model: "Der Anbieter ist erreichbar. Wähle noch ein Chat-Modell und prüfe es anschließend."

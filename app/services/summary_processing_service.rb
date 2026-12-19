@@ -29,8 +29,6 @@ class SummaryProcessingService
     end
 
     provider = resolve_provider
-    return unless provider
-
     result = request_summary(provider)
     track_usage(provider, result)
     summary = result[:content].to_s.strip.presence
@@ -47,6 +45,11 @@ class SummaryProcessingService
     Rails.logger.debug do
       "SummaryProcessingService: skipping #{record.class.name}##{record.id} — AI quota exhausted"
     end
+  # No usable chat access (a subclass of Provider::Error, so ahead of that arm):
+  # the reason's own sentence, never the raw exception text.
+  rescue Lalabase::Llm::Factory::MissingCredentialError => e
+    Rails.logger.error('No LLM provider available for summary processing')
+    record.update!(summary_creation_flag: false, summary_creation_error: e.hint || I18n.t('services.summary_processing.ai_unavailable'))
   # Provider-level failure (S1): the model/endpoint the ORG chose does not answer —
   # e.g. an openai_compatible credential without a chat model, a missing api_base,
   # or a mapped auth error. Removing the hardcoded model made this reachable, and
@@ -55,9 +58,6 @@ class SummaryProcessingService
   # Ordered AFTER QuotaExceededError on purpose: QuotaExceededError and
   # AiDisabledError both inherit from Provider::Error, and Ruby takes the first
   # matching clause — the quiet skip must keep winning.
-  rescue Lalabase::Llm::Factory::MissingCredentialError => e
-    Rails.logger.error('No LLM provider available for summary processing')
-    record.update!(summary_creation_flag: false, summary_creation_error: e.hint || I18n.t('services.summary_processing.ai_unavailable'))
   rescue Lalabase::Llm::Provider::Error => e
     handle_provider_error(e)
   rescue StandardError => e

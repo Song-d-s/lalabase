@@ -410,7 +410,6 @@ de:
     organisations:
       ai_routing:
         broken_hint: Dieses Credential kann Chat nicht bedienen (deaktiviert, falscher Zweck oder kein Endpunkt) — Aufrufe schlagen fehl.
-        model_default: Standardmodell des Anbieters
       index:
         no_organisations: Keine Organisationen vorhanden
         data_import_off: Aus

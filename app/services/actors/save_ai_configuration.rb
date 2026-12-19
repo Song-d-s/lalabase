@@ -202,7 +202,7 @@ module Actors
       return if base.blank?
 
       uri = parsed_api_base(base)
-      return :api_base_not_https unless uri.is_a?(URI::HTTPS) && uri.hostname.present? && uri.userinfo.nil?
+      return :api_base_not_https unless OwnChatAccess.https_endpoint?(uri)
 
       :api_base_not_public unless public_host?(uri.hostname)
     end

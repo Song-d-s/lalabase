@@ -288,35 +288,6 @@ RSpec.describe Admin::Organisation, type: :model do
     end
   end
 
-  # S1: names come from AiCredential.provider_display_names — the ONE source —
-  # so admin and app display can never diverge again.
-  describe '#ai_provider_display_name' do
-    it 'returns display name for known providers' do
-      organisation.ai_provider = 'openai'
-      expect(organisation.ai_provider_display_name).to eq('OpenAI (GPT)')
-    end
-
-    it 'returns display name for anthropic' do
-      organisation.ai_provider = 'anthropic'
-      expect(organisation.ai_provider_display_name).to eq('Anthropic (Claude)')
-    end
-
-    it 'returns display name for google' do
-      organisation.ai_provider = 'google'
-      expect(organisation.ai_provider_display_name).to eq('Google (Gemini)')
-    end
-
-    it 'shows no provider label for an unknown identifier' do
-      organisation.ai_provider = 'cohere'
-      expect(organisation.ai_provider_display_name).to be_nil
-    end
-
-    it 'shows no provider label without a selection' do
-      organisation.ai_provider = nil
-      expect(organisation.ai_provider_display_name).to be_nil
-    end
-  end
-
   # =========================================================================
   # find_or_create_account_admin_role
   # =========================================================================

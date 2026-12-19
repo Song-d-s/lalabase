@@ -356,7 +356,6 @@ en:
     organisations:
       ai_routing:
         broken_hint: This credential cannot serve chat (disabled, wrong purpose or no endpoint) — every call fails.
-        model_default: Provider default model
       index:
         no_organisations: No organisations available
         data_import_off: "Off"

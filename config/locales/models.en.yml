@@ -713,7 +713,6 @@ en:
         fast: Fast & affordable
         thorough: Thorough
     organisation:
-      ai_provider_standard: Default
       default_role:
         title: Standard user
         description: Default role for new users

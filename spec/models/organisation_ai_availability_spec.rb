@@ -706,7 +706,7 @@ RSpec.describe 'AI feature availability follows the package (KI-Pakete P2, E7)',
     expect(package).to be_persisted
     expect(Lalabase::Llm::Factory.chat_provider_name(organisation)).to be_nil
     expect(Lalabase::Llm::Factory.embedding_provider_name(organisation)).to eq('google')
-    expect(Lalabase::Llm::Factory.curated_chat_credential(organisation)).to be_nil
+    expect(Lalabase::Llm::Factory.curated_chat_tier(organisation)).to be_nil
     expect(Lalabase::Llm::Factory.curated_embedding_credential(organisation)).to be_nil
   end
 

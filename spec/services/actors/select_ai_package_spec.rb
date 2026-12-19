@@ -531,7 +531,7 @@ RSpec.describe Actors::SelectAiPackage do
     it 'moves the chat lane onto the new rung' do
       select(other_lane_package.id, 'thorough')
 
-      expect(Lalabase::Llm::Factory.curated_chat_credential(organisation.reload))
+      expect(Lalabase::Llm::Factory.curated_chat_tier(organisation.reload)&.chat_credential)
         .to eq(other_lane_package.tier_for('thorough').chat_credential)
     end
 

@@ -15,7 +15,6 @@ de:
         sources:
           byok: Eigener Schlüssel
           package: Paket
-          system: System
           none: Kein Zugang
         provider: Anbieter
         model: Modell

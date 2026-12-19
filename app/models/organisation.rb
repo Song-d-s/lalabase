@@ -351,21 +351,6 @@ class Organisation < ApplicationRecord
 
   include OwnChatAccess
 
-  # Has this organisation actually set up its OWN access, i.e. is there something behind
-  # "Eigene Konfiguration" (doc/ki_zugang_umbau_plan.md D7)?
-  #
-  # ONE owner for a rule that four surfaces need since the rebuild: the "Aktuell" line,
-  # the chooser tile's "Aktiv" chip, the custom pane and the hub's access card. It was
-  # written inline in the view before there was more than one reader, and four copies of
-  # the same expression is precisely the duplicated-enforcement trap CLAUDE.md names.
-  #
-  # ⚠️ NOT the same question as `ai_package_id.blank?`. A blank package id means "own
-  # configuration" (convention E1-C) and says nothing about whether credentials exist —
-  # which is why a fresh organisation used to read "Eigene Konfiguration · Gewählt"
-  # without anyone ever having chosen anything. The distinction lives here, in the
-  # derivation, deliberately without a third column in the schema.
-  #
-  # @return [Boolean]
   # The project meetings without a project land in, or nil. An archived project
   # takes no meetings, so it counts as not set; the column stays, restoring the
   # project brings the inbox back. Sets its own tenant: Project requires one, and
@@ -373,10 +358,6 @@ class Organisation < ApplicationRecord
   def meeting_inbox
     project = ActsAsTenant.with_tenant(self) { meeting_inbox_project }
     project unless project.nil? || project.archived?
-  end
-
-  def ai_custom_access_configured?
-    has_attribute?(:ai_access_token) && read_attribute_before_type_cast(:ai_access_token).present?
   end
 
   # Check if organisation has its own embedding credentials configured. Mirrors

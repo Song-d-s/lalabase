@@ -106,10 +106,6 @@ module Lalabase
         package.tier_for(key) if ::AiPackageTier::KEYS.include?(key)
       end
 
-      def curated_chat_credential(organisation, utility: false)
-        curated_chat_tier(organisation, utility: utility)&.chat_credential
-      end
-
       # The embedding twin. Same reason for being public.
       # @return [AiCredential, nil]
       def curated_embedding_credential(organisation)

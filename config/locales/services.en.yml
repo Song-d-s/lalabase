@@ -257,9 +257,8 @@ en:
         request_refused: "The AI provider refused the request. Trying again will not change that; please contact the operator of this instance."
         request_refused_own_access: "The AI provider refused the request. This organisation uses its own access: an administrator can check in the AI settings that the model is available and that there is credit."
       # Slice 5: JSON messages of the detect_participants endpoint — gate answers
-      # (ai_unavailable/empty/too_large) AND the service status mapping, one source.
+      # (empty/too_large) AND the service status mapping, one source.
       participant_detection:
-        ai_unavailable: "AI features are not available for this organisation."
         empty: "No transcript provided — please paste a transcript first."
         too_large: "The transcript is too large for AI detection (max. %{max_kb} KB)."
         ai_disabled: "AI features are disabled for this organisation."

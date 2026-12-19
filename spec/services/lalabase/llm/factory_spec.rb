@@ -1209,7 +1209,7 @@ RSpec.describe Lalabase::Llm::Factory, :ci_guard do
       it 'changes the confirmation key when a compatible endpoint moves under the same name' do
         org = put_on_package
         old = described_class.translation_recipient(org)
-        credential = described_class.curated_chat_credential(org, utility: true)
+        credential = described_class.curated_chat_tier(org, utility: true).chat_credential
         credential.update!(api_base: 'https://replacement.example/v1')
         provider = described_class.for_feature(:draft_translation, org.reload)
         current = described_class.served_translation_recipient(provider)

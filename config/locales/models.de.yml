@@ -723,7 +723,6 @@ de:
         fast: Schnell & günstig
         thorough: Gründlich
     organisation:
-      ai_provider_standard: Standard
       default_role:
         title: Standard-Benutzer
         description: Standardrolle für neue Benutzer

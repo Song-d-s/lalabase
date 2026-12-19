@@ -23,8 +23,7 @@ module Admin
         tier = factory.curated_chat_tier(@organisation)
         Summary.new(source: :package, label: label, model: tier&.effective_chat_model,
                     package: package, tier: tier, broken: label.nil?)
-      elsif (@organisation.ai_package_id.nil? || package&.kind == 'custom') &&
-            @organisation.read_attribute_before_type_cast(:ai_access_token).present?
+      elsif (@organisation.ai_package_id.nil? || package&.kind == 'custom') && @organisation.ai_custom_access_configured?
         Summary.new(source: :byok, label: label, model: @organisation.preferred_chat_model.presence, broken: label.nil?)
       else
         Summary.new(source: :none, broken: true)

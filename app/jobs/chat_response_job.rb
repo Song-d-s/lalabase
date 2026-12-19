@@ -100,7 +100,7 @@ class ChatResponseJob < ApplicationJob
     @regenerate_restore = target && answer_snapshot(target)
     unless @analysis_revision_answer
       provider = resolve_provider(chat.organisation)
-      rag_result = retrieve_rag_context(chat, before: cutoff, asker: asker) if provider
+      rag_result = retrieve_rag_context(chat, before: cutoff, asker: asker)
     end
     messages = build_messages(chat, rag_result, before: cutoff, acting_user: acting_user)
     provider = resolve_provider(chat.organisation) if @analysis_revision_answer
@@ -123,8 +123,6 @@ class ChatResponseJob < ApplicationJob
     # the delta writes below then stream un-redacted to the asker's OWN stream, while the
     # others get a single page-refresh at completion (see Chatpost#broadcast_updated).
     message.streaming_asker = asker
-
-    return mark_service_unavailable(message, chat) if provider.nil?
 
     generate_answer(chat, message, provider, messages, initial_citations,
                     acting_user: acting_user, asker: asker, rag_coverage: rag_result&.coverage)
