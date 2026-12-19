@@ -215,7 +215,7 @@ RSpec.describe Lalabase::Llm::FeatureRegistry, :ci_guard do
     end
 
     it 'asks the factory instead — the same derivation the routing uses' do
-      expect(module_source).to include('Factory.chat_provider_name', 'Factory.embedding_provider_name')
+      expect(module_source).to include('Factory.chat_failure', 'Factory.embedding_provider_name')
     end
 
     # Door 2 of provider_pin_guard_spec: a module naming PROVIDER_CLASSES would need
@@ -330,6 +330,30 @@ RSpec.describe Lalabase::Llm::FeatureRegistry, :ci_guard do
     # check of its own — and one of them would forget it.
     it 'treats a nil availability as the missing opt-in rather than raising' do
       expect(described_class.unavailable_hint(nil, nil)).to eq(I18n.t('shared.ai.disabled_member_hint'))
+    end
+
+    # Without a package or an own key there is no chat access to name. The provider
+    # column then holds only its database default, and the refusal has to send the
+    # reader to the choice, not to a key for a provider nobody chose.
+    context 'for an organisation without any chat access' do
+      let(:organisation) { create(:organisation, ai_enabled: true, ai_package: nil, ai_access_token: nil) }
+      let(:choice) { I18n.t('shared.ai.unavailable.no_chat_access') }
+
+      it 'asks for a choice in the gate and in the refused request alike' do
+        expect(organisation.ai_provider).to eq(::AiCredential::PROVIDER_OPENAI)
+
+        expect(described_class.unavailable_hint(organisation.ai_available_for?(:chat), organisation)).to eq(choice)
+        expect(described_class.unavailable_hint(organisation.ai_available_for?(:ticket_summary), organisation)).to eq(choice)
+        expect { Lalabase::Llm::Factory.for_feature(:chat, organisation) }
+          .to raise_error(Lalabase::Llm::Factory::MissingCredentialError) { |error| expect(error.hint).to eq(choice) }
+      end
+
+      # Members read this sentence on every AI surface and cannot choose anything.
+      it 'tells a member who can make the choice, in both languages' do
+        %i[de en].each do |locale|
+          expect(I18n.t('shared.ai.unavailable.no_chat_access', locale: locale)).to match(/administrat/i)
+        end
+      end
     end
 
     # Every reason must be sayable, including the two no R3 surface produces today:

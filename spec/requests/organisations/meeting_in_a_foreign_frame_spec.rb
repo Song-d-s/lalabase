@@ -21,7 +21,7 @@ RSpec.describe 'A meeting in a frame that is not its own', :ci_guard, type: :req
 
   let(:organisation) do
     create(:organisation, name: 'Nord GmbH', assistant_enabled: true, ai_enabled: true,
-                          ai_provider: 'openai', ai_access_token: 'sk-org-own-1234567890abcdef')
+                          ai_provider: 'openai', ai_access_token: 'sk-org-own-1234567890abcdef', preferred_chat_model: 'gpt-test')
   end
   let(:user) { create(:user, first_name: 'Lea', last_name: 'Leser') }
   let(:role) { create(:admin_role, organisation: organisation) }

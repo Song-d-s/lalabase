@@ -677,8 +677,7 @@ RSpec.describe 'UserPreferences', type: :request do
 
     context 'when at least one organisation has AI available' do
       before do
-        organisation.update!(ai_enabled: true)
-        allow_any_instance_of(Organisation).to receive(:has_valid_ai_configuration?).and_return(true)
+        organisation.update!(ai_enabled: true, ai_provider: 'openai', ai_access_token: 'sk-meeting-synthetic-test', preferred_chat_model: 'gpt-test')
       end
 
       it 'renders the AI option selectable' do

@@ -5,13 +5,7 @@ require 'rails_helper'
 # Behaviour guards for POST create_summary (AI ticket summary).
 # This spec pins the action's end-to-end behaviour across all outcomes
 # (no API key, missing credential, success, invalid key, API error, save error).
-# S2 / KI-Pakete P3: the AI seam is the :ticket_summary registry row — the gate
-# (Organisation#ai_available_for?, which reads has_valid_ai_configuration? for the
-# rung it routes on) and Lalabase::Llm::Factory.for_feature → a Provider whose
-# #chat yields the normalised {content:, token_usage:, ...} hash. The stubs below
-# constrain the PROVIDER and leave the trailing kwargs open (`any_args`): the rung
-# travels there, and pinning the exact argument list would break this file on
-# every gate the rendered page adds.
+# Use a complete own configuration so the real ticket_summary gate runs.
 RSpec.describe 'Tickets create_summary', type: :request do
   let(:organisation) { create(:organisation) }
   let(:user) { create(:user) }
@@ -40,15 +34,12 @@ RSpec.describe 'Tickets create_summary', type: :request do
     post create_summary_organisation_project_ticket_path(organisation, project, ticket), headers: headers
   end
 
+  def configure_chat
+    organisation.update!(ai_provider: 'openai', ai_access_token: 'sk-ticket-synthetic-test', preferred_chat_model: 'gpt-test')
+  end
+
   def stub_provider(provider)
-    # `any_args` after the provider, not instead of it: the PROVIDER is what this
-    # stub asserts, while the trailing kwargs are the caller's business. Since
-    # KI-Pakete P3 the registry passes `utility:` here (the rung a feature routes
-    # on), and the rendered page asks about several features at once — pinning
-    # the exact argument list would make this helper break on every gate the view
-    # happens to add.
-    allow_any_instance_of(Organisation)
-      .to receive(:has_valid_ai_configuration?).with('openai', any_args).and_return(true)
+    configure_chat
     allow(Lalabase::Llm::Factory).to receive(:for_feature).and_return(provider)
   end
 
@@ -62,15 +53,11 @@ RSpec.describe 'Tickets create_summary', type: :request do
   end
 
   context 'without a valid AI configuration' do
-    before do
-      allow_any_instance_of(Organisation).to receive(:has_valid_ai_configuration?).with('openai', any_args).and_return(false)
-    end
-
     it 'shows the missing-api-key alert as turbo stream and leaves the summary untouched' do
       post_create_summary
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include(I18n.t('flash.tickets.ai_no_api_key'))
+      expect(response.body).to include(I18n.t('shared.ai.unavailable.no_chat_access'))
       expect(ticket.reload.summary).to be_nil
     end
 
@@ -78,13 +65,13 @@ RSpec.describe 'Tickets create_summary', type: :request do
       post_create_summary(headers: {})
 
       expect(response).to redirect_to(organisation_project_tickets_path(organisation, project))
-      expect(flash[:alert]).to eq(I18n.t('flash.tickets.ai_no_api_key'))
+      expect(flash[:alert]).to eq(I18n.t('shared.ai.unavailable.no_chat_access'))
     end
   end
 
   context 'when no provider can be resolved (missing credential)' do
     before do
-      allow_any_instance_of(Organisation).to receive(:has_valid_ai_configuration?).with('openai', any_args).and_return(true)
+      configure_chat
       allow(Lalabase::Llm::Factory).to receive(:for_feature)
         .and_raise(Lalabase::Llm::Factory::MissingCredentialError, 'no credential')
     end

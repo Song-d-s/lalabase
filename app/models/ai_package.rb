@@ -352,33 +352,13 @@ class AiPackage < ApplicationRecord
     tiers.detect { |tier| tier.key == key }
   end
 
-  # The rung a package SELECTION lands on when the request names none — i.e. what
-  # Actors::SelectAiPackage resolves for a blank ai_package_tier_key, and what the
-  # catalogue card must therefore judge before offering its button (KI-Pakete P3).
-  #
-  # Deliberately WITHOUT #utility_tier's fallback, and the difference is the point:
-  # a helper path may never be taken off chat, so utility_tier degrades to the
-  # lowest rung it can find. A SELECTION with no default rung is a data fault the
-  # Actor names out loud (:tier_not_offered) — degrading there would silently put
-  # the customer on a rung they did not ask for. Same table, two questions, two
-  # failure semantics.
-  # @return [AiPackageTier, nil] nil = this package cannot be selected as-is
+  # The visible initial choice on a package card. The form sends its key.
   def default_selection_tier
     tier_for(AiPackageTier::DEFAULT_KEY)
   end
 
-  # Would a fresh selection of this package be refused? The card's half of
-  # "Door 1 of 2" — it must ask the SAME row the Actor will, or it offers a button
-  # whose only outcome is an error message.
-  #
-  # Covers exactly the two refusals reachable on a blank-tier selection: no default
-  # rung at all, and a default rung whose credential can no longer serve chat.
-  # #usable_for?(:chat), not `enabled?` — the Factory refuses on all three of its
-  # conditions (enabled, purpose, endpoint; curated_chat_resolution), so a door
-  # asking fewer questions would wave through a selection the routing then raises on.
   def selection_tier_unusable?
-    tier = default_selection_tier
-    tier.nil? || !tier.chat_credential&.usable_for?(:chat)
+    !default_selection_tier&.usable_for_chat?
   end
 
   # The instance form of the `published` scope — ONE rule, asked in both directions.
@@ -394,23 +374,9 @@ class AiPackage < ApplicationRecord
     active? && curated?
   end
 
-  # THE rung helper paths run on (KI-Pakete P3, doc/ki_pakete_plan.md §2.1):
-  # 'fast' when this package has one, otherwise the LOWEST rung it does have
-  # (tiers are ordered by position).
-  #
-  # The fallback is not decoration. A package predating the 'fast' key, or one an
-  # operator built with a single 'thorough' rung, has no 'fast' row — answering
-  # nil there would take a helper path off chat entirely, i.e. break a working
-  # feature in order to save money on it.
-  #
-  # It lives on the model rather than in the Factory because TWO places need the
-  # same answer and must not derive it twice: the routing (Factory#curated_tier
-  # returns this row for `utility: true`) and the customer-facing hint that NAMES
-  # the rung (ai_settings/_package_tier_switch). A second derivation in the view
-  # is how the screen ends up promising a rung the request does not use.
-  # @return [AiPackageTier, nil] nil only for a package with no rungs at all
+  # Helper work is assigned to fast independently of the selected chat tier.
   def utility_tier
-    tier_for(AiPackageTier::DEFAULT_KEY) || tiers.min_by(&:position)
+    tier_for(AiPackageTier::DEFAULT_KEY)
   end
 
   # Non-blocking counterpart to the jurisdiction validation, for the admin form

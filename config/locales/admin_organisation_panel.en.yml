@@ -15,7 +15,6 @@ en:
         sources:
           byok: Own key
           package: Package
-          system: System
           none: No access
         provider: Provider
         model: Model

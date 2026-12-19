@@ -410,7 +410,6 @@ de:
     organisations:
       ai_routing:
         broken_hint: Dieses Credential kann Chat nicht bedienen (deaktiviert, falscher Zweck oder kein Endpunkt) — Aufrufe schlagen fehl.
-        model_default: Standardmodell des Anbieters
       index:
         no_organisations: Keine Organisationen vorhanden
         data_import_off: Aus
@@ -2543,9 +2542,17 @@ de:
       # Kontingent ist gar kein Verfügbarkeits-Grund — es hat seine eigene UI
       # (quota.* unten), sonst verschwände der Button statt das Banner zu zeigen.
       unavailable:
+        missing_model: "Wähle ein Chatmodell, bevor du diese Funktion verwendest."
+        missing_tier: "Die gewählte Leistungsstufe ist nicht verfügbar. Wähle eine verfügbare Stufe."
+        missing_utility_tier: "Für diese Aufgabe fehlt die Stufe „Schnell & günstig“. Bitte prüfe das Paket."
+        missing_provider: "Wähle den Anbieter und bestätige den zugehörigen Schlüssel."
+        unsuitable_access: "Dieser Zugang ist für Chat nicht nutzbar. Prüfe das Paket oder die eigene Konfiguration."
+        own_vertex: "Für Vertex fehlen Projekt und Region. Wähle ein passend eingerichtetes Paket."
+        access_changed: "Der KI-Zugang wurde geändert. Starte die Anfrage erneut."
+        no_chat_access: "Für diese Organisation ist weder ein KI-Paket noch ein eigener Zugang gewählt. Ein Administrator kann das in den KI-Einstellungen festlegen."
         no_credential: "Für %{provider} ist kein nutzbarer Zugang hinterlegt. Ein Administrator kann ihn in den KI-Einstellungen ergänzen."
         provider_incapable: "%{provider} kann diese Funktion nicht bereitstellen — für die semantische Suche und die Indexierung ist ein Anbieter mit Embedding-Unterstützung nötig."
-        unsupported_provider: "Der eingetragene Anbieter %{provider} wird nicht mehr unterstützt. Bitte in den KI-Einstellungen einen aktuellen Anbieter wählen."
+        unsupported_provider: "Der eingetragene Anbieter wird nicht mehr unterstützt. Bitte in den KI-Einstellungen einen aktuellen Anbieter wählen."
         speech_not_set_up: "Auf dieser Instanz ist keine Spracherkennung eingerichtet. Das kann der Betreiber tun; mit einem eigenen Schlüssel der Organisation bei OpenAI oder Mistral geht es auch ohne ihn."
         own_key_without_speech: "Diese Organisation nutzt für die KI einen eigenen Schlüssel (%{provider}). Dort gibt es keine Spracherkennung, die live mitschreibt; OpenAI und Mistral bieten eine."
         speech_outside_package: "Das KI-Paket dieser Organisation sagt zu, wohin ihre Daten gehen. Die Spracherkennung dieser Instanz hält diese Zusage nicht ein und bleibt deshalb aus."

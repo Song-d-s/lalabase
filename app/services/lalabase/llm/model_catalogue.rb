@@ -1,8 +1,6 @@
 # frozen_string_literal: true
 
-# The chat models an organisation can choose for its OWN access: what the model
-# choice of "Eigene Konfiguration" offers, and the model a chat runs on when none is
-# chosen.
+# Model choices for the organisation's own access. Listing a model never selects it.
 #
 # It reads the access the organisation stores (Factory.own_chat_probe), never the one
 # that routes its chat today: while a package governs, the page still edits the own
@@ -11,9 +9,9 @@
 # Four answers (STATES):
 #
 #   :none         no own access is stored, so there is nothing to choose for.
-#   :listed       the provider named its models (or has a fixed list, Google).
+#   :listed       the provider named its models.
 #   :unavailable  a provider that has a list did not answer just now. The page then
-#                 offers the default and the stored model, and says so.
+#                 keeps the stored choice visible.
 #   :free_text    an endpoint of the customer's own that lists nothing: the model is
 #                 typed, as it always was for that provider.
 #
@@ -34,10 +32,8 @@ module Lalabase
       FAILURE_TTL = 1.minute
       CACHE_VERSION = 1
 
-      # `models` in the order the provider gave them; `default` is the model a chat
-      # runs on while none is chosen (nil where the provider has none); `chosen` is
-      # the stored choice, nil for the default.
-      Result = Struct.new(:state, :models, :default, :chosen, keyword_init: true) do
+      # Keep the provider's order. Only a stored choice can be selected.
+      Result = Struct.new(:state, :models, :chosen, keyword_init: true) do
         def listed?
           state == :listed
         end
@@ -74,31 +70,17 @@ module Lalabase
 
       def call
         provider = ::Lalabase::Llm::Factory.own_chat_probe(@organisation)
-        return result(:none, []) if provider.nil?
+        return Result.new(state: :none, models: []) unless provider
 
         models = cached_models(provider) || []
-        result(models.empty? ? empty_state(provider) : :listed, models, provider: provider)
+        state = models.empty? ? empty_state(provider) : :listed
+        Result.new(state:, models:, chosen: provider.configured_chat_model.presence)
       end
 
       private
 
-      # A provider without a model of its own to fall back on is an endpoint whose
-      # names nobody here knows: its model is typed.
       def empty_state(provider)
-        provider.class.fallback_chat_model.present? ? :unavailable : :free_text
-      end
-
-      def result(state, models, provider: nil)
-        Result.new(state: state, models: models, default: default_model(provider, models),
-                   chosen: (@organisation.preferred_chat_model.presence if provider))
-      end
-
-      # The provider's fallback, under the name its list gives it.
-      def default_model(provider, models)
-        id = provider&.class&.fallback_chat_model
-        return nil if id.blank?
-
-        models.find { |model| model.id == id } || Provider::ChatModel.new(id: id, label: id)
+        provider.provider_name == AiCredential::PROVIDER_OPENAI_COMPATIBLE ? :free_text : :unavailable
       end
 
       # @return [Array<Provider::ChatModel>, nil] nil when the provider could not be asked
@@ -131,9 +113,9 @@ module Lalabase
       end
 
       def cache_key(provider)
-        access = [@organisation.ai_access_token, @organisation.ai_api_base, @organisation.ai_organization_id].join("\0")
+        access = [provider.api_key, provider.api_base, provider.organisation_id_param].join("\0")
         digest = OpenSSL::HMAC.hexdigest('SHA256', Rails.application.secret_key_base, access)
-        "ai_model_catalogue/v#{CACHE_VERSION}/#{@organisation.id}/#{provider.class.provider_name}/#{digest.first(32)}"
+        "ai_model_catalogue/v#{CACHE_VERSION}/#{@organisation.id}/#{provider.provider_name}/#{digest.first(32)}"
       end
     end
   end

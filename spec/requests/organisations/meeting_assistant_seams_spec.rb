@@ -6,7 +6,7 @@ RSpec.describe 'Meeting assistant seams', type: :request do
   let(:assistant_enabled) { true }
   let(:organisation) do
     create(:organisation, assistant_enabled: assistant_enabled, ai_enabled: true,
-                          ai_provider: 'openai', ai_access_token: 'sk-org-own-1234567890abcdef')
+                          ai_provider: 'openai', ai_access_token: 'sk-org-own-1234567890abcdef', preferred_chat_model: 'gpt-test')
   end
   let(:user) { create(:user) }
   let(:role) { create(:admin_role, organisation: organisation) }

@@ -13,8 +13,7 @@ import { Controller } from "@hotwired/stimulus"
 //   * `hidden` on the wrapper — what the admin sees.
 //   * `disabled` on the input — what gets SUBMITTED. Without it a hidden field still
 //     posts, so switching to a provider that has no endpoint would keep re-submitting
-//     the old one, and the two ai_access_token inputs (single-line key vs. multi-line
-//     service-account JSON) would post twice under one name.
+//     the old one.
 //
 // The initial state is rendered by the server, not by this controller; connect() only
 // re-syncs, so the page is correct before any JavaScript runs and stays correct after a

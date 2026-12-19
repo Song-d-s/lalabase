@@ -77,8 +77,8 @@ module Meetings
       # returning, but the call was billed all the same. Same outcome as above.
       track_usage(provider, e.result)
       record_truncated(e.result)
-    rescue Lalabase::Llm::Factory::MissingCredentialError
-      record_error(t('not_configured'))
+    rescue Lalabase::Llm::Factory::MissingCredentialError => e
+      record_error(e.hint || t('not_configured'))
     rescue Lalabase::Llm::QuotaExceededError
       # S3 KI-Kontingent: the gated seam blocks when the org's quota is exhausted —
       # record a quota-specific state instead of the generic error copy.

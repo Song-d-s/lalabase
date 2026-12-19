@@ -514,6 +514,7 @@ de:
               package_not_published: "Das gewählte KI-Paket ist nicht veröffentlicht und kann nicht gewählt werden."
               package_not_curated: "„Eigene Konfiguration“ wird nicht als Paket gewählt — dafür das aktuelle Paket abwählen."
               unknown_tier: "%{key} ist keine gültige Leistungsstufe."
+              missing_tier: "Bitte wähle eine Leistungsstufe für das Paket."
               tier_not_offered: "Dieses Paket bietet die Stufe %{key} nicht an."
               # Kein Datenfehler des Pakets, sondern ein Betreiber-Eingriff DANACH:
               # die Zugangsdaten der Stufe können keinen Chat mehr bedienen
@@ -522,6 +523,7 @@ de:
               # Provider-Standard auszuweichen — also darf die Wahl gar nicht erst
               # geschrieben werden. Der Text nennt bewusst keinen der drei Gründe:
               # welcher es ist, kann nur der Betreiber beheben, nicht der Kunde.
+              tier_model_missing: "Für die Stufe %{key} fehlt ein Chat-Modell. Bitte wähle eine andere Stufe oder wende dich an den Betreiber."
               tier_credential_unusable: "Die Stufe %{key} ist derzeit nicht verfügbar — die hinterlegten Zugangsdaten können sie nicht bedienen."
               # embedding_switch_blocked ist mit P4a entfallen: der Actor weist den
               # Lane-Wechsel nicht mehr ab, er stößt ihn an. Die verbliebene
@@ -721,7 +723,6 @@ de:
         fast: Schnell & günstig
         thorough: Gründlich
     organisation:
-      ai_provider_standard: Standard
       default_role:
         title: Standard-Benutzer
         description: Standardrolle für neue Benutzer

@@ -73,7 +73,7 @@ module Lalabase
         when Lalabase::Llm::QuotaExceededError
           I18n.t('shared.ai.quota_exhausted_member_hint')
         when Lalabase::Llm::Factory::MissingCredentialError
-          I18n.t('views.organisations.indexing.errors.ai_access_missing')
+          error.hint || I18n.t('views.organisations.indexing.errors.ai_access_missing')
         # AI switched off under a running job, after the gate at its start: the text
         # of the gate (#ai_enabled_or_settle_index!), so switching the AI on brings
         # the index back (Embeddings::ActivationBackfill.revivable_index?).

@@ -13,7 +13,7 @@ require 'rails_helper'
 RSpec.describe 'Assistant chat scope (S3a T5)', type: :request do
   let(:organisation) do
     create(:organisation, assistant_enabled: true, ai_enabled: true,
-                          ai_provider: 'openai', ai_access_token: 'sk-org-own-1234567890abcdef')
+                          ai_provider: 'openai', preferred_chat_model: 'gpt-test', ai_access_token: 'sk-org-own-1234567890abcdef')
   end
 
   before { ActsAsTenant.current_tenant = organisation }

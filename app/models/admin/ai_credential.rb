@@ -106,10 +106,8 @@ module Admin
     # create and the runtime path then rejects.
     #
     # default_model closed here because that gap was REACHABLE (review of #391):
-    # an active openai_compatible credential without a model passes the org gate
-    # (system_ai_credential_usable? only asked `enabled?`), and the call then dies
-    # at OpenAiCompatibleProvider#default_chat_model, which has no fallback. The
-    # org-side half of that gate is fixed in the same PR.
+    # an active openai_compatible credential without a model could be saved, and a
+    # chat on it had no model to name (the provider has no fallback model).
     #
     # What is STILL missing here, measured against the runtime model on 2026-08-02
     # (`AiCredential.validators` / `_validate_callbacks` diffed, not eyeballed):

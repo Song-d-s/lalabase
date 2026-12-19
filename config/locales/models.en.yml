@@ -506,6 +506,7 @@ en:
               package_not_published: "The selected AI package is not published and cannot be chosen."
               package_not_curated: "\"Own configuration\" is not chosen as a package — deselect the current package instead."
               unknown_tier: "%{key} is not a valid performance tier."
+              missing_tier: "Choose a performance tier for the package."
               tier_not_offered: "This package does not offer the %{key} tier."
               # Not a data fault of the package but an operator action AFTER the
               # fact: the tier credential can no longer serve chat (disabled,
@@ -514,6 +515,7 @@ en:
               # provider default, so the choice must not be written in the first
               # place. The text deliberately names none of the three causes: only
               # the operator can fix them, not the customer.
+              tier_model_missing: "The %{key} tier needs a chat model. Choose another tier or contact the operator."
               tier_credential_unusable: "The %{key} tier is currently unavailable — its stored credentials cannot serve it."
               # embedding_switch_blocked is gone with P4a: the actor no longer
               # refuses a lane change, it starts one. What customers still see hangs
@@ -711,7 +713,6 @@ en:
         fast: Fast & affordable
         thorough: Thorough
     organisation:
-      ai_provider_standard: Default
       default_role:
         title: Standard user
         description: Default role for new users

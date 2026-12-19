@@ -48,12 +48,13 @@ module Lalabase
 
       # Quota has a separate, dynamic gate. The UI can keep the button visible
       # and explain the current budget in its quota banner.
-      REASONS = %i[ai_disabled no_credential provider_incapable unsupported_provider
+      REASONS = %i[ai_disabled no_chat_access no_credential provider_incapable unsupported_provider
+                   missing_model missing_tier missing_utility_tier missing_provider unsuitable_access own_vertex access_changed
                    speech_not_set_up own_key_without_speech speech_outside_package speech_outside_choice].freeze
 
       Feature = Struct.new(:key, :lanes, :action, :seam, :utility, keyword_init: true) do
         # A HELPER path (KI-Pakete P3, doc/ki_pakete_plan.md §2.1): it takes the
-        # package's cheapest rung no matter which rung the org picked, because an
+        # package's fast tier no matter which rung the org picked, because an
         # expensive model buys almost nothing here.
         def utility?
           !!utility
@@ -336,20 +337,13 @@ module Lalabase
       private_class_method :speech_failure
 
       def chat_failure(feature, organisation)
-        # The RUNG travels with the question (P3): a utility feature routes on the
-        # package's cheapest rung, and the two rungs of a package may name
-        # different providers. Asking about the org's rung while the request runs
-        # on the utility rung is the same gate/route drift the registry exists to
-        # end — only one package version later.
-        provider = Factory.chat_provider_name(organisation, utility: feature.utility?)
-
-        # Distinguish an unsupported provider from a missing credential for the UI.
-        return [:unsupported_provider, provider] unless AiCredential.implemented_providers.include?(provider)
-        return [:no_credential, provider] unless organisation.has_valid_ai_configuration?(provider, utility: feature.utility?)
-
-        nil
+        Factory.chat_failure(organisation, utility: feature.utility?)
       end
       private_class_method :chat_failure
+
+      def embedding_ready?(organisation)
+        embedding_failure(organisation).nil?
+      end
 
       def embedding_failure(organisation)
         provider = Factory.embedding_provider_name(organisation)

@@ -83,7 +83,7 @@ RSpec.describe Actors::SelectAiPackage do
     build_package(embedding_credential: embedding, model: 'mistral-embed', dims: 1024)
   end
 
-  def select(package_id, tier_key = nil)
+  def select(package_id, tier_key = 'fast')
     described_class.call(organisation: organisation, current_user: user,
                          params: { ai_package_id: package_id, ai_package_tier_key: tier_key })
   end
@@ -100,10 +100,18 @@ RSpec.describe Actors::SelectAiPackage do
       expect(organisation.ai_package_selected_at).to be_within(5.seconds).of(Time.current)
     end
 
-    it 'defaults to the fast rung when none is given (P3 ships the switch)' do
-      select(same_lane_package.id)
+    it 'refuses a missing tier without recording a selection' do
+      expect(select(same_lane_package.id, nil).code).to eq(:missing_tier)
+      expect(select(same_lane_package.id, ' ').code).to eq(:missing_tier)
+      expect(organisation.reload).to have_attributes(ai_package_tier_key: nil, ai_package_selected_at: nil)
+    end
 
-      expect(organisation.reload.ai_package_tier_key).to eq('fast')
+    it 'checks the effective model on the requested tier only' do
+      same_lane_package.tier_for('thorough').chat_credential.update_columns(default_model: nil)
+      expect(select(same_lane_package.id, 'thorough').code).to eq(:tier_model_missing)
+      expect(select(same_lane_package.id, 'fast')).to be_success
+      same_lane_package.tier_for('thorough').update_columns(chat_model: 'chosen')
+      expect(select(same_lane_package.id, 'thorough')).to be_success
     end
 
     # The write is what makes the choice REACH the routing — without this the
@@ -523,7 +531,7 @@ RSpec.describe Actors::SelectAiPackage do
     it 'moves the chat lane onto the new rung' do
       select(other_lane_package.id, 'thorough')
 
-      expect(Lalabase::Llm::Factory.curated_chat_credential(organisation.reload))
+      expect(Lalabase::Llm::Factory.curated_chat_tier(organisation.reload)&.chat_credential)
         .to eq(other_lane_package.tier_for('thorough').chat_credential)
     end
 
@@ -762,18 +770,10 @@ RSpec.describe Actors::SelectAiPackage do
       expect { select(same_lane_package.id) }.not_to change(Activity, :count)
     end
 
-    # The FIRST choice, where ai_package_tier_key is still NULL. The rung-change
-    # example next door already has the column set to 'fast', so its
-    # `from_tier_key => DEFAULT_KEY` assertion reads identically with and without the
-    # fallback — removing `.presence || DEFAULT_KEY` left all 46 green (review M5).
-    # Blank and DEFAULT_KEY mean the same rung, and the trail should say which rung,
-    # not which of two ways of writing it.
-    it 'names the default rung when the organisation had none recorded' do
+    it 'records an unknown previous rung as such' do
       expect(organisation.ai_package_tier_key).to be_nil
-
       select(same_lane_package.id)
-
-      expect(last_activity.parameters).to include('from_tier_key' => AiPackageTier::DEFAULT_KEY)
+      expect(last_activity.parameters).to include('from_tier_key' => nil, 'to_tier_key' => 'fast')
     end
 
     # A rung key surviving on an org with NO package is data drift, and clearing it is
@@ -810,7 +810,7 @@ RSpec.describe Actors::SelectAiPackage do
     # mentioned, and because the write must not commit without its protocol entry.
     it 'refuses the whole write without an audit user' do
       result = described_class.call(organisation: organisation, current_user: nil,
-                                    params: { ai_package_id: same_lane_package.id })
+                                    params: { ai_package_id: same_lane_package.id, ai_package_tier_key: 'fast' })
 
       expect(result).not_to be_success
       expect(organisation.reload.ai_package_id).to be_nil

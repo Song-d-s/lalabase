@@ -9,7 +9,7 @@ RSpec.describe Neo::Chat::ChatContainerComponent, type: :component do
   # would render the unavailable notice instead — which is the state its own describe
   # exercises. Same shape as spec/requests/organisations/ai_surface_gating_spec.rb.
   let(:organisation) do
-    create(:organisation, ai_provider: 'openai', ai_access_token: 'sk-test-1234567890abcdef')
+    create(:organisation, ai_provider: 'openai', preferred_chat_model: 'gpt-test', ai_access_token: 'sk-test-1234567890abcdef')
   end
   let(:user)         { create(:user, organisation: organisation) }
   let(:project)      { create(:project, organisation: organisation) }

@@ -49,11 +49,25 @@ RSpec.describe Actors::SaveAiConfiguration do
   end
 
   describe 'the write itself' do
-    it 'stores a complete OpenAI access' do
+    it 'stores a native key before model selection without enabling chat' do
       result = save(ai_provider: 'openai', ai_access_token: openai_key, ai_organization_id: 'org-1')
 
       expect(result).to be_success
       expect(organisation.reload).to have_attributes(ai_provider: 'openai', ai_organization_id: 'org-1')
+      expect(organisation.ai_available_for?(:chat)).not_to be_available
+    end
+
+    it 'does not infer the provider from a database default for a new key' do
+      expect(save(ai_access_token: openai_key)).not_to be_success
+      expect(organisation.reload.ai_access_token).to be_nil
+    end
+
+    it 'normalizes an explicit provider before validation and comparison' do
+      expect(save(ai_provider: ' OpenAI ', ai_access_token: openai_key, preferred_chat_model: 'gpt-test')).to be_success
+      expect(organisation.reload.ai_provider).to eq('openai')
+      organisation.update_columns(ai_provider: ' OPENAI ')
+      expect(save(ai_provider: 'openai')).to be_success
+      expect(organisation.reload.preferred_chat_model).to eq('gpt-test')
     end
 
     # L7, the reason REQUIRED_FIELDS is a table rather than one check: an
@@ -97,12 +111,11 @@ RSpec.describe Actors::SaveAiConfiguration do
       expect(organisation.reload.ai_access_token).to be_blank
     end
 
-    # Vertex is service-account-only; an API key would silently use the GLOBAL
-    # endpoint and void EU data residency.
+    # The provider itself is unavailable for own access, regardless of key format.
     it 'refuses a Google token that is not a service-account JSON' do
       result = save(ai_provider: 'google', ai_access_token: 'not-a-service-account')
 
-      expect(result.code).to eq(:unusable_token)
+      expect(result.code).to eq(:own_vertex)
     end
 
     # The `else true` branch of own_ai_token_usable? is deliberate, not an oversight:
@@ -250,17 +263,33 @@ RSpec.describe Actors::SaveAiConfiguration do
       expect(save_endpoint('https://nowhere.example/v1').code).to eq(:api_base_not_public)
     end
 
-    # The lookup runs under the organisation's row lock; a stalled resolver must not
-    # hold it for the system's own limits.
-    it 'bounds the DNS lookup of the endpoint' do
+    it 'bounds the DNS lookup of the endpoint and resolves before locking the organisation' do
       timeouts = []
+      events = []
+      allow(organisation).to receive(:lock!).and_wrap_original do |lock|
+        events << :lock
+        lock.call
+      end
       Lalabase::PublicAddress.resolver = lambda do |_hostname, timeout:|
+        events << :lookup
         timeouts << timeout
         ['52.1.2.3']
       end
 
       expect(save_endpoint('https://api.provider.example/v1')).to be_success
       expect(timeouts).to eq([described_class::API_BASE_LOOKUP_TIMEOUT])
+      expect(events).to eq(%i[lookup lock])
+    end
+
+    it 'does not apply a model to a different endpoint after a concurrent change' do
+      organisation.update!(ai_provider: 'openai_compatible', ai_access_token: 'key-123',
+                           ai_api_base: 'https://one.example/v1', preferred_chat_model: 'first')
+      Organisation.where(id: organisation.id).update_all(ai_api_base: 'https://two.example/v1')
+
+      result = save(ai_provider: 'openai_compatible', preferred_chat_model: 'second')
+
+      expect(result.code).to eq(:stale_object)
+      expect(organisation.reload.preferred_chat_model).to eq('first')
     end
 
     it 'refuses something that is not a URL at all' do
@@ -280,7 +309,7 @@ RSpec.describe Actors::SaveAiConfiguration do
                            preferred_chat_model: 'gpt-4o', ai_organization_id: 'org-keep')
     end
 
-    # ⚠️ preferred_chat_model is load-bearing: Factory#resolve_credentials feeds the
+    # ⚠️ preferred_chat_model is load-bearing: Factory#resolve_chat feeds the
     # BYOK chat model solely from it. A save that never mentioned it used to clear it.
     it 'keeps a column the params do not mention' do
       expect(save(ai_provider: 'openai')).to be_success
@@ -312,10 +341,10 @@ RSpec.describe Actors::SaveAiConfiguration do
       expect(organisation.reload).to have_attributes(preferred_chat_model: 'gpt-6', ai_access_token: stored_key)
     end
 
-    it 'goes back to the default of the provider with an empty model' do
-      expect(save(ai_provider: 'openai', preferred_chat_model: '')).to be_success
+    it 'refuses a blank choice instead of erasing the model in use' do
+      expect(save(ai_provider: 'openai', preferred_chat_model: '')).not_to be_success
 
-      expect(organisation.reload.preferred_chat_model).to be_nil
+      expect(organisation.reload.preferred_chat_model).to eq('gpt-4o')
     end
 
     it 'notes the change of the model with both sides, and no rotation of the key' do
@@ -341,14 +370,14 @@ RSpec.describe Actors::SaveAiConfiguration do
       expect(organisation.reload.preferred_chat_model).to eq('my-model')
     end
 
-    # A token stored before the provider column was written counts as an OpenAI access
-    # (Factory#chat_provider_name). Naming that provider is no change of provider.
-    it 'keeps the model when an access without a provider column is saved as OpenAI' do
+    it 'requires the key again when the stored provider is unknown, even for OpenAI' do
       organisation.update_columns(ai_provider: nil)
 
-      expect(save(ai_provider: 'openai', ai_organization_id: 'org-1')).to be_success
+      expect(save(ai_provider: 'openai', ai_organization_id: 'org-1').code).to eq(:token_reentry_required)
+      expect(organisation.reload.ai_provider).to be_nil
 
-      expect(organisation.reload.preferred_chat_model).to eq('gpt-4o')
+      expect(save(ai_provider: 'openai', ai_access_token: stored_key)).to be_success
+      expect(organisation.reload).to have_attributes(ai_provider: 'openai', preferred_chat_model: nil)
     end
 
     it 'refuses an empty model for an endpoint of the customer, which has no default' do

@@ -152,6 +152,7 @@ RSpec.describe 'Organisations::AiOverviews', type: :request do
       # would point at itself, so this page carries the switch — with the consent copy,
       # because the decision is made here and the text belongs at the decision.
       it 'carries the switch itself, with the consent copy, rather than the box that points at it' do
+        organisation.update!(ai_provider: 'anthropic', ai_access_token: 'own-test', preferred_chat_model: 'chosen-model')
         body = hub_body
 
         expect(body).not_to include(hub_t('disabled_notice.title'))
@@ -159,19 +160,26 @@ RSpec.describe 'Organisations::AiOverviews', type: :request do
         expect(body).to include(hub_t('activation.explanation'))
       end
 
-      # The main-action rule: the first open step of the setup. With nothing chosen
-      # that is the access; switching on stays reachable as text, since the order is a
-      # recommendation, not a gate.
-      it 'makes "Zugang einrichten" the main action while nothing is chosen, and keeps switching on as text' do
+      it 'offers setup without an activate action while nothing is chosen' do
+        body = hub_body
+
+        expect(body).to include(hub_t('actions.set_up_access'))
+        expect(body).not_to include(hub_t('actions.switch_on'))
+        expect(body).not_to include(activate_organisation_ai_settings_path(organisation))
+      end
+
+      it 'keeps activation reachable for independent search while chat needs setup' do
+        organisation.update!(embedding_provider: 'openai', embedding_access_token: "sk-#{'x' * 24}")
         body = hub_body
 
         expect(body).to include(hub_t('actions.set_up_access'))
         expect(body).to include(hub_t('actions.switch_on'))
+        expect(body).to include(activate_organisation_ai_settings_path(organisation))
       end
 
       it 'makes switching on the main action once the access is chosen' do
         package = create(:ai_package, :with_tiers, active: true)
-        organisation.update!(ai_package: package)
+        organisation.update!(ai_package: package, ai_package_tier_key: 'fast')
 
         body = hub_body
 
@@ -228,14 +236,21 @@ RSpec.describe 'Organisations::AiOverviews', type: :request do
 
         it 'drops the dot once a package is chosen' do
           package = create(:ai_package, :with_tiers, name: 'Europäisch', active: true)
-          organisation.update!(ai_package: package)
+          organisation.update!(ai_package: package, ai_package_tier_key: 'fast')
 
           expect(row_states).to be_empty
           expect(hub_body).to include('Europäisch')
         end
 
+        it 'keeps the setup action and identifies a missing model on an incomplete own access' do
+          organisation.update!(ai_provider: 'anthropic', ai_access_token: 'own-test')
+          body = hub_body
+          expect(body).to include(I18n.t('shared.ai.unavailable.missing_model'), hub_t('actions.set_up_access'))
+          expect(row_states).to eq(%w[attention])
+        end
+
         it 'drops the dot once own credentials are stored' do
-          organisation.update!(ai_package: nil, ai_provider: nil, ai_access_token: 'sk-live-key')
+          organisation.update!(ai_package: nil, ai_provider: 'anthropic', ai_access_token: 'own-test', preferred_chat_model: 'chosen-model')
 
           expect(row_states).to be_empty
           expect(hub_body).to include(hub_t('rows.access.value_custom'))
@@ -274,7 +289,7 @@ RSpec.describe 'Organisations::AiOverviews', type: :request do
         # A running switch is the normal case: it gets its sentence, not a colour.
         it 'gives a running switch no dot, only its sentence' do
           package = create(:ai_package, :with_tiers, active: true)
-          organisation.update!(ai_package: package)
+          organisation.update!(ai_package: package, ai_package_tier_key: 'fast')
           allow(Embeddings::SwitchProgress).to receive(:call)
             .and_return(Embeddings::SwitchProgress::Result.new(state: :building, remaining: 5, total: 10))
 
@@ -329,7 +344,7 @@ RSpec.describe 'Organisations::AiOverviews', type: :request do
           # this guards is a backlog dressed up as an alert.
           it 'gives outstanding work no dot' do
             package = create(:ai_package, :with_tiers, active: true)
-            organisation.update!(ai_package: package)
+            organisation.update!(ai_package: package, ai_package_tier_key: 'fast')
             ActsAsTenant.with_tenant(organisation) do
               create(:note, project: project, organisation: organisation,
                             create_embeddings: true, embeddings_creation_flag: nil)
@@ -437,7 +452,7 @@ RSpec.describe 'Organisations::AiOverviews', type: :request do
         # are asserted absent, so a page that fell back to the wrong branch fails too.
         it 'is gone once the access is chosen' do
           package = create(:ai_package, :with_tiers, active: true)
-          organisation.update!(ai_package: package)
+          organisation.update!(ai_package: package, ai_package_tier_key: 'fast')
 
           body = hub_body
 

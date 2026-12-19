@@ -14,8 +14,8 @@ module Organisations
   #       SaveAiConfiguration keeps it, and #destroy is the explicit way to remove one.
   #   L5  "prüfen" runs AFTER the save, so it can no longer report success for a key
   #       that is not the one in the field (E3-A).
-  #   L6  the probe is gate-free (Lalabase::Llm::ConnectionCheck), so "configure first,
-  #       switch on afterwards" stops being the one order the button refuses.
+  #   L6  the administrator can test an own access before opting in.
+  #       The probe uses synthetic content after a model has been chosen.
   #   L7  the fields are per provider, and ai_api_base and preferred_chat_model get
   #       their first UI in this app at all.
   #   L10 the verdict is persisted and feeds the hub card.
@@ -54,7 +54,10 @@ module Organisations
       # E3-A, and the ORDER is the decision: save, then probe. The probe reads the stored
       # configuration, so probing first would once again test something other than what
       # the admin typed — which is L5, just moved one line up.
-      return redirect_to(configuration_path, notice: t('flash.ai_configurations.saved')) unless check_requested?
+      unless check_requested?
+        message = @organisation.preferred_chat_model.present? ? :saved : :saved_without_model
+        return redirect_to(configuration_path, notice: t("flash.ai_configurations.#{message}"))
+      end
 
       # While a package is selected its rung routes first, so the probe would test the
       # package and answer green for a key it never asked (production, 2026-12-09). Not
@@ -65,7 +68,7 @@ module Organisations
                            notice: t('flash.ai_configurations.saved_package_governs', package: package.name))
       end
 
-      redirect_to configuration_path, **ai_connection_check_flash(@organisation)
+      redirect_to configuration_path, **ai_connection_check_flash(@organisation, own_only: true)
     end
 
     # DELETE — "Zugang entfernen" (E2a). Its own action and its own verb because the
@@ -90,7 +93,8 @@ module Organisations
       result = Actors::RemoveAiConfiguration.call(organisation: @organisation, current_user: current_user)
       return redirect_to(configuration_path, alert: result.errors.join(' ')) unless result.success?
 
-      redirect_to configuration_path, notice: t('flash.ai_configurations.removed')
+      message = governing_package ? :removed_package : :removed
+      redirect_to configuration_path, notice: t("flash.ai_configurations.#{message}")
     end
 
     private
@@ -107,13 +111,10 @@ module Organisations
       params.permit(*PERMITTED).to_h.symbolize_keys
     end
 
-    # The package the connection probe would reach instead of the own access, or nil.
-    # Asked of the Factory (a curated rung with a chat credential routes before BYOK,
-    # Factory#resolve_credentials), never of the organisation's columns, so this
-    # answer and the routing cannot disagree.
+    # A missing or broken tier does not make the unused key govern chat.
     def governing_package
-      tier = ::Lalabase::Llm::Factory.curated_chat_tier(@organisation)
-      tier.ai_package if tier&.chat_credential
+      package = @organisation.ai_package
+      package if package&.curated?
     end
 
     # Re-renders with what the admin typed still in the fields. The Actor assigns the
@@ -122,8 +123,7 @@ module Organisations
     # the message explaining it, instead of silently reverting to the stored state and
     # leaving the admin to guess what was wrong.
     #
-    # The key is the one exception, and it is not an oversight: it is never echoed back
-    # (Organisation#masked_ai_token is the only rendering of it anywhere).
+    # Never echo back the key.
     #
     # Everything the page says about the STORED access (the "Aktuell" box, the model
     # choice) is read from the row again: this record now holds what was refused, and
@@ -137,14 +137,18 @@ module Organisations
     # Two things on one page: the form of the access shows this record (after a
     # refusal: what was typed), everything else shows `stored`.
     def load_form(stored: @organisation)
-      # S1 honest facade, same list as the settings page: only offer providers the
-      # Factory can actually build.
-      @provider_options = AiCredential.provider_options_for_select
-      @selected_provider = @organisation.ai_provider.presence || AiCredential::PROVIDER_OPENAI
-      @stored_provider = stored.ai_provider.presence || AiCredential::PROVIDER_OPENAI
-      @has_own_access = stored.has_own_ai_credentials?(@stored_provider)
-      @masked_token = stored.masked_ai_token
+      @provider_options = AiCredential.provider_options_for_select.select do |_, name|
+        AiCredential.own_chat_providers.include?(name)
+      end
+      @has_own_access = stored.ai_custom_access_configured?
+      @stored_provider = AiCredential.normalize_provider(stored.ai_provider) if @has_own_access
+      @selected_provider = if access_form_sent?
+                             AiCredential.normalize_provider(params[:ai_provider])
+                           elsif AiCredential.own_chat_providers.include?(@stored_provider)
+                             @stored_provider
+                           end
       @stored = stored
+      @governing_package = stored.ai_package if stored.ai_package&.curated?
       # The models the stored key can name. Asked of the provider at most once an hour
       # (the catalogue keeps its answer), never on a save.
       @model_catalogue = ::Lalabase::Llm::ModelCatalogue.call(organisation: stored)

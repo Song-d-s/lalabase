@@ -206,8 +206,9 @@ RSpec.describe 'Organisations::Meetings toggle_search', type: :request do
     it 'waits for configuration when only the CHAT lane is configured' do
       allow(AiCredential).to receive(:active_for_provider).and_return(nil)
       organisation.update!(ai_enabled: true, ai_provider: 'openai',
-                           ai_access_token: 'sk-org-own-1234567890abcdef')
+                           ai_access_token: 'sk-org-own-1234567890abcdef', preferred_chat_model: 'gpt-test')
 
+      expect(organisation.ai_available_for?(:chat)).to be_available
       body = badge_for(released)
 
       expect(body).to include(label(:waiting_ai))
@@ -265,7 +266,7 @@ RSpec.describe 'Organisations::Meetings toggle_search', type: :request do
       it "shows #{setup[:expected]} with #{label_text}" do
         allow(AiCredential).to receive(:active_for_provider).and_return(nil)
         organisation.update!(ai_enabled: true, ai_provider: 'openai',
-                             ai_access_token: setup[:ai_access_token],
+                             ai_access_token: setup[:ai_access_token], preferred_chat_model: setup[:ai_access_token] && 'gpt-test',
                              embedding_access_token: setup[:embedding_access_token])
 
         expect(badge_for(released)).to include(label(setup[:expected]))

@@ -13,15 +13,8 @@ module Lalabase
     #             IS NULL` behaves exactly like a `custom` package, which is why
     #             existing orgs need no data migration.
     #
-    # `custom` is deliberately NOT a third branch beside BYOK and system
-    # credentials — it SUBSUMES both (§6.1 Detailkonflikt 2). Every entry point
-    # asks #curated_package once and hands the answer down; nothing else in this
-    # module looks at `kind`.
-    #
-    # Chat (#for_chat), custom leg:
-    #   1. The org's `ai_provider` setting (default "openai")
-    #   2. Either the org's own BYOK token (`ai_access_token`) or the system-wide
-    #      `AiCredential.active_for_provider(name)`
+    # Chat requires the selected tier or a complete own access. System
+    # credentials serve chat only through a tier that references them.
     #
     # Embeddings (#for_embeddings) route INDEPENDENTLY of chat, off the org's
     # `embedding_provider` BYOK columns (default → system OpenAI). This lets an org
@@ -30,7 +23,22 @@ module Lalabase
     # vector-space triple (doc/embedding_v2_multidim_plan.md §3.2); 1536 is only
     # the default — see resolve_embedding_dims.
     module Factory
-      class MissingCredentialError < Provider::Error; end
+      class MissingCredentialError < Provider::Error
+        attr_reader :reason, :provider_name
+
+        def initialize(message = nil, reason: nil, provider_name: nil)
+          @reason = reason
+          @provider_name = provider_name
+          super(message || hint)
+        end
+
+        def hint(locale: I18n.locale)
+          return unless reason
+
+          label = ::AiCredential.provider_display_names[provider_name] || provider_name
+          I18n.t("shared.ai.unavailable.#{reason}", provider: label, locale: locale)
+        end
+      end
 
       # Keys come from the provider vocabulary (AiCredential::PROVIDER_*), not from
       # repeated literals: these keys ARE the routing contract that
@@ -67,24 +75,13 @@ module Lalabase
         build_chat(organisation, utility: false)
       end
 
-      # The shared chat leg of #for_chat and #for_feature's chat lane.
-      #
-      # The rung is decided ONCE here and threaded down, never re-derived: with
-      # two rungs on different providers, a provider_name taken from one rung and
-      # credentials taken from the other would not fail — #resolve_credentials
-      # would simply not recognise the tier and fall through to the org's own
-      # columns. Wrong provider, no error.
       def build_chat(organisation, utility:)
-        # Gate FIRST: reading ai_provider before the gate would turn a nil
-        # organisation into a NoMethodError instead of the fail-closed
-        # AiDisabledError this seam promises (and specs pin) for every entry.
         ensure_ai_enabled!(organisation)
-        provider_name = chat_provider_name(organisation, utility: utility)
-        klass = chat_provider_class(provider_name)
-        creds = resolve_credentials(provider_name, organisation, utility: utility)
-        # Quota and billing must use the same credential, including for package tiers.
-        Gate.ensure_within_quota!(organisation, credential: creds[:credential])
-        instantiate_chat(klass, creds, organisation)
+        org = current_chat_organisation(organisation)
+        ensure_ai_enabled!(org)
+        access = resolve_chat(org, utility: utility)
+        Gate.ensure_within_quota!(org, credential: access[:credential])
+        instantiate_chat(org, access, utility: utility)
       end
       private_class_method :build_chat
 
@@ -99,63 +96,14 @@ module Lalabase
       end
       private_class_method :curated_package
 
-      # Which rung of the ladder a routing decision runs on. 'fast' is the
-      # FALLBACK, not merely the column default: it doubles as the utility rung
-      # (§2.1), so an org whose tier_key is blank — every org before P3 shipped
-      # the switch — or names a rung this package does not offer gets the
-      # cheapest rung rather than no chat at all. The rung is a COST decision;
-      # falling back on it cannot break a jurisdiction promise, which is why it
-      # may degrade quietly where the credential resolution below may not.
-      #
-      # `utility: true` IGNORES the org's choice by design (P3, §2.1): helper
-      # paths take the cheapest rung whatever the org picked for chat. It is a
-      # cost decision on a path where a stronger model buys close to nothing —
-      # and it never crosses the package, so the jurisdiction the customer chose
-      # still holds.
-      #
-      # nil when the package carries no rungs at all — a data fault (a published
-      # package must carry the full ladder, AiPackage validates it), and it fails
-      # loudly one step later as a missing credential.
-      def curated_tier(package, organisation, utility: false)
-        return nil if package.nil?
-
-        # The utility rung is the PACKAGE's own answer (AiPackage#utility_tier),
-        # not a second selection written here: the customer-facing hint names that
-        # rung by the same call, and a screen deriving it separately is how it
-        # ends up promising a rung the request does not use.
+      # Utility work has a fixed tier, regardless of the organisation's main choice.
+      def curated_chat_tier(organisation, utility: false)
+        package = curated_package(organisation)
+        return unless package
         return package.utility_tier if utility
 
-        rungs = package.tiers
-        wanted = organisation.try(:ai_package_tier_key).presence || ::AiPackageTier::DEFAULT_KEY
-        rungs.detect { |tier| tier.key == wanted } ||
-          rungs.detect { |tier| tier.key == ::AiPackageTier::DEFAULT_KEY }
-      end
-      private_class_method :curated_tier
-
-      # The ONE chat credential a curated org runs on. Public because
-      # Organisation's gate predicates must judge the SAME credential the routing
-      # will use: re-deriving "which credential" over there is exactly the
-      # gate/route drift doc/ki_provider_reichweite_plan.md §1.2 counts three
-      # incidents of, and with two openai_compatible credentials side by side the
-      # provider-addressed answer is a DIFFERENT credential, not a stale one.
-      # `utility:` must be passed by a gate speaking for a utility feature — the
-      # rung is part of "which credential", so a gate that omits it judges a
-      # different row than the request will use (FeatureRegistry#chat_failure).
-      # @return [AiCredential, nil] nil = custom semantics (no curated package)
-      def curated_chat_credential(organisation, utility: false)
-        curated_chat_tier(organisation, utility: utility)&.chat_credential
-      end
-
-      # The RUNG behind #curated_chat_credential. Public for the same reason the
-      # credential is, one level up: a surface that has to NAME the routing —
-      # the admin overview names credential, model and rung — would otherwise
-      # re-derive "which rung" (wanted key, else DEFAULT_KEY) beside this module,
-      # and a rung derived twice is the drift §1.2 counts three incidents of.
-      # The model belongs to the rung (AiPackageTier#effective_chat_model), so
-      # naming the credential alone cannot answer "which AI does this org use".
-      # @return [AiPackageTier, nil] nil = custom semantics (no curated package)
-      def curated_chat_tier(organisation, utility: false)
-        curated_tier(curated_package(organisation), organisation, utility: utility)
+        key = organisation.ai_package_tier_key
+        package.tier_for(key) if ::AiPackageTier::KEYS.include?(key)
       end
 
       # The embedding twin. Same reason for being public.
@@ -164,48 +112,23 @@ module Lalabase
         curated_package(organisation)&.embedding_credential
       end
 
-      # The effective chat provider name for an org (default: openai). Public
-      # because the chat UI's Art. 13 transparency notice must name the SAME
-      # provider this factory will route to — deriving it twice would let the
-      # legal notice drift from the actual routing decision. That promise is what
-      # makes the package branch mandatory here: a curated org routes where its
-      # PACKAGE points, so answering off ai_provider would let the legal notice
-      # name a provider the request never reaches.
-      #
-      # nil for a curated package whose rung names no credential — a data fault.
-      # Downstream that reads as "not an implemented provider", i.e. a loud no,
-      # instead of the plausible-looking wrong yes the org column would give.
-      #
-      # `utility:` for the same reason as on #curated_chat_credential: the two
-      # rungs of a package may sit on different providers, so "which provider
-      # does this org chat with" has a different answer for a helper path.
       def chat_provider_name(organisation, utility: false)
-        package = curated_package(organisation)
-        return curated_tier(package, organisation, utility: utility)&.chat_credential&.provider if package
-
-        (organisation&.ai_provider.presence || ::AiCredential::PROVIDER_OPENAI).downcase
+        resolve_chat(organisation, utility: utility)[:provider]
+      rescue MissingCredentialError
+        nil
       end
 
-      # Does this organisation's chat run on ITS OWN access (BYOK) rather than on one
-      # the operator provides? Public and here rather than derived at the call site,
-      # for the same reason #curated_chat_credential is: a caller that has to name
-      # WHOSE access just failed must judge the same branch the request took, and a
-      # second derivation beside this module is the gate/route drift
-      # doc/ki_provider_reichweite_plan.md §1.2 counts three incidents of.
-      #
-      # Mirrors #resolve_credentials exactly, including its provider comparison: a
-      # curated rung governs only while its credential is on the provider this org
-      # chats with, otherwise the two branches below it decide. Own token wins over
-      # the system credential there, so it answers true here.
-      #
-      # @return [Boolean] false for a curated package, and false whenever the request
-      #   would fall through to AiCredential.active_for_provider
       def own_chat_access?(organisation, utility: false)
-        provider_name = chat_provider_name(organisation, utility: utility)
-        tier = curated_tier(curated_package(organisation), organisation, utility: utility)
-        return false if tier&.chat_credential&.provider == provider_name
+        resolve_chat(organisation, utility: utility)[:credential].nil?
+      rescue MissingCredentialError
+        false
+      end
 
-        organisation_has_own?(organisation, provider_name)
+      def chat_failure(organisation, utility:)
+        resolve_chat(organisation, utility: utility)
+        nil
+      rescue MissingCredentialError => e
+        [e.reason, e.provider_name]
       end
 
       # Everything the Art. 13 transparency notice may state about this org's
@@ -233,45 +156,55 @@ module Lalabase
       # notes, …, covered by the privacy policy), but chatposts are not
       # indexed, so it is deliberately not named here.
       #
-      # The labels are the customer-readable provider names. On a curated
-      # source — a held space row's pinned credential, else the package's
-      # embedding slot — they come from #display_label: since P0 the three EU
-      # presets all run as provider 'openai_compatible', so the PROVIDER name
-      # would tell a Mistral customer "OpenAI-compatible endpoint" (§3.4); the
-      # credential is what carries "Mistral (EU)", and it is the same string
-      # the package card shows. A custom org without a held space stays on the
-      # generic provider display names — prior notice behaviour, unchanged;
-      # its resolved SYSTEM credential is operator vocabulary, not a recipient
-      # the org chose by name.
-      #
+      # Show public labels and the serving compatible host. A credential's
+      # internal name can identify an account and never belongs in the notice.
       # Chat is resolved WITHOUT `utility:`: the notice sits on the chat page
       # and describes the path the user is about to use, not the helper rung.
       def routing_disclosure(organisation)
         package = curated_package(organisation)
         chat_name = chat_provider_name(organisation)
         provider_name, label_credential, row = search_disclosure_source(organisation, package)
+        endpoint = row&.api_base.presence || label_credential&.effective_api_base
+        if !row && !package && provider_name == AiCredential::PROVIDER_OPENAI_COMPATIBLE
+          endpoint = if organisation.read_attribute_before_type_cast(:embedding_access_token).present?
+                       organisation.embedding_api_base
+                     else
+                       AiCredential.active_for_provider(provider_name)&.effective_api_base
+                     end
+        end
 
         Disclosure.new(
           chat_provider_name: chat_name,
           embedding_provider_name: provider_name,
-          chat_provider_label: disclosure_label(curated_chat_credential(organisation), chat_name),
-          embedding_provider_label: disclosure_label(label_credential, provider_name),
+          chat_provider_label: chat_recipient_label(organisation),
+          embedding_provider_label: chat_recipient(provider_name, label_credential, endpoint).label,
           package: package,
           search_on_package_lane: package && search_on_package_lane?(row, package)
         )
       end
 
-      # The customer-readable name of the provider ONE chat feature sends its text
-      # to: the label of #routing_disclosure, on the rung that feature routes on.
-      # #routing_disclosure names the chat page's own path (the organisation's
-      # rung); a utility feature runs on the cheapest rung, and two rungs can sit
-      # on two providers, so a surface that names the recipient of a utility call
-      # asks here with the feature's own flag.
-      #
-      # @return [String] the credential's display label, else the provider's name
       def chat_recipient_label(organisation, utility: false)
-        disclosure_label(curated_chat_credential(organisation, utility: utility),
-                         chat_provider_name(organisation, utility: utility))
+        recipient_for(resolve_chat(organisation, utility: utility)).label
+      rescue MissingCredentialError
+        nil
+      end
+
+      def own_chat_recipient_label(organisation)
+        recipient_for(resolve_chat(organisation, own: true)).label
+      rescue MissingCredentialError
+        nil
+      end
+
+      def tier_recipient_label(tier)
+        return unless tier&.usable_for_chat?
+
+        credential_recipient_label(tier.chat_credential)
+      end
+
+      def credential_recipient_label(credential)
+        return unless credential
+
+        chat_recipient(credential.provider, credential, credential.effective_api_base).label
       end
 
       # ── live speech recognition (the microphone button) ─────────────────────────
@@ -306,10 +239,18 @@ module Lalabase
         return no_speech(:speech_not_set_up) if Lalabase::Demo.enabled?
 
         package = curated_package(organisation)
-        name = chat_provider_name(organisation)
-        return own_speech_access(organisation, name) if package.nil? && organisation_has_own?(organisation, name)
+        return operator_speech_access(package, nil) if package
 
-        operator_speech_access(package, package ? nil : ::AiCredential.active_for_provider(name))
+        # Speech has its own model. An own key still binds the recipient
+        # while chat is incomplete, including during initial setup.
+        name = AiCredential.normalize_provider(organisation.ai_provider)
+        if organisation.ai_access_token.present?
+          return no_speech(:own_key_without_speech) if name.nil?
+
+          return own_speech_access(organisation, name)
+        end
+
+        operator_speech_access(nil, ::AiCredential.active_for_provider(name || AiCredential::PROVIDER_OPENAI))
       end
 
       def no_speech(refusal, provider_name = nil)
@@ -408,18 +349,22 @@ module Lalabase
       # A disclosure for private messages. Include the endpoint in its identity:
       # two compatible providers can share a routing key and a display name.
       def translation_recipient(organisation)
-        name = chat_provider_name(organisation, utility: true)
-        credential = curated_chat_credential(organisation, utility: true)
-        credential = AiCredential.active_for_provider(name) if credential.nil? && !organisation_has_own?(organisation, name)
-        chat_recipient(name, credential, credential ? credential.effective_api_base : organisation.ai_api_base)
+        recipient_for(resolve_chat(organisation, utility: true))
+      rescue MissingCredentialError
+        nil
       end
+
+      def recipient_for(access)
+        chat_recipient(access[:provider], access[:credential], access[:api_base])
+      end
+      private_class_method :recipient_for
 
       def served_translation_recipient(provider)
         chat_recipient(provider.provider_name, provider.billing_credential, provider.api_base)
       end
 
       def chat_recipient(name, credential, endpoint)
-        label = disclosure_label(credential, name)
+        label = credential&.display_name.presence || disclosure_label(name)
         host = recipient_host(endpoint) if endpoint.present? && name == AiCredential::PROVIDER_OPENAI_COMPATIBLE
         label = "#{label} (#{host})" if host.present?
         key = Digest::SHA256.hexdigest([name, credential&.id, endpoint.to_s, label].to_json)
@@ -446,13 +391,24 @@ module Lalabase
         }.compact
       end
 
-      def activation_chat_label(organisation, utility:)
-        name = chat_provider_name(organisation, utility: utility)
-        return unless PROVIDER_CLASSES.key?(name)
+      # An independent speech or search setup may opt in before chat is
+      # ready. An operator default alone is no evidence of a search choice.
+      def activation_ready?(organisation)
+        return true if chat_provider_name(organisation) || chat_provider_name(organisation, utility: true)
+        return true if activation_speech_label(organisation)
+        return true if organisation.active_embedding_space_id && activation_embedding_label(organisation, :active)
 
-        access = resolve_credentials(name, organisation, utility: utility)
-        activation_label(name, access[:credential], access[:api_base])
+        selected = curated_package(organisation) || organisation.embedding_provider.present? ||
+                   organisation.embedding_access_token.present?
+        !!(selected && FeatureRegistry.embedding_ready?(organisation))
       rescue MissingCredentialError, ActiveRecord::Encryption::Errors::Decryption
+        false
+      end
+
+      def activation_chat_label(organisation, utility:)
+        access = resolve_chat(organisation, utility: utility)
+        activation_label(access[:provider], access[:credential], access[:api_base])
+      rescue MissingCredentialError
         nil
       end
       private_class_method :activation_chat_label
@@ -484,7 +440,7 @@ module Lalabase
           label ? "#{label} (#{host})" : host
         else
           # Two accounts with the same display name can be at different providers.
-          [disclosure_label(nil, name), label].compact.uniq.join(' – ')
+          [disclosure_label(name), label].compact.uniq.join(' – ')
         end
       end
       private_class_method :activation_label
@@ -531,13 +487,8 @@ module Lalabase
       end
       private_class_method :search_on_package_lane?
 
-      # Label precedence for the disclosure: resolved credential first (nil off
-      # a package, and on a data-fault rung), generic provider display name
-      # second, raw provider name last so the notice never renders blank.
-      def disclosure_label(credential, provider_name)
-        credential&.display_label.presence ||
-          ::AiCredential.provider_display_names[provider_name] ||
-          provider_name
+      def disclosure_label(provider_name)
+        ::AiCredential.provider_display_names[provider_name]
       end
       private_class_method :disclosure_label
 
@@ -1062,191 +1013,112 @@ module Lalabase
       end
       private_class_method :operator_endpoint?
 
-      # The DIAGNOSTIC twin of #build_chat: the very provider this org's chat would run
-      # on, built WITHOUT the two gates (S7/E3, gap L6).
-      #
-      # Gate-free on purpose, and the reasoning is the same one
-      # #active_space_credential_error and AiCredentialConnectivity already state:
-      # Provider#connectivity_check lists models or verifies a key, and
-      # Provider#answer_check sends one fixed sentence. Neither sends tenant content,
-      # and both book nothing against the quota (the second spends a handful of tokens
-      # on the configured access; the clicks count per person in Rack::Attack
-      # `ai_connection_checks/user`), so it is an operator diagnostic rather than
-      # inference on somebody's data — the one thing the opt-in gate exists to hold back.
-      #
-      # Without this seam the check answered the wrong question twice over. L6: the
-      # natural order is "configure first, switch on afterwards", so the probe raised
-      # AiDisabledError for exactly the organisation that was trying to set itself up,
-      # and QuotaExceededError for the one whose budget was gone — neither of which says
-      # anything about whether the access works. And it is the ONLY way the hub card can
-      # ever show "Verbindung fehlerhaft" for an organisation that has AI switched off.
-      #
-      # Deliberately NOT a second credential resolution: same #resolve_credentials, same
-      # rung, same package branch as the real call. A probe that resolved its own
-      # credentials would be free to report a green result for a credential no request
-      # ever uses, which is precisely the class of defect L5 describes on the other axis.
-      #
-      # @return [Lalabase::Llm::Provider] never nil — raises like #build_chat does
-      #   (MissingCredentialError, Provider::Error) so the caller can name the cause.
+      # Diagnostics send only synthetic content. Listing an own access is
+      # possible during setup, including while a package governs real work.
       def chat_probe(organisation)
-        provider_name = chat_provider_name(organisation)
-        klass = chat_provider_class(provider_name)
-        instantiate_chat(klass, resolve_credentials(provider_name, organisation), organisation)
+        org = current_chat_organisation(organisation)
+        instantiate_chat(org, resolve_chat(org, probe: true), probe: true)
       end
 
-      # The provider of the organisation's OWN access (its provider column, its token),
-      # whatever governs its chat today, or nil where it has none. For the model choice
-      # of the own-configuration screen (Lalabase::Llm::ModelCatalogue): that screen
-      # edits the own access also while a package routes the chat, and the models to
-      # choose from are those of the key it stores, never of an operator's.
-      #
-      # Gate-free like #chat_probe and for its reason: Provider#chat_models lists
-      # models, sends no tenant content and spends nothing.
-      #
-      # @return [Lalabase::Llm::Provider, nil]
       def own_chat_probe(organisation)
-        # A token without a provider column is an OpenAI access, as in #chat_provider_name.
-        provider_name = (organisation&.ai_provider.presence || ::AiCredential::PROVIDER_OPENAI).downcase
-        return nil unless PROVIDER_CLASSES.key?(provider_name) && organisation_has_own?(organisation, provider_name)
-
-        instantiate_chat(PROVIDER_CLASSES.fetch(provider_name), own_chat_credentials(organisation), organisation)
+        org = current_chat_organisation(organisation)
+        instantiate_chat(org, resolve_chat(org, own: true, probe: true), own: true, probe: true)
+      rescue MissingCredentialError
+        nil
       end
 
-      # Split out of #build_chat so the probe above cannot drift from it. Kept as two
-      # methods rather than one, because the ORDER in #build_chat is load-bearing: an
-      # unknown provider must raise before #resolve_credentials gets a chance to raise
-      # MissingCredentialError, otherwise the error names the wrong cause.
-      def chat_provider_class(provider_name)
-        PROVIDER_CLASSES.fetch(provider_name) do
-          raise Provider::Error, "Unknown LLM provider: #{provider_name.inspect}"
+      # Read the complete assignment in a single statement. This avoids
+      # mixing an old organisation, a new tier and a cached credential.
+      def current_chat_organisation(organisation)
+        raise MissingCredentialError.new(reason: :no_chat_access) unless organisation.is_a?(::Organisation) && organisation.persisted?
+
+        ::Organisation.uncached do
+          ::Organisation.eager_load(ai_package: { tiers: :chat_credential }).where(id: organisation.id).to_a.first ||
+            raise(MissingCredentialError.new(reason: :no_chat_access))
         end
       end
-      private_class_method :chat_provider_class
+      private_class_method :current_chat_organisation
 
-      def instantiate_chat(klass, creds, organisation)
-        klass.new(api_key: creds[:api_key], organisation_id_param: creds[:organization_id],
-                  organisation: organisation, uri_base: creds[:api_base],
-                  chat_model: creds[:chat_model], provider_name: creds[:display_name],
-                  additional_config: creds[:additional_config],
-                  billing_credential: creds[:credential],
-                  operator_endpoint: operator_endpoint?(creds[:api_base], creds[:credential]))
+      # Both the registry and execution read this assignment. A dangling
+      # reference is a failed package lookup, never an implicit deselection.
+      def resolve_chat(organisation, utility: false, own: false, probe: false)
+        raise MissingCredentialError.new(reason: :no_chat_access) unless organisation
+
+        package = organisation.try(:ai_package) unless own
+        if package&.curated?
+          tier = curated_chat_tier(organisation, utility: utility)
+          raise MissingCredentialError.new(reason: utility ? :missing_utility_tier : :missing_tier) unless tier
+
+          return tier_access(tier)
+        end
+        raise MissingCredentialError.new(reason: :unsuitable_access) if !own && organisation.try(:ai_package_id) && package&.kind != 'custom'
+
+        own_access(organisation, probe: probe)
+      rescue ActiveRecord::Encryption::Errors::Decryption
+        raise MissingCredentialError.new(reason: :unsuitable_access)
+      end
+      private_class_method :resolve_chat
+
+      def own_access(org, probe:)
+        name = AiCredential.normalize_provider(org.try(:ai_provider))
+        raise MissingCredentialError.new(reason: :missing_provider) if name.nil?
+        raise MissingCredentialError.new(reason: :unsupported_provider, provider_name: name) unless PROVIDER_CLASSES.key?(name)
+        # Without a key nothing was chosen: the provider column may hold only its default.
+        raise MissingCredentialError.new(reason: :no_chat_access) if org.try(:ai_access_token).blank?
+        raise MissingCredentialError.new(reason: :own_vertex, provider_name: name) unless AiCredential.own_chat_providers.include?(name)
+        raise MissingCredentialError.new(reason: :unsuitable_access, provider_name: name) unless org.own_ai_token_usable?(name)
+        raise MissingCredentialError.new(reason: :missing_model, provider_name: name) unless probe || org.preferred_chat_model.present?
+
+        { provider: name, api_key: org.ai_access_token, organization_id: org.ai_organization_id,
+          api_base: org.ai_api_base, chat_model: org.preferred_chat_model.presence, credential: nil }
+      end
+      private_class_method :own_access
+
+      def tier_access(tier)
+        credential = tier.chat_credential
+        reason = tier.chat_failure
+        raise MissingCredentialError.new(reason: reason, provider_name: credential&.provider) if reason
+
+        { provider: credential.provider, tier_id: tier.id, api_key: credential.access_token,
+          organization_id: credential.organization_id, api_base: credential.effective_api_base,
+          chat_model: tier.effective_chat_model, display_name: credential.display_name.presence,
+          additional_config: credential.additional_config, credential: credential }
+      end
+      private_class_method :tier_access
+
+      def instantiate_chat(org, access, **options)
+        klass = PROVIDER_CLASSES.fetch(access[:provider])
+        klass.new(api_key: access[:api_key], organisation_id_param: access[:organization_id],
+                  organisation: org, uri_base: access[:api_base], chat_model: access[:chat_model],
+                  provider_name: access[:display_name], additional_config: access[:additional_config],
+                  billing_credential: access[:credential], chat_guard: chat_guard(org, access, options),
+                  operator_endpoint: operator_endpoint?(access[:api_base], access[:credential]))
       end
       private_class_method :instantiate_chat
 
-      # Resolves the chat credentials + routing/config for a provider.
-      # @return [Hash] :api_key, :organization_id, :api_base (uri_base for
-      #   OpenAI-compatible endpoints), :chat_model (whoever OWNS the key names the
-      #   model — see the three branches below; nil lets the provider fall back to its
-      #   constant), :display_name (effective attribution name),
-      #   :additional_config (non-secret routing extras — google project_id/location;
-      #   nil on the BYOK path, org columns carry no such config), :credential (the
-      #   resolved system AiCredential feeding gate + attribution; nil on BYOK).
-      def resolve_credentials(provider_name, organisation, utility: false)
-        tier = curated_tier(curated_package(organisation), organisation, utility: utility)
-        # Keep a tier's credential together with the provider it belongs to.
-        return curated_chat_resolution(tier) if tier&.chat_credential&.provider == provider_name
+      # Never swap destinations during a tool loop. Check the effective
+      # access, including rotation without a timestamp change, immediately
+      # before dispatch. No lock is held across a network request.
+      def chat_guard(org, access, options)
+        original = chat_signature(org, access)
+        lambda do
+          current = current_chat_organisation(org)
+          raise MissingCredentialError unless options[:probe] || current.ai_enabled?
 
-        if organisation_has_own?(organisation, provider_name)
-          # BYOK: the org's own token + own chat api_base — and THEREFORE the org's own
-          # preferred_chat_model. This is the ONE branch that reads that column, which is
-          # the whole rule: whoever's key pays for the request names the model on it.
-          own_chat_credentials(organisation)
-        else
-          credential = AiCredential.active_for_provider(provider_name)
-          unless credential&.enabled?
-            raise MissingCredentialError,
-                  "No active credential configured for provider #{provider_name.inspect}"
-          end
-          # The system credential owns its model, even if a preference from
-          # an organisation's own access is still stored.
-          {
-            api_key: credential.access_token,
-            organization_id: credential.organization_id,
-            api_base: credential.effective_api_base,
-            chat_model: credential.default_model,
-            display_name: credential.try(:display_name).presence,
-            additional_config: credential.additional_config,
-            credential: credential
-          }
+          latest = resolve_chat(current, **options)
+          raise MissingCredentialError unless original == chat_signature(current, latest)
+        rescue MissingCredentialError
+          raise MissingCredentialError.new(reason: :access_changed)
         end
       end
+      private_class_method :chat_guard
 
-      # The organisation's own access as the hash #resolve_credentials answers with:
-      # its token, its endpoint, its model. One definition for the chat and for
-      # #own_chat_probe, which reads the same access while a package governs the chat.
-      def own_chat_credentials(organisation)
-        {
-          api_key: organisation.ai_access_token,
-          organization_id: organisation.ai_organization_id,
-          api_base: organisation.try(:ai_api_base),
-          chat_model: organisation.try(:preferred_chat_model).presence,
-          display_name: nil,
-          additional_config: nil,
-          credential: nil
-        }
+      def chat_signature(org, access)
+        credential = access[:credential]
+        Digest::SHA256.digest([org.id, org.ai_enabled?, org.ai_package_id,
+                               access.except(:credential), credential&.id, credential&.included_in_quota?].to_json)
       end
-      private_class_method :own_chat_credentials
-
-      # The curated chat leg: the rung's credential, addressed BY ID. Never
-      # active_for_provider — that is the whole point of P0. With two
-      # openai_compatible system credentials side by side (Mistral FR next to
-      # IONOS DE, the normal case for the EU packages) name resolution hands the
-      # org the OTHER provider's key: right endpoint, wrong token, plus a
-      # mis-attributed usage record (§4.1).
-      #
-      # The model is the RUNG's (AiPackageTier#effective_chat_model:
-      # tier.chat_model > credential.default_model) and
-      # organisation.preferred_chat_model does NOT take part — §6.1
-      # Detailkonflikt 1. A value left over from the org's pre-package days would
-      # otherwise silently override the rung the customer just picked, and the
-      # column it comes from is not even shown on the package screen.
-      #
-      # Asked through #usable_for?(:chat) rather than `enabled?` alone: the embedding
-      # twin has demanded a matching PURPOSE since R1 and an endpoint since S2, while
-      # this leg asked neither. A referenced credential edited from 'both' to
-      # 'embedding' — or one whose api_base was cleared — stayed "available" to every
-      # org on the package and then mis-billed or raised inside the provider. Same
-      # three conditions on both lanes now, stated once on the record.
-      def curated_chat_resolution(tier)
-        credential = tier.chat_credential
-        unless credential.usable_for?(:chat)
-          raise MissingCredentialError,
-                "Credential #{credential.id} of package tier #{tier.key.inspect} cannot serve chat " \
-                "(enabled: #{credential.enabled?}, purpose: #{credential.purpose.inspect}, " \
-                "endpoint: #{credential.effective_api_base.inspect})"
-        end
-
-        { api_key: credential.access_token,
-          organization_id: credential.organization_id,
-          api_base: credential.effective_api_base,
-          chat_model: tier.effective_chat_model,
-          display_name: credential.try(:display_name).presence,
-          additional_config: credential.additional_config,
-          credential: credential }
-      end
-      private_class_method :curated_chat_resolution
-
-      # NOTE: the endpoint rule moved to AiCredential#effective_api_base
-      # (AiCredentialProviderRules). It lived here as a Factory helper and was
-      # therefore re-implemented in Organisation#system_embedding_credential_usable?,
-      # which read the legacy JSON key alone — the Factory routed a column-only
-      # credential happily while the gate told the customer search was unavailable.
-      # One definition on the record both sides already hold.
-
-      # NOTE: #chat_model_precedence is gone (review of S7). It was the ONE helper both
-      # branches of #resolve_credentials shared, and sharing it was the defect: an
-      # org-level column has a meaning on the org's own key and no business on anybody
-      # else's. Each branch now names its own model inline, which is three lines and
-      # removes the place where the two could be confused again.
-      #
-      # ⚠️ The rule above holds for what the Factory RESOLVES, not for what a caller
-      # does with the provider afterwards: every provider does `model ||=
-      # default_chat_model`, so a non-nil `model:` handed to provider#chat WINS over
-      # whatever was resolved here. ChatResponseJob once handed the Runner the
-      # customer-editable column that way, which named the model on the operator's
-      # system key and overrode a package rung's effective_chat_model. It hands nil
-      # now (covered by spec/jobs/chat_response_job_spec.rb). All chat features
-      # should let the provider use the model resolved here.
+      private_class_method :chat_signature
 
       # GDPR org-level opt-in gate (audit 2026-07-03, item 1.2): no tenant content
       # may leave towards an LLM provider unless an org admin explicitly enabled
@@ -1265,11 +1137,6 @@ module Lalabase
         return if organisation&.ai_enabled?
 
         raise AiDisabledError, "AI features are not enabled for organisation #{organisation&.id || '(none)'}"
-      end
-
-      def organisation_has_own?(organisation, provider_name)
-        organisation.respond_to?(:has_own_ai_credentials?) &&
-          organisation.has_own_ai_credentials?(provider_name)
       end
 
       # The CONFIGURED embedding provider: the package's embedding credential

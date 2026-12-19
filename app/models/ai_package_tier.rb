@@ -35,7 +35,7 @@
 #
 class AiPackageTier < ApplicationRecord
   KEYS = %w[fast thorough].freeze
-  # The rung an org runs on when it has not said otherwise — and the rung helper
+  # The initial choice shown on a package card and the rung helper
   # tasks always take (§2.1, the utility tier). Named rather than read off
   # KEYS.first: "the cheapest one" is a product decision, not a list position.
   DEFAULT_KEY = 'fast'
@@ -74,10 +74,44 @@ class AiPackageTier < ApplicationRecord
   # credential's default (§7b.1, the operator-facing half of §6.1's precedence
   # question — the org-level `preferred_chat_model` leg is P2's business).
   def effective_chat_model
-    chat_model.presence || chat_credential&.default_model
+    chat_model.presence || chat_credential&.default_model.presence
+  end
+
+  def usable_for_chat?
+    chat_failure.nil?
+  end
+
+  # A tier can supply the model itself. Check the linked access separately.
+  def chat_failure
+    credential = chat_credential
+    return :unsuitable_access unless credential && (credential.additional_config.nil? || credential.additional_config.is_a?(Hash))
+    return :unsuitable_access unless credential.usable_for?(:chat) && credential.access_token.present?
+    return :unsupported_provider unless AiCredential.implemented_providers.include?(credential.provider)
+    return :unsuitable_access unless chat_target?(credential)
+
+    :missing_model if effective_chat_model.blank?
+  rescue ActiveRecord::Encryption::Errors::Decryption
+    :unsuitable_access
   end
 
   private
+
+  def chat_target?(credential)
+    case credential.provider
+    when AiCredential::PROVIDER_GOOGLE
+      config = credential.additional_config
+      return false unless config && %w[project_id location].all? { |key| config[key].is_a?(String) && config[key].present? }
+
+      !config['location'].strip.casecmp?('global')
+    when AiCredential::PROVIDER_OPENAI_COMPATIBLE
+      uri = URI.parse(credential.effective_api_base)
+      uri.is_a?(URI::HTTP) && uri.hostname.present?
+    else
+      true
+    end
+  rescue URI::InvalidURIError
+    false
+  end
 
   def normalise_blank_position
     self.position = 0 if position.blank?

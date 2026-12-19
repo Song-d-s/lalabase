@@ -7,7 +7,10 @@ require 'rails_helper'
 # the door asks as well, the provider named only where a text would be sent,
 # and the notice, whose link only somebody who may open the AI area gets.
 RSpec.describe Neo::Translate::SourceComponent, type: :component do
-  let(:organisation) { create(:organisation, ai_enabled: true) }
+  let(:organisation) do
+    create(:organisation, ai_enabled: true, ai_provider: 'openai',
+                          ai_access_token: 'sk-translation-fixture-only', preferred_chat_model: 'small-model')
+  end
   let(:admin) { member_with(Role::ACCOUNT_ADMIN_TITLE) }
   let(:member) { member_with('Mitarbeit') }
 

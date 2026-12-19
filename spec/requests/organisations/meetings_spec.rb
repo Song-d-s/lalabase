@@ -574,6 +574,10 @@ RSpec.describe 'Organisations::Meetings', type: :request do
       end
     end
 
+    def configure_chat
+      organisation.update!(ai_provider: 'openai', ai_access_token: 'sk-meeting-synthetic-test', preferred_chat_model: 'gpt-test')
+    end
+
     def create_summary_path
       create_summary_organisation_project_meeting_path(organisation, project, meeting)
     end
@@ -585,7 +589,7 @@ RSpec.describe 'Organisations::Meetings', type: :request do
     end
 
     context 'write authorization' do
-      before { allow_any_instance_of(Organisation).to receive(:has_valid_ai_configuration?).and_return(true) }
+      before { configure_chat }
 
       it 'enqueues the summary job for a writer and redirects with a notice' do
         sign_in writer
@@ -613,7 +617,7 @@ RSpec.describe 'Organisations::Meetings', type: :request do
 
     context 'gate trio (plan D3)' do
       context 'AI available (opt-in + configured)' do
-        before { allow_any_instance_of(Organisation).to receive(:has_valid_ai_configuration?).and_return(true) }
+        before { configure_chat }
 
         it 'shows the active generate button' do
           show_content(writer)
@@ -636,8 +640,6 @@ RSpec.describe 'Organisations::Meetings', type: :request do
       end
 
       context 'opt-in but NOT configured' do
-        before { allow_any_instance_of(Organisation).to receive(:has_valid_ai_configuration?).and_return(false) }
-
         it 'shows the setup hint instead of an active button' do
           show_content(writer)
           expect(response.body).to include(I18n.t('views.organisations.meetings.show.summary_setup_hint'))
@@ -688,14 +690,14 @@ RSpec.describe 'Organisations::Meetings', type: :request do
       # was already in place.
       context 'feature keys (R2)' do
         before do
-          allow_any_instance_of(Organisation).to receive(:has_valid_ai_configuration?).and_return(true)
+          configure_chat
           allow(ChatPolicy).to receive(:assistant_gate_open?).and_return(true)
         end
 
         def refuse_only(feature_key)
           allow(Lalabase::Llm::FeatureRegistry).to receive(:resolve).and_call_original
           allow(Lalabase::Llm::FeatureRegistry).to receive(:resolve).with(feature_key, anything).and_return(
-            Lalabase::Llm::FeatureRegistry::Availability.new(available: false, reason: :no_credential)
+            Lalabase::Llm::FeatureRegistry::Availability.new(available: false, reason: :missing_model)
           )
         end
 
@@ -719,7 +721,7 @@ RSpec.describe 'Organisations::Meetings', type: :request do
           expect(Meetings::SummaryJob).not_to receive(:perform_later)
           post create_summary_path
 
-          expect(flash[:alert]).to eq(I18n.t('flash.meetings.summary_ai_unavailable'))
+          expect(flash[:alert]).to eq(I18n.t('shared.ai.unavailable.missing_model'))
         end
 
         # The other direction: refusing a FOREIGN row must leave the summary alone.
@@ -740,7 +742,7 @@ RSpec.describe 'Organisations::Meetings', type: :request do
     # Meeting::SUMMARY_STALE_AFTER so the feature can never be bricked.
     context 'while a generation is already running' do
       before do
-        allow_any_instance_of(Organisation).to receive(:has_valid_ai_configuration?).and_return(true)
+        configure_chat
         ActsAsTenant.with_tenant(organisation) { meeting.update!(summary_creation_flag: true) }
       end
 
@@ -769,7 +771,7 @@ RSpec.describe 'Organisations::Meetings', type: :request do
     # (review #235 — this state was previously only rendered in unit specs).
     context 'with an existing summary' do
       before do
-        allow_any_instance_of(Organisation).to receive(:has_valid_ai_configuration?).and_return(true)
+        configure_chat
         ActsAsTenant.with_tenant(organisation) do
           # One save setting summary AND notes together also pins the invalidation
           # exception: an explicit generated_summary write survives a source change.
@@ -792,7 +794,7 @@ RSpec.describe 'Organisations::Meetings', type: :request do
         end
       end
 
-      before { allow_any_instance_of(Organisation).to receive(:has_valid_ai_configuration?).and_return(true) }
+      before { configure_chat }
 
       it 'does not enqueue and leaves the flag unset' do
         sign_in writer
@@ -806,8 +808,20 @@ RSpec.describe 'Organisations::Meetings', type: :request do
     # branches (summary section replace / flash hint) so a rendering regression
     # surfaces as a failing spec, not a 500 in the browser.
     context 'turbo_stream responses (the real button path)' do
+      it 'explains a missing model without enqueueing a summary' do
+        configure_chat
+        organisation.update!(preferred_chat_model: nil)
+        sign_in writer
+
+        expect(Meetings::SummaryJob).not_to receive(:perform_later)
+        post create_summary_path, as: :turbo_stream
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.body).to include(I18n.t('shared.ai.unavailable.missing_model'))
+      end
+
       it 'renders the summary section in progress on success' do
-        allow_any_instance_of(Organisation).to receive(:has_valid_ai_configuration?).and_return(true)
+        configure_chat
         allow(Meetings::SummaryJob).to receive(:perform_later)
         sign_in writer
         post create_summary_path, as: :turbo_stream
@@ -817,7 +831,7 @@ RSpec.describe 'Organisations::Meetings', type: :request do
       end
 
       it 'renders a hint (422) without enqueue when content is blank' do
-        allow_any_instance_of(Organisation).to receive(:has_valid_ai_configuration?).and_return(true)
+        configure_chat
         blank = ActsAsTenant.with_tenant(organisation) do
           create(:meeting, project: project, organisation: organisation, creator: writer, notes: nil, transcript: nil)
         end
@@ -829,28 +843,22 @@ RSpec.describe 'Organisations::Meetings', type: :request do
       end
     end
 
-    # S1c (doc/ki_provider_reichweite_plan.md §2.1b) at the request boundary, with
-    # the gate NOT stubbed — every context above stubs has_valid_ai_configuration?
-    # and would therefore not notice which provider the gate asked about.
-    #
-    # Google/Vertex is LIVE in production (europe-west3/-west1, gemini-2.5-flash,
-    # active system credential of type google), so real orgs carry
-    # ai_provider = 'google'. For them S1c is a behaviour change, not a no-op:
-    # the views used to ask ai_available?('openai'), i.e. "does SOME OpenAI
-    # credential exist" — the buttons of a Vertex org hung on a foreign credential.
-    describe 'the AI gate follows the org provider (S1c)' do
+    describe 'the AI gate follows the chosen Vertex package' do
       def summary_button_rendered?
         # The active button carries the POST form action; when disabled the
         # component renders no form, so the path is absent from the body.
         response.body.include?(create_summary_path)
       end
 
-      context 'with a google org on the live production setup (active google credential)' do
-        let(:organisation) { create(:organisation, ai_enabled: true, ai_provider: 'google') }
+      context 'with a Vertex tier and no own access' do
+        before do
+          credential = create(:ai_credential, :google, :active)
+          package = create(:ai_package, :with_tiers, active: true, jurisdiction: AiPackage::EU_REGION_FOREIGN_PROVIDER)
+          package.tier_for('thorough').update!(chat_credential: credential)
+          organisation.update!(ai_package: package, ai_package_tier_key: 'thorough')
+        end
 
-        before { create(:ai_credential, :google, :active) }
-
-        it 'still renders the active summary button — this must not kip over on deploy' do
+        it 'renders the active summary button' do
           show_content(writer)
 
           expect(response).to have_http_status(:ok)
@@ -866,14 +874,13 @@ RSpec.describe 'Organisations::Meetings', type: :request do
         end
       end
 
-      # THE INTENDED CORRECTION, NOT A REGRESSION. Before S1c this org saw the
-      # button (an unrelated OpenAI credential existed) and the click failed in the
-      # job with Factory::MissingCredentialError for provider "google". The button
-      # is now withheld instead — "feature missing" rather than "feature lies".
-      context 'with a google org whose google credential is NOT active (only openai is)' do
+      context 'with active Google and OpenAI credentials but no package or own key' do
         let(:organisation) { create(:organisation, ai_enabled: true, ai_provider: 'google') }
 
-        before { create(:ai_credential, :active, provider: 'openai') }
+        before do
+          create(:ai_credential, :active, provider: 'openai')
+          create(:ai_credential, :google, :active)
+        end
 
         it 'withholds the button and shows the setup hint instead' do
           show_content(writer)
@@ -887,7 +894,7 @@ RSpec.describe 'Organisations::Meetings', type: :request do
           sign_in writer
           expect(Meetings::SummaryJob).not_to receive(:perform_later)
           post create_summary_path
-          expect(flash[:alert]).to eq(I18n.t('flash.meetings.summary_ai_unavailable'))
+          expect(flash[:alert]).to eq(I18n.t('shared.ai.unavailable.no_chat_access'))
           expect(meeting.reload.summary_creation_flag).to be(false)
         end
       end

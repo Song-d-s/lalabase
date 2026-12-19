@@ -10,7 +10,7 @@
 # A wording that lived in one of the two would drift the first time a message was
 # improved, and the drift would be invisible: both produce a flash and disappear.
 #
-# The four outcomes are kept apart on purpose. "Keine Modelle gefunden" and "kein
+# The outcomes are kept apart on purpose. "Keine Modelle gefunden" and "kein
 # Zugang hinterlegt" send the admin to two very different places, and folding either
 # into the generic error text would cost exactly the information the button exists to
 # give. For the same reason a failure the check may name (`reason`, only for the
@@ -24,14 +24,22 @@ module AiConnectionCheckable
   # Runs the probe, records its verdict (the service does that) and returns the flash
   # pair for a redirect_to.
   # @return [Hash] :notice or :alert, ready to splat into redirect_to
-  def ai_connection_check_flash(organisation)
-    result = ::Lalabase::Llm::ConnectionCheck.call(organisation: organisation)
-    label = ::AiCredential.provider_display_names[result.provider_name] || result.provider_name
+  def ai_connection_check_flash(organisation, own_only: false)
+    result = ::Lalabase::Llm::ConnectionCheck.call(organisation:, own_only:)
+    label = ::AiCredential.provider_display_names[result.provider_name]
 
     case result.outcome
     when :ok then { notice: t('flash.ai_settings.connection_success', provider: label) }
     when :no_models then { alert: t('flash.ai_settings.connection_no_models') }
-    when :missing_credential then { alert: t('flash.ai_settings.no_client', provider: label) }
+    when :missing_model then { alert: t('flash.ai_settings.connection_missing_model') }
+    when :connection_only
+      key = result.reason == :quota_exceeded ? :connection_quota_exceeded : :connection_disabled
+      { alert: t("flash.ai_settings.#{key}") }
+    when :missing_credential
+      reason = result.reason || :no_chat_access
+      reason = :missing_provider if reason == :unsupported_provider && label.blank?
+      reason = :no_chat_access if reason == :no_credential
+      { alert: t("shared.ai.unavailable.#{reason}", provider: label) }
     else { alert: ai_connection_failure_text(result, label) }
     end
   end

@@ -176,6 +176,16 @@ RSpec.describe 'Organisations::AiProtocols', type: :request do
       expect(response.body).not_to match(/"fast"|"thorough"/)
     end
 
+    it 'shows a missing previous tier without inventing a fast selection' do
+      write_entry(organisation, 'ai_tier_selected', actor: admin,
+                                                    parameters: { 'from_tier_key' => nil, 'to_tier_key' => 'thorough' })
+      get organisation_ai_protocol_path(organisation)
+      text = Nokogiri::HTML(response.body).text.squish
+      expect(text).to include(I18n.t('views.organisations.ai_overview.rows.access.no_tier'),
+                              AiPackageTier.default_label('thorough'))
+      expect(text).not_to include(AiPackageTier.default_label('fast'))
+    end
+
     # The jurisdiction is the field the whole chapter exists for, and it is shown only
     # when it MOVED — a row repeating the same value on both sides trains the reader to
     # skip the one line they came for.

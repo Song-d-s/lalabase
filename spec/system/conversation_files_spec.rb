@@ -19,7 +19,10 @@ require 'tmpdir'
 RSpec.describe 'The files of a message in the browser', :ci_guard, type: :system do
   include ConversationFiles
 
-  let(:organisation) { create(:organisation, name: 'Nord GmbH', ai_enabled: true) }
+  let(:organisation) do
+    create(:organisation, name: 'Nord GmbH', ai_enabled: true, ai_provider: 'openai',
+                          ai_access_token: 'sk-translation-fixture-only', preferred_chat_model: 'small-model')
+  end
   let(:ada) { create(:user, first_name: 'Ada', last_name: 'Autorin') }
   let(:ben) { create(:user, first_name: 'Ben', last_name: 'Leser', language_preference: 'de') }
   let(:picture) { Vips::Image.black(900, 600).draw_rect([255], 100, 100, 300, 300, fill: true).write_to_buffer('.png') }
@@ -129,7 +132,6 @@ RSpec.describe 'The files of a message in the browser', :ci_guard, type: :system
     provider = instance_double(Lalabase::Llm::OpenAiProvider, billing_credential: nil, provider_name: 'openai', api_base: nil,
                                                               chat: { content: 'Hallo zusammen.', stop_reason: 'stop', model_used: 'small',
                                                                       token_usage: {} })
-    allow_any_instance_of(Organisation).to receive(:has_valid_ai_configuration?).and_return(true)
     allow(Lalabase::Llm::Factory).to receive(:for_feature).with(:draft_translation, anything).and_return(provider)
     allow(Lalabase::Llm::UsageTracking).to receive(:record)
     post = send_files(io_file('a', 'plan.txt'), body: 'Hello everybody, the delivery arrives on Tuesday and we will need some help with it.')

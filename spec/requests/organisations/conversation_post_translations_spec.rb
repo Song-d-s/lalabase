@@ -19,7 +19,10 @@ require 'rails_helper'
 #   key of the translation only, and answers "[<language>] <text>". Every text
 #   and person here is invented.
 RSpec.describe 'Translating a message of a conversation for its reader', :ci_guard, type: :request do
-  let(:organisation) { create(:organisation, name: 'Nord GmbH', ai_enabled: true) }
+  let(:organisation) do
+    create(:organisation, name: 'Nord GmbH', ai_enabled: true, ai_provider: 'openai',
+                          ai_access_token: 'sk-translation-fixture-only', preferred_chat_model: 'small-model')
+  end
   let(:other_organisation) { create(:organisation, name: 'Süd GmbH', ai_enabled: true) }
   let(:admin_role) { in_org { create(:admin_role, organisation: organisation) } }
   let(:member_role) { in_org { create(:role, organisation: organisation) } }
@@ -59,9 +62,10 @@ RSpec.describe 'Translating a message of a conversation for its reader', :ci_gua
   # Every chat call the provider got.
   let(:chat_calls) { [] }
 
-  before do
+  before do |example|
     Prosopite.pause # separate requests repeat the same lookups
-    allow_any_instance_of(Organisation).to receive(:has_valid_ai_configuration?).and_return(true)
+    next if example.metadata[:chat_wire]
+
     allow(Lalabase::Llm::Factory).to receive(:for_feature).with(:draft_translation, anything).and_return(provider)
     allow(Lalabase::Llm::UsageTracking).to receive(:record)
     allow(provider).to receive(:chat) do |**arguments|
@@ -426,6 +430,60 @@ RSpec.describe 'Translating a message of a conversation for its reader', :ci_gua
       expect(link['data-kept']).to be_nil
       expect(link['title']).to include(sentence('components.translate.recipient', provider: AiCredential.provider_display_names.fetch('openai')))
       expect(link['data-action']).to eq('click->conversation-translate#toggle')
+    end
+
+    context 'with different compatible endpoints for chat and translation', :chat_wire do
+      let(:package) { create(:ai_package, :with_tiers) }
+      let(:access) do
+        create(:ai_credential, :openai_compatible, :not_metered, name: 'internal-account', display_name: 'Service',
+                                                                 api_base: 'https://fast.invalid/private/v1', access_token: wire.key('helper'))
+      end
+
+      before do
+        main = create(:ai_credential, :openai_compatible, :not_metered, api_base: 'https://main.invalid/v1', access_token: wire.key('main'))
+        package.tier_for('thorough').update!(chat_credential: main, chat_model: 'main-model')
+        package.tier_for('fast').update!(chat_credential: access, chat_model: 'helper-model')
+        organisation.update!(ai_package: package, ai_package_tier_key: 'thorough')
+      end
+
+      def request_translation(link)
+        post translation_path, params: { recipient: link['data-recipient'] }, as: :json
+      end
+
+      it 'identifies the helper host and requires a new disclosure when only its endpoint changes' do
+        old_link = link_at(show(ben), post_id)
+        expect(old_link['title']).to include('Service (fast.invalid)')
+        expect(old_link['title']).not_to match(%r{main\.invalid|/private|internal-account})
+        expect(wire.calls).to be_empty
+
+        access.update!(api_base: 'https://changed.invalid/private/v1')
+        request_translation(old_link)
+        expect(response).to have_http_status(:conflict)
+        expect(answer.fetch('code')).to eq('recipient_changed')
+        expect(wire.calls).to be_empty
+        expect(AiUsage.count).to be_zero
+
+        current_link = link_at(show(ben), post_id)
+        expect(current_link['title']).to include('Service (changed.invalid)')
+        expect(wire.calls).to be_empty
+        request_translation(current_link)
+        expect(response).to have_http_status(:ok)
+        expect(wire.calls).to eq([['POST', 'changed.invalid', '/private/v1/chat/completions', 'helper-model', 'helper']])
+        expect(AiUsage.sole).to have_attributes(organisation_id: organisation.id, user_id: ben.id, ai_credential_id: access.id,
+                                                model_used: 'helper-model', action: Lalabase::Llm::ActionRegistry::TRANSLATION)
+      end
+
+      it 'removes the link and rejects a stale click if the helper tier disappears' do
+        old_link = link_at(show(ben), post_id)
+        package.tier_for('fast').delete
+
+        expect(link_at(show(ben), post_id)).to be_nil
+        request_translation(old_link)
+        expect(response).to have_http_status(:forbidden)
+        expect(answer.fetch('code')).to eq('unavailable')
+        expect(wire.calls).to be_empty
+        expect(AiUsage.count).to be_zero
+      end
     end
 
     # With a mouse the link shows at the message the pointer is on (hover-reveal:

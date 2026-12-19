@@ -80,7 +80,7 @@ RSpec.describe BulkCustomerDescriptionGenerator, :ci_guard, type: :service do
 
         result = described_class.new(TimeSessionGroup.find(group.id)).generate_all
 
-        hint = I18n.t('shared.ai.unavailable.no_credential', provider: AiCredential.provider_display_names.fetch('openai'))
+        hint = I18n.t('shared.ai.unavailable.no_chat_access')
         expect(result).to eq(success: 0, failed: 0, skipped: 0, errors: [hint])
       end
     end

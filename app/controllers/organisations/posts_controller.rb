@@ -331,7 +331,7 @@ class Organisations::PostsController < Organisations::BaseController
     case result.code
     when :ai_disabled then t('shared.ai.disabled_member_hint')
     when :quota_exceeded then t('shared.ai.quota_exhausted_member_hint')
-    when :not_configured then t('flash.posts.ai_not_configured')
+    when :not_configured then result.errors.first
     when :invalid_key then t('flash.posts.ai_invalid_key')
     when :provider_error then t('flash.posts.ai_error', error: result.errors.first)
     else t('flash.posts.ai_fallback')

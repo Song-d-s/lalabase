@@ -583,21 +583,22 @@ de:
             # beschreibt sie das Paket, auf der gewählten ist sie der
             # Umschalter (§7).
             tier_switch_heading: Leistungsstufe
-            tier_provider_missing: Anbieter noch nicht hinterlegt
-            tier_unavailable: Zugangsdaten deaktiviert, derzeit nicht wählbar
+            tier_provider_missing: "Kein nutzbarer Zugang mit Modell"
+            tier_unavailable: "Stufe nicht verfügbar. Bitte prüfe Zugang und Modell."
             # P4c (E5): ein ANDERER Grund als tier_unavailable und deshalb ein eigener
             # Text. Die Stufe ist nicht kaputt — der Chat dahinter läuft, die Org sitzt
             # auf einer davon —, das Paket wird nur nicht mehr angeboten. „Zugangsdaten
             # deaktiviert“ hier zu recyceln schickte den Kunden zu den Credentials statt
             # zum Paket.
             tier_withdrawn: Paket wird nicht mehr angeboten, Stufe nicht umstellbar
-            tier_utility_hint: Hilfsaufgaben (Teilnehmererkennung, Zusammenfassungen von Tickets und Dokumenten, Ticket-Vorschläge und die Indexierung angebundener Repositories) laufen unabhängig davon immer auf „%{tier}“. Der Rechtsraum ändert sich dadurch nicht.
+            tier_utility_hint: "Hilfsaufgaben wie Zusammenfassungen, Übersetzungen von Entwürfen und Ticket-Vorschläge laufen auf „%{tier}“. Der Rechtsraum ändert sich dadurch nicht."
+            selection_tier: "Du wählst die Stufe „%{tier}“ mit dem Modell %{model} bei %{recipient}."
             # Dieselbe Aussage mit umgekehrtem Vorzeichen: die Hilfsaufgaben laufen
             # weiterhin auf dieser Stufe — nur kann die gerade nicht bedienen. Ohne
             # eigenen Text verspricht der Hinweis oben fuenf Funktionen, die alle
             # stillstehen, und zwar genau dann, wenn der Kunde eine ANDERE Stufe
             # gewaehlt hat und sein Chat weiterlaeuft.
-            tier_utility_unavailable: Hilfsaufgaben (Teilnehmererkennung, Zusammenfassungen von Tickets und Dokumenten, Ticket-Vorschläge und die Indexierung angebundener Repositories) laufen immer auf „%{tier}“. Die Zugangsdaten dieser Stufe sind derzeit deaktiviert, diese Funktionen stehen deshalb nicht zur Verfügung, auch wenn Sie eine andere Stufe gewählt haben. Bitte wenden Sie sich an den Systemadministrator.
+            tier_utility_unavailable: "Für Hilfsaufgaben wie Zusammenfassungen und Übersetzungen fehlt ein nutzbarer Zugang mit Modell auf der Stufe „%{tier}“. Bitte wende dich an den Betreiber."
             provider_note_summary: Was der Anbieter vertraglich mit den Daten tut
             selected_badge: Gewählt
             select_button: Dieses Paket wählen
@@ -610,7 +611,7 @@ de:
             # Zweite Absage-Tuer derselben Karte (P3): die Stufe, auf der eine frische
             # Auswahl landet, hat keine nutzbaren Zugangsdaten. Eigener Text, weil es
             # weder um den Rechtsraum noch um den Suchindex geht.
-            selection_blocked: "Dieses Paket ist derzeit nicht wählbar: Die Zugangsdaten seiner Standard-Stufe sind deaktiviert. Bitte wenden Sie sich an den Systemadministrator."
+            selection_blocked: "Für dieses Paket fehlt eine nutzbare Einstiegsstufe mit Zugang und Modell. Bitte wende dich an den Betreiber."
             selection_blocked_button: Derzeit nicht wählbar
           empty:
             title: Kein Paket erfüllt beide Kriterien
@@ -638,7 +639,9 @@ de:
             # Zustand mit dem größten Erklärungsbedarf. `not_ready_hint` kommt zusätzlich,
             # wenn dieser Weg GILT und trotzdem nichts dahintersteht.
             not_configured: Noch keine Zugangsdaten hinterlegt.
-            not_ready_hint: Ohne hinterlegte Zugangsdaten können die KI-Funktionen nicht arbeiten. Richten Sie den Zugang ein oder wählen Sie ein Systempaket.
+            not_ready_hint: "Für den Chat brauchst du einen eigenen Zugang mit Modell oder ein Paket."
+            after_without_chat: "Wenn du das Paket abwählst, bleibt der Chat aus, bis du einen eigenen Zugang mit Modell einrichtest oder wieder ein Paket wählst."
+            after_with_chat: "Wenn du das Paket abwählst, verwendet der Chat deinen eigenen Zugang bei %{recipient}."
           # KI-Pakete P4b (doc/ki_pakete_p4_plan.md §4): der Konsequenzen-Dialog vor
           # einem Wechsel, der den Suchindex bewegt. Eigene Seite statt Modal —
           # Begründung im Kopf von confirm_package.html.erb.

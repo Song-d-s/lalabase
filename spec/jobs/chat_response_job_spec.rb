@@ -73,7 +73,7 @@ RSpec.describe ChatResponseJob, type: :job do
   describe 'rolling-deploy argument compatibility' do
     [false, true].each do |with_question_id|
       it "executes a serialized job #{with_question_id ? 'with' : 'without'} the upcoming question ID" do
-        allow(Lalabase::Llm::Factory).to receive(:for_feature).with(:chat, organisation).and_return(nil)
+        allow(Lalabase::Llm::Factory).to receive(:for_feature).with(:chat, organisation).and_raise(Lalabase::Llm::Factory::MissingCredentialError)
         kwargs = { acting_user_id: chat_owner.id }
         kwargs[:question_chatpost_id] = chat.chatposts.not_assistant.last.id if with_question_id
         payload = described_class.new(chat, **kwargs).serialize
@@ -836,7 +836,7 @@ RSpec.describe ChatResponseJob, type: :job do
     context 'when the organisation runs on its OWN access' do
       before do
         organisation.update!(ai_provider: AiCredential::PROVIDER_ANTHROPIC,
-                             ai_access_token: 'sk-ant-test-token-that-is-long-enough')
+                             ai_access_token: 'sk-ant-test-token-that-is-long-enough', preferred_chat_model: 'claude-test')
       end
 
       # Factory.own_chat_access? is NOT stubbed here: the point of the test is that the
@@ -866,7 +866,7 @@ RSpec.describe ChatResponseJob, type: :job do
 
       before do
         allow(Lalabase::Llm::Factory).to receive(:for_feature).and_call_original
-        organisation.update!(ai_provider: AiCredential::PROVIDER_OPENAI, ai_access_token: "sk-#{'a' * 48}")
+        organisation.update!(ai_provider: AiCredential::PROVIDER_OPENAI, ai_access_token: "sk-#{'a' * 48}", preferred_chat_model: 'gpt-test')
         answer_open_ai_clients_from_the_socket
         refusal = { error: { message: 'The model `gpt-x` does not exist or you do not have access to it.' } }
         open_ai_answers(:post, '/v1/chat/completions', status: 404, body: refusal)
@@ -2158,7 +2158,8 @@ RSpec.describe ChatResponseJob, type: :job do
         job = described_class.new
         allow(job).to receive(:detect_and_lock_language)
         allow(job).to receive(:retrieve_rag_context).and_return(nil)
-        allow(job).to receive(:resolve_provider).and_return(nil) # ends right after the placeholder
+        allow(job).to receive(:resolve_provider).and_return(provider)
+        allow(job).to receive(:generate_answer) # ends right after the placeholder
         allow_any_instance_of(Chatpost).to receive(:broadcast_created)
         allow_any_instance_of(Chatpost).to receive(:broadcast_updated)
         expect_any_instance_of(Chatpost).to receive(:streaming_asker=).with(asker)

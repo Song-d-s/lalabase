@@ -30,6 +30,8 @@
 # plus a non-blank meeting source, and an `organisation` let this group overrides.
 RSpec.shared_examples 'a meeting LLM service routed by the org chat choice' do |call_type:, action:, feature_key:|
   before do
+    next if RSpec.current_example.metadata[:chat_wire]
+
     allow(Lalabase::Llm::Factory).to receive(:for_feature).with(feature_key, organisation).and_call_original
     allow(Lalabase::Llm::OpenAiProvider).to receive(:new).and_return(provider)
     allow(Lalabase::Llm::OpenAiCompatibleProvider).to receive(:new).and_return(provider)
@@ -83,39 +85,14 @@ RSpec.shared_examples 'a meeting LLM service routed by the org chat choice' do |
     end
   end
 
-  # Regression for an org that never made a choice (ai_provider default 'openai'):
-  # the ROUTING is unchanged — same provider class, same credential resolution.
-  context 'with an org without an own choice (default openai)' do
-    context 'on a BYOK token without a preferred model' do
-      let(:organisation) do
-        create(:organisation, ai_enabled: true, ai_provider: 'openai',
-                              ai_access_token: 'sk-org-own-1234567890')
-      end
+  let(:service_reply) { chat_result[:content] }
 
-      it 'routes to OpenAI with no configured model — i.e. the old gpt-4o-mini literal' do
-        run_service.call
-        expect(Lalabase::Llm::OpenAiProvider).to have_received(:new).with(hash_including(chat_model: nil))
-        expect(Lalabase::Llm::OpenAiCompatibleProvider).not_to have_received(:new)
-        # chat_model: nil → OpenAiProvider#default_chat_model → DEFAULT_CHAT_MODEL,
-        # which is exactly the model these services used to pass by hand.
-        expect(Lalabase::Llm::OpenAiProvider::DEFAULT_CHAT_MODEL).to eq('gpt-4o-mini')
-        assert_run_succeeded.call
-      end
+  if feature_key == :meeting_ticket_suggestions
+    it_behaves_like 'a chat service with explicit access', 'fast', searches: 1 do
+      let(:service_reply) { '[{"title":"Rechnung senden","description":"An Kunde X"}]' }
+      let(:assert_run_succeeded) { -> { expect(open_suggestions.sole.title).to eq('Rechnung senden') } }
     end
-
-    # E2 of the plan, accepted consequence: on the SYSTEM credential the model is
-    # no longer the hand-passed literal but the credential's default_model. Pinned
-    # deliberately — this is the one behavioural change of S1b for orgs that never
-    # touched a setting, and it must not happen unnoticed.
-    context 'on the system credential' do
-      before { create(:ai_credential, :active, provider: 'openai', default_model: 'gpt-4o') }
-
-      it 'routes to OpenAI and inherits the credential model (E2)' do
-        run_service.call
-        expect(Lalabase::Llm::OpenAiProvider).to have_received(:new).with(hash_including(chat_model: 'gpt-4o'))
-        expect(Lalabase::Llm::OpenAiCompatibleProvider).not_to have_received(:new)
-        assert_run_succeeded.call
-      end
-    end
+  else
+    it_behaves_like 'a chat service with explicit access', 'thorough'
   end
 end

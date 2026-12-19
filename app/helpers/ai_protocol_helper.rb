@@ -24,9 +24,13 @@ module AiProtocolHelper
     parameters = entry.parameters || {}
     %w[from_tier_key to_tier_key].each_with_object({}) do |field, overrides|
       key = parameters[field]
-      next if key.blank?
+      next unless parameters.key?(field)
 
-      overrides[field.to_sym] = tier_label_for(entry.secondary, key)
+      overrides[field.to_sym] = if key.present?
+                                  tier_label_for(entry.secondary, key)
+                                else
+                                  t('views.organisations.ai_overview.rows.access.no_tier')
+                                end
     end
   end
 

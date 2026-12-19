@@ -11,7 +11,7 @@ RSpec.describe Neo::Chat::TransparencyNoticeComponent,
                type: :component,
                legal_identity: { privacy_page_url: 'https://public.example/datenschutz' } do
   let(:organisation) do
-    create(:organisation, ai_provider: 'openai', ai_access_token: 'sk-test-1234567890abcdef')
+    create(:organisation, ai_provider: 'openai', preferred_chat_model: 'gpt-test', ai_access_token: 'sk-test-1234567890abcdef')
   end
 
   before { ActsAsTenant.current_tenant = organisation }
@@ -21,15 +21,15 @@ RSpec.describe Neo::Chat::TransparencyNoticeComponent,
     render_inline(described_class.new(organisation: organisation)).text.squish
   end
 
-  # A complete curated package the org can sit on: one 'fast' rung (the key a
-  # blank selection resolves to) on an EU-preset-shaped chat credential.
+  # A complete curated package the org can sit on: one selected 'fast' rung
+  # on an EU-preset-shaped chat credential.
   def put_on_package(jurisdiction: 'eu_native', processing_region: 'Frankreich',
                      chat_credential: mistral_chat, embedding_credential: nil)
     package = create(:ai_package, jurisdiction: jurisdiction, processing_region: processing_region,
                                   **{ embedding_credential: embedding_credential }.compact)
     package.tiers.create!(key: 'fast', label: 'Schnell & günstig', position: 0,
                           chat_credential: chat_credential)
-    organisation.update!(ai_package: package)
+    organisation.update!(ai_package: package, ai_package_tier_key: 'fast')
     package
   end
 
@@ -39,6 +39,15 @@ RSpec.describe Neo::Chat::TransparencyNoticeComponent,
   end
 
   context 'without a curated package (custom semantics)' do
+    it 'keeps the privacy link and explains a missing model without naming a recipient' do
+      organisation.update!(preferred_chat_model: nil)
+      text = rendered_text
+
+      expect(text).to include(I18n.t('shared.ai.unavailable.missing_model'))
+      expect(text).to include(I18n.t('views.organisations.chats.chat_show.ai_transparency_privacy_link'))
+      expect(text).not_to include('OpenAI (GPT)')
+    end
+
     it 'names the generic provider and claims no jurisdiction' do
       text = rendered_text
 

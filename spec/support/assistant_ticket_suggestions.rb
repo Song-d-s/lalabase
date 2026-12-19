@@ -1,7 +1,10 @@
 # frozen_string_literal: true
 
 RSpec.shared_context 'assistant ticket suggestions' do
-  let(:organisation) { create(:organisation, assistant_enabled: true, ai_enabled: true, ai_provider: 'openai', ai_access_token: 'sk-org-own-1234567890abcdef') }
+  let(:organisation) do
+    create(:organisation, assistant_enabled: true, ai_enabled: true, ai_provider: 'openai',
+                          ai_access_token: 'sk-org-own-1234567890abcdef', preferred_chat_model: 'gpt-test')
+  end
   let(:user) { create(:user) }
   let(:project) { create(:project, organisation: organisation) }
   let(:meeting) { create(:meeting, organisation: organisation, project: project, creator: user, title: 'Planungsrunde', notes: 'Notizen: Rechnung senden.', transcript: 'Mitschrift: Angebot prüfen.') }

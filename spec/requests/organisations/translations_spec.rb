@@ -11,7 +11,10 @@ require 'rails_helper'
 # The model is stubbed at the routing seam, for the key of this feature only.
 # Every text and person here is invented.
 RSpec.describe 'Organisations::Translations', :ci_guard, type: :request do
-  let(:organisation) { create(:organisation, ai_enabled: true) }
+  let(:organisation) do
+    create(:organisation, ai_enabled: true, ai_provider: 'openai',
+                          ai_access_token: 'sk-translation-fixture-only', preferred_chat_model: 'small-model')
+  end
   let(:member) { member_of(organisation) }
   let(:translations_path) { organisation_translations_path(organisation) }
   let(:provider) do
@@ -33,7 +36,6 @@ RSpec.describe 'Organisations::Translations', :ci_guard, type: :request do
   end
 
   def ai_usable
-    allow_any_instance_of(Organisation).to receive(:has_valid_ai_configuration?).and_return(true)
     allow(Lalabase::Llm::Factory).to receive(:for_feature).with(:draft_translation, organisation).and_return(provider)
     allow(Lalabase::Llm::UsageTracking).to receive(:record)
     allow(provider).to receive(:chat) do |**arguments|
@@ -226,7 +228,7 @@ RSpec.describe 'Organisations::Translations', :ci_guard, type: :request do
     end
 
     it 'answers 403 where AI is on and no access is set up' do
-      allow_any_instance_of(Organisation).to receive(:has_valid_ai_configuration?).and_return(false)
+      organisation.update!(ai_access_token: nil)
 
       translate
 

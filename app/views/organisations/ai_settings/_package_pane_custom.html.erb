@@ -13,10 +13,11 @@
       configured      — is anything actually behind it? (own credentials on record)
     "Gewählt" needs both. A fresh organisation satisfies only the first, and used to read
     "Eigene Konfiguration · Gewählt" for a decision nobody had made. %>
-<% custom_selected = @organisation.ai_package_id.blank? %>
+<% custom_selected = @current_package.blank? %>
 <% configured = @organisation.ai_custom_access_configured? %>
+<% recipient = Lalabase::Llm::Factory.own_chat_recipient_label(@organisation) if configured %>
 <div class="mt-6 rounded-lg border border-cream-300 bg-cream-50 p-5" id="ai_package_custom">
-  <% if custom_selected && configured %>
+  <% if custom_selected && recipient %>
     <span class="inline-flex items-center rounded bg-cream-200 px-2 py-0.5 text-xs text-body">
       <i class="bi bi-check-lg mr-1" aria-hidden="true"></i><%= t('views.organisations.ai_settings.packages.custom.selected_badge') %>
     </span>
@@ -32,16 +33,18 @@
       preparing an access before switching to it is the natural order, and it is the
       order the connection test follows since L6 was closed. %>
   <div class="mt-4 border-t border-cream-300 pt-4">
-    <% if configured %>
+    <% if recipient %>
       <p class="mb-2 text-sm text-cream-700">
         <%= t('views.organisations.ai_settings.packages.custom.access_present',
-              provider: @organisation.ai_provider_display_name) %>
-        <% if @organisation.ai_connection_failed? %>
+              provider: recipient) %>
+        <% if custom_selected && @organisation.ai_connection_failed? %>
           <span class="font-bold text-red-700">
             <i class="bi bi-exclamation-triangle mr-1"></i><%= t('views.organisations.ai_settings.packages.custom.access_failed') %>
           </span>
         <% end %>
       </p>
+    <% elsif configured %>
+      <p class="mb-2 text-sm text-amber-800"><%= t('views.organisations.ai_settings.packages.custom.not_ready_hint') %></p>
     <% else %>
       <%# Absence, stated. It was silence before: the line only appeared once credentials
           existed, so the pane said nothing at all in the state where there is most to
@@ -67,6 +70,7 @@
   </div>
   <% unless custom_selected %>
     <div class="mt-5">
+      <p class="mb-3 text-sm text-body"><%= ai_deselection_hint(@organisation) %></p>
       <%# The way BACK, and it asks the SAME question the package cards ask
           (@custom_switch_blocked ← Factory.embedding_switch?, package: nil):
           leaving a package moves the embedding lane in exactly the cases

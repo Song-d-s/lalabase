@@ -31,7 +31,7 @@ RSpec.describe 'Assistant companion panel', type: :system do
   # of a composer, and half of these examples are about the composer.
   let(:organisation) do
     create(:organisation, assistant_enabled: true, ai_enabled: true,
-                          ai_provider: 'openai', ai_access_token: 'sk-org-own-1234567890abcdef')
+                          ai_provider: 'openai', preferred_chat_model: 'gpt-test', ai_access_token: 'sk-org-own-1234567890abcdef')
   end
   let(:user) { create(:user) }
 

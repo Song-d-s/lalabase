@@ -5,7 +5,7 @@ require 'rails_helper'
 RSpec.describe 'Meeting context before the first message', type: :request do
   let(:organisation) do
     create(:organisation, assistant_enabled: true, ai_enabled: true,
-                          ai_provider: 'openai', ai_access_token: 'sk-org-own-1234567890abcdef')
+                          ai_provider: 'openai', ai_access_token: 'sk-org-own-1234567890abcdef', preferred_chat_model: 'gpt-test')
   end
   let(:user) { create(:user) }
   let(:project) { create(:project, organisation: organisation) }

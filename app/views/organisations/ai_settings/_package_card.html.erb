@@ -77,7 +77,7 @@
       On the CHOSEN one they become the switcher (§7: "sichtbar untergeordnet",
       because the rung is the lighter of the two decisions and must not compete
       with the jurisdiction choice above it). %>
-  <% if package.tiers.any? %>
+  <% if selected || package.tiers.any? %>
     <div class="mt-4 pt-3 border-t border-cream-200">
       <p class="text-xs text-muted">
         <%= t("views.organisations.ai_settings.packages.card.#{selected ? 'tier_switch_heading' : 'tiers_heading'}") %>
@@ -90,7 +90,7 @@
             <li class="text-sm text-body">
               <span><%= tier.label %></span>
               <span class="text-muted">
-                · <%= tier.chat_credential&.display_label ||
+                · <%= Lalabase::Llm::Factory.tier_recipient_label(tier) ||
                       t('views.organisations.ai_settings.packages.card.tier_provider_missing') %>
               </span>
             </li>
@@ -143,9 +143,6 @@
           selection lands on the default rung, and that rung is either missing or
           its credential can no longer serve chat (usable_for?) — the Actor
           answers :tier_not_offered / :tier_credential_unusable either way.
-          The question goes to AiPackage#selection_tier_unusable?, the same row the
-          Actor resolves; deriving it here would be a third hand-written copy of
-          "which rung does a blank request mean".
           AFTER the embedding block on purpose: that one is the heavier statement
           (jurisdiction and reindex), and a card can only explain one refusal. %>
       <p class="text-sm text-cream-800 mb-3"><%= t('views.organisations.ai_settings.packages.card.selection_blocked') %></p>
@@ -153,12 +150,13 @@
         <%= t('views.organisations.ai_settings.packages.card.selection_blocked_button') %>
       <% end %>
     <% else %>
+      <p class="mb-3 text-sm text-body"><%= ai_package_selection_hint(package) %></p>
       <%= render Neo::Buttons::ButtonComponent.new(
         variant: :primary,
         size: :medium,
         form: { action: select_package_organisation_ai_settings_path(@organisation),
                 method: :post,
-                params: { ai_package_id: package.id } }
+                params: { ai_package_id: package.id, ai_package_tier_key: package.default_selection_tier.key } }
       ) do %>
         <%= t('views.organisations.ai_settings.packages.card.select_button') %>
       <% end %>
