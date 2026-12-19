@@ -51,6 +51,21 @@ RSpec.describe 'Organisations::AiSettings activation (GDPR AI opt-in)', type: :r
       expect(organisation.ai_activated_by).to eq(admin)
     end
 
+    # The refusal covers every reason activation is not ready, a chosen package that
+    # cannot serve among them: it must not claim that nothing was chosen.
+    it 'refuses an unready activation without claiming that nothing was chosen' do
+      package = create(:ai_package, :with_tiers, active: true)
+      package.embedding_credential.update_columns(enabled: false)
+      organisation.update!(ai_package: package, ai_package_tier_key: 'thorough')
+      package.tiers.delete_all
+
+      post activate_organisation_ai_settings_path(organisation)
+
+      expect(response).to redirect_to(organisation_ai_settings_path(organisation))
+      expect(organisation.reload.ai_enabled).to be(false)
+      expect(flash[:alert]).to eq(I18n.t('flash.ai_settings.activation_not_ready'))
+    end
+
     it 'deactivates AI but keeps the activation history' do
       organisation.update!(ai_enabled: true, ai_activated_at: 2.days.ago, ai_activated_by: admin)
 

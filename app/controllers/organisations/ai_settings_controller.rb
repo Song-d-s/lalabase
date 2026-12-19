@@ -82,7 +82,7 @@ module Organisations
       authorize @organisation, :activate?, policy_class: AiSettingsPolicy
 
       unless ::Lalabase::Llm::Factory.activation_ready?(@organisation)
-        redirect_to organisation_ai_settings_path(@organisation), alert: t('shared.ai.unavailable.no_chat_access')
+        redirect_to organisation_ai_settings_path(@organisation), alert: t('flash.ai_settings.activation_not_ready')
         return
       end
 

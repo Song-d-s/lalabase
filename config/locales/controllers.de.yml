@@ -424,6 +424,7 @@ de:
     organisation_settings:
       saved: "Einstellungen gespeichert."
     ai_settings:
+      activation_not_ready: "Die KI lässt sich noch nicht aktivieren: Weder ein Paket noch ein eigener Zugang ist einsatzbereit. Prüfe das Paket oder richte einen eigenen Zugang ein."
       updated: "AI-Einstellungen wurden erfolgreich aktualisiert."
       connection_success: "Verbindung zu %{provider} erfolgreich getestet."
       connection_no_models: "Verbindungstest fehlgeschlagen: Keine Modelle gefunden."

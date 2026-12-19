@@ -420,6 +420,7 @@ en:
     organisation_settings:
       saved: "Settings saved."
     ai_settings:
+      activation_not_ready: "AI cannot be activated yet: neither a package nor an own access is ready for use. Check the package or set up your own access."
       updated: "AI settings were successfully updated."
       connection_success: "Connection to %{provider} successfully tested."
       connection_no_models: "Connection test failed: No models found."
