@@ -29,16 +29,6 @@ require 'timeout'
 module Lalabase
   module Llm
     class GoogleVertexProvider < Provider
-      # gemini-2.5-flash answers 200 on EVERY EU single-region endpoint
-      # (europe-west1/west3/west4/west9) and on global — countTokens
-      # availability matrix of 2026-07-18, which also disproved the earlier
-      # note here that newer Flash generations were multi-region-only. The
-      # previous default (gemini-2.0-flash) has been retired and 404s
-      # everywhere, so a credential WITHOUT an explicit default_model was dead
-      # on arrival. Availability still shifts per region over time — re-check
-      # with the admin availability probe before going live; the credential's
-      # default_model overrides this.
-      DEFAULT_CHAT_MODEL      = 'gemini-2.5-flash'
       DEFAULT_EMBEDDING_MODEL = 'gemini-embedding-001'
 
       TOKEN_SCOPE = 'https://www.googleapis.com/auth/cloud-platform'
@@ -172,14 +162,6 @@ module Lalabase
         'gemini-2.5-flash-lite' => 'Gemini 2.5 Flash-Lite'
       }.freeze
 
-      def self.fallback_chat_model
-        DEFAULT_CHAT_MODEL
-      end
-
-      def default_chat_model
-        configured_chat_model.presence || DEFAULT_CHAT_MODEL
-      end
-
       def chat_models
         CHAT_MODELS.map { |id, label| ChatModel.new(id: id, label: label) }
       end
@@ -192,7 +174,7 @@ module Lalabase
       end
 
       def chat(messages:, tools: nil, model: nil, max_tokens: 1500, temperature: 0.7, provider_options: {})
-        model ||= default_chat_model
+        model = chat_model_for(model)
         payload = build_generate_payload(messages: messages, tools: tools, model: model, max_tokens: max_tokens,
                                          temperature: temperature, provider_options: provider_options)
         response = post_json(model_path(model, :generateContent), payload)
@@ -234,7 +216,7 @@ module Lalabase
       def stream_chat(messages:, model: nil, max_tokens: 1500, temperature: 0.7, provider_options: {}, &on_chunk)
         raise ArgumentError, 'stream_chat requires a block' unless block_given?
 
-        model ||= default_chat_model
+        model = chat_model_for(model)
         payload = build_generate_payload(messages: messages, tools: nil, model: model, max_tokens: max_tokens,
                                          temperature: temperature, provider_options: provider_options)
         start_time = Time.current
@@ -308,20 +290,14 @@ module Lalabase
       # to Google's auth backend and validates the whole service-account JSON
       # including its private key — without touching a model.
       #
-      # Deliberately the CLASS method, not #fresh_access_token: only the class
-      # path carries MINT_TIMEOUT_SECONDS and the transport rescue
-      # (Faraday/Timeout/SocketError). The instance path is memoised for real
-      # requests and may block indefinitely if Google's auth backend hangs
-      # rather than answering — unacceptable for a synchronous button that
-      # holds a web worker. This also keeps the admin probe byte-identical to
-      # the one VertexAvailabilityProbe uses on the same page.
-      #
-      # NB: this validates the service-account JSON only. project_id/location
-      # are NOT exercised here — a credential with a typo'd project or region
-      # still probes green; that question is what VertexAvailabilityProbe
-      # answers.
+      # Operator diagnostics remain independent. An organisation probe uses
+      # the same guarded token for the optional answer as for the check.
       def connectivity_check
-        self.class.mint_access_token(api_key).present?
+        return self.class.mint_access_token(api_key).present? unless @chat_guard
+
+        Timeout.timeout(MINT_TIMEOUT_SECONDS) { fresh_access_token.present? }
+      rescue Faraday::Error, Timeout::Error, SocketError, SystemCallError => e
+        raise AuthTransportError, "google token mint failed (transport): #{e.class}"
       end
 
       private
@@ -336,10 +312,21 @@ module Lalabase
       # as needed. Called per request — see TOKEN_EXPIRY_BUFFER.
       def fresh_access_token
         creds = credentials
-        creds.fetch_access_token! if creds.access_token.nil? || creds.expires_within?(TOKEN_EXPIRY_BUFFER)
+        return creds.access_token if creds.access_token.present? && !creds.expires_within?(TOKEN_EXPIRY_BUFFER)
+
+        if @chat_guard
+          # googleauth's bang method retries transport errors internally.
+          # Make exactly one authorized exchange on an organisation chat.
+          verify_chat_access!
+          creds.update_token!(creds.fetch_access_token)
+        else
+          creds.fetch_access_token!
+        end
         creds.access_token
       rescue Signet::AuthorizationError => e
         raise AuthError, "google token mint failed: #{e.message}"
+      rescue Signet::RemoteServerError, Signet::UnexpectedStatusError, Signet::ParseError => e
+        raise AuthTransportError, "google token mint failed (transport): #{e.class}"
       end
 
       # ---- configuration / endpoint ---------------------------------------
@@ -404,6 +391,8 @@ module Lalabase
       def apply_json_headers(req)
         req.headers['Authorization'] = "Bearer #{fresh_access_token}"
         req.headers['Content-Type'] = 'application/json'
+        # Access may have changed during the token exchange.
+        verify_chat_access!
       end
 
       # HTTP status → canonical provider error, by the one table of the providers

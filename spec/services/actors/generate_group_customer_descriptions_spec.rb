@@ -14,17 +14,13 @@
 
 require 'rails_helper'
 
-RSpec.describe Actors::GenerateGroupCustomerDescriptions, type: :service do
+RSpec.describe Actors::GenerateGroupCustomerDescriptions, :ci_guard, type: :service do
   include ActiveJob::TestHelper
 
-  # The factory default is ai_enabled: true and NO credential — which since R3 is a
-  # refusal in its own right (:no_credential), so every example that is not about the
-  # gate needs an org that can actually use the feature. BYOK on the pinned provider
-  # is the cheapest such org: terminal in has_valid_ai_configuration?, so it depends
-  # on no system credential and on nothing Rails.cache remembers.
+  # Own access keeps the default examples independent of cached system credentials.
   let(:organisation) do
     create(:organisation, ai_enabled: true, ai_provider: ::AiCredential::PROVIDER_OPENAI,
-                          ai_access_token: 'sk-org-own-1234567890abcdef')
+                          ai_access_token: 'sk-org-own-1234567890abcdef', preferred_chat_model: 'invoice-text')
   end
   let(:user) { create(:user) }
   let(:project) { create(:project, organisation: organisation) }
@@ -166,48 +162,42 @@ RSpec.describe Actors::GenerateGroupCustomerDescriptions, type: :service do
     end
   end
 
-  # R3 (doc/ai_feature_registry_plan.md): the actor asks the FEATURE question —
-  # ai_available_for?(:customer_description) — where S4 asked the provider question
-  # alone. :customer_description is pinned to OpenAI and cannot follow the org's chat
-  # provider (gpt-6-luna is a reasoning model whose reasoning_effort travels via
-  # provider_options), so orgs routing elsewhere are switched OFF and told why
-  # instead of having their time entries silently sent to OpenAI. Since R3 the same
-  # gate also refuses an org that routes to the pin but cannot use it.
-  describe 'feature gate (R3)' do
-    let(:pinned) { ::AiCredential::PROVIDER_OPENAI }
-
-    def route_org_to(provider)
-      organisation.update!(ai_enabled: true, ai_provider: provider,
-                           ai_access_token: 'sk-own-token-1234567890abcdef',
-                           ai_api_base: 'https://api.mistral.ai/v1',
-                           preferred_chat_model: 'mistral-small-latest')
+  describe 'customer description availability' do
+    def configure_chat_endpoint(model: 'mistral-small-latest')
+      organisation.update!(ai_provider: 'openai_compatible', ai_access_token: 'sk-own-token-1234567890abcdef',
+                           ai_api_base: 'https://api.mistral.ai/v1', preferred_chat_model: model)
     end
 
-    it 'refuses an org routing elsewhere before any LLM call or enqueue' do
-      sessions_without_description(1)
+    it 'generates synchronously on another configured chat provider' do
+      session = sessions_without_description(1).first
       stub_llm_seam
-      route_org_to('openai_compatible')
+      configure_chat_endpoint
 
       actor = build_actor
       result = nil
       expect { result = actor.call }.not_to have_enqueued_job(GenerateCustomerDescriptionsJob)
 
-      expect(result).not_to be_success
-      expect(result.code).to eq(:feature_unavailable)
-      expect(CustomerDescriptionGenerator).not_to have_received(:new)
+      expect(result).to be_success
+      expect(actor.outcome.mode).to eq(:synchronous)
+      expect(session.reload.customer_description).to eq('Beschreibung')
     end
 
-    # The example above uses ONE session, which is below the async threshold — so it
-    # would pass even with the guard at the very end of #call, because nothing would
-    # have been enqueued anyway. Above the threshold the two orders differ: an actor
-    # that refuses late has already run enqueue_after_commit (no open transaction ⇒
-    # the block fires immediately), leaving a job queued for a group whose feature is
-    # switched off. The async twin then refuses it into the LOG, where no user ever
-    # sees it — which is the "N silent failures" shape R3 exists to remove.
-    it 'refuses an ABOVE-threshold group without queuing the background job' do
+    it 'enqueues a large group on another configured chat provider' do
       sessions_without_description(11)
-      allow(CustomerDescriptionGenerator).to receive(:new)
-      route_org_to('openai_compatible')
+      configure_chat_endpoint
+      expect(CustomerDescriptionGenerator).not_to receive(:new)
+
+      actor = build_actor
+      expect { actor.call }.to have_enqueued_job(GenerateCustomerDescriptionsJob)
+        .with(hash_including(time_session_group_id: group.id, regenerate: false, user_id: user.id))
+      expect(actor.outcome.mode).to eq(:enqueued)
+    end
+
+    # Above the threshold, checking availability after enqueue would lose the refusal in the job log.
+    it 'refuses a large group before enqueue when the endpoint has no usable model' do
+      sessions_without_description(11)
+      configure_chat_endpoint(model: nil)
+      expect(CustomerDescriptionGenerator).not_to receive(:new)
 
       actor = build_actor
       result = nil
@@ -217,13 +207,6 @@ RSpec.describe Actors::GenerateGroupCustomerDescriptions, type: :service do
       expect(actor.outcome).to be_nil
     end
 
-    # The opt-in is a refusal in its own right since R3, and the FIRST one asked —
-    # an org without the GDPR opt-in has one problem, and naming a credential or a
-    # provider instead sends its admin to the wrong settings page. Before R3 this
-    # org passed the actor guard entirely: the batch started, the async twin's own
-    # ai_enabled? check refused it, and the controller turned the resulting 0/0/0
-    # counters into the generic "Keine Beschreibungen erstellt" — the explanation
-    # was in results[:errors] and build_flash_message drops that array.
     it 'refuses an org without the AI opt-in, with the canonical opt-in copy' do
       sessions_without_description(1)
       allow(CustomerDescriptionGenerator).to receive(:new)
@@ -237,82 +220,78 @@ RSpec.describe Actors::GenerateGroupCustomerDescriptions, type: :service do
       expect(CustomerDescriptionGenerator).not_to have_received(:new)
     end
 
-    # The message must name BOTH providers — "needs OpenAI" alone leaves the admin
-    # guessing what the org is on, and the flash is the only place this is said.
-    it 'names the required and the current provider' do
+    it 'asks for the missing model on an otherwise configured endpoint' do
       sessions_without_description(1)
-      route_org_to('openai_compatible')
+      configure_chat_endpoint(model: nil)
+      expect(CustomerDescriptionGenerator).not_to receive(:new)
 
-      expect(build_actor.call.errors.first).to eq(
-        I18n.t('shared.ai.unavailable.pinned_elsewhere',
-               provider: AiCredential.provider_display_names.fetch(pinned, pinned),
-               current: AiCredential.provider_display_names.fetch('openai_compatible', 'openai_compatible'))
-      )
+      result = build_actor.call
+
+      expect(result.code).to eq(:feature_unavailable)
+      expect(result.errors.first).to eq(I18n.t('shared.ai.unavailable.missing_model'))
     end
 
-    # REGRESSION: the guard must key on the org's ROUTING, not on "an OpenAI
-    # credential exists somewhere". Both were true before S1c and the difference
-    # is exactly what makes this feature honest.
-    it 'refuses even when a usable OpenAI system credential exists' do
+    it 'allows the configured endpoint even when an OpenAI system credential exists' do
       sessions_without_description(1)
       create(:ai_credential, :active, provider: 'openai')
-      route_org_to('openai_compatible')
+      configure_chat_endpoint
+      stub_llm_seam
 
-      expect(build_actor.call.code).to eq(:feature_unavailable)
+      expect(build_actor.call).to be_success
+      expect(CustomerDescriptionGenerator).to have_received(:new).once
     end
 
-    it 'lets an org on the pinned provider through' do
+    it 'continues to allow an organisation configured for OpenAI' do
       sessions_without_description(1)
       stub_llm_seam
-      organisation.update!(ai_enabled: true, ai_provider: pinned,
-                           ai_access_token: 'sk-org-own-1234567890abcdef')
 
       expect(build_actor.call).to be_success
     end
 
-    # NEW IN R3, and the reason the guard was widened at all. Before, this org got
-    # past the guard, ran the batch, and collected one rescued failure PER TIME
-    # SESSION — the MissingCredentialError is swallowed by the generator, so the
-    # flash said "0 erstellt" with N generic messages. The old narrow guard was
-    # justified by "a missing credential needs a different remedy than a wrong
-    # provider", and that is still true — the registry just carries the difference
-    # in the REASON now, so the refusal can be both early and correct.
-    it 'refuses the right provider without a usable credential, up front and by name' do
+    it 'refuses an organisation without a chat choice up front, naming no provider' do
       sessions_without_description(1)
       stub_llm_seam
       allow(AiCredential).to receive(:active_for_provider).and_return(nil)
-      organisation.update!(ai_enabled: true, ai_provider: pinned, ai_access_token: nil)
+      organisation.update!(ai_access_token: nil)
 
       result = build_actor.call
 
       expect(result.code).to eq(:feature_unavailable)
       expect(result.errors.first).to eq(
-        I18n.t('shared.ai.unavailable.no_credential',
-               provider: AiCredential.provider_display_names.fetch(pinned, pinned))
+        I18n.t('shared.ai.unavailable.no_chat_access')
       )
       expect(CustomerDescriptionGenerator).not_to have_received(:new)
     end
 
-    # The org shape this actually protects in production: Gemini via Vertex is live,
-    # so real orgs carry ai_provider = 'google' and have no OpenAI credential at all.
-    # Two reasons apply to them at once; the pin is the one they can act on.
-    it 'tells a Vertex org about the pin, not about the credential it does not need' do
+    it 'allows Vertex through the selected package tier without an own key' do
       sessions_without_description(1)
       stub_llm_seam
+      credential = create(:ai_credential, :google, :active, :not_metered)
+      package = create(:ai_package, :with_tiers, active: true, jurisdiction: AiPackage::EU_REGION_FOREIGN_PROVIDER)
+      package.tier_for('thorough').update!(chat_credential: credential)
+      organisation.update!(ai_package: package, ai_package_tier_key: 'thorough', ai_access_token: nil, preferred_chat_model: nil)
+
+      expect(build_actor.call).to be_success
+      expect(CustomerDescriptionGenerator).to have_received(:new).once
+    end
+
+    it 'names no provider when only the provider column says Vertex' do
+      sessions_without_description(1)
       allow(AiCredential).to receive(:active_for_provider).and_return(nil)
-      organisation.update!(ai_enabled: true, ai_provider: 'google')
+      organisation.update!(ai_provider: 'google', ai_access_token: nil, preferred_chat_model: nil)
+      expect(CustomerDescriptionGenerator).not_to receive(:new)
 
       result = build_actor.call
 
       expect(result.code).to eq(:feature_unavailable)
-      expect(result.errors.first).to include(AiCredential.provider_display_names.fetch('google', 'google'))
+      expect(result.errors.first).to eq(
+        I18n.t('shared.ai.unavailable.no_chat_access')
+      )
     end
 
-    # Ordering pin: the feature guard runs BEFORE the billed guard, so a group
-    # that may not use the feature at all needs no DB reload for a billing verdict.
-    it 'answers :feature_unavailable, not :group_billed, when both would refuse' do
+    it 'checks feature availability before billing when both would refuse' do
       billed_group = create(:time_session_group, :billed, organisation: organisation, creator: user)
-      route_org_to('openai_compatible')
+      configure_chat_endpoint(model: nil)
 
       expect(build_actor(target: billed_group).call.code).to eq(:feature_unavailable)
     end

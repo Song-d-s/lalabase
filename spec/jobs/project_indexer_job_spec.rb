@@ -323,8 +323,8 @@ RSpec.describe ProjectIndexerJob, type: :job do
       )
       resource = double('messages-resource')
       allow(resource).to receive(:create).and_raise(sdk_error)
-      allow(Anthropic::Client).to receive(:new).and_return(double('Anthropic::Client', messages: resource))
-      real = Lalabase::Llm::AnthropicProvider.new(api_key: 'sk-ant-test')
+      allow(Anthropic::Client).to receive(:new).and_return(double('Anthropic::Client', headers: {}, messages: resource))
+      real = Lalabase::Llm::AnthropicProvider.new(api_key: 'sk-ant-test', chat_model: 'claude-test')
       vision = instance_double(Lalabase::Indexer::VisionGenerator)
       allow(vision).to receive(:call) { real.chat(messages: [{ role: 'user', content: 'Describe the repository.' }]) }
       allow(Lalabase::Indexer::VisionGenerator).to receive(:new).and_return(vision)

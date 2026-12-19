@@ -18,7 +18,7 @@ require 'rails_helper'
 # drives the REAL Factory (only the provider CLASS is spied) so the two things that
 # would break a Mistral/IONOS org are pinned at the decision point: which provider
 # class gets built, and that no model literal travels along.
-RSpec.describe Meetings::ParticipantDetectionService do
+RSpec.describe Meetings::ParticipantDetectionService, :ci_guard do
   let(:organisation) { create(:organisation, ai_enabled: true) }
   let(:user) { create(:user, organisation: organisation) }
   let(:transcript) { "**Anna Ananas:** Hallo zusammen.\n**Bert Bauer:** Guten Morgen." }
@@ -36,6 +36,8 @@ RSpec.describe Meetings::ParticipantDetectionService do
 
   before do
     ActsAsTenant.current_tenant = organisation
+    next if RSpec.current_example.metadata[:chat_wire]
+
     allow(Lalabase::Llm::Factory).to receive(:for_feature).with(:meeting_participant_detection, organisation).and_return(provider)
     allow(provider).to receive(:chat).and_return(chat_result)
     allow(Lalabase::Llm::UsageTracking).to receive(:record)
@@ -72,6 +74,8 @@ RSpec.describe Meetings::ParticipantDetectionService do
   # CLASS is spied, which keeps the HTTP client out without hiding the routing.
   describe 'provider routing follows the org choice (S1)' do
     before do
+      next if RSpec.current_example.metadata[:chat_wire]
+
       allow(Lalabase::Llm::Factory).to receive(:for_feature).and_call_original
       allow(Lalabase::Llm::OpenAiProvider).to receive(:new).and_return(provider)
       allow(Lalabase::Llm::OpenAiCompatibleProvider).to receive(:new).and_return(provider)
@@ -81,7 +85,8 @@ RSpec.describe Meetings::ParticipantDetectionService do
       let(:organisation) do
         create(:organisation, ai_enabled: true, ai_provider: 'openai_compatible',
                               ai_access_token: 'sk-mistral-own-token-1234567890',
-                              ai_api_base: 'https://api.mistral.ai/v1')
+                              ai_api_base: 'https://api.mistral.ai/v1',
+                              preferred_chat_model: 'mistral-small-latest')
       end
 
       it 'builds the org-compatible provider, never OpenAI' do
@@ -114,39 +119,12 @@ RSpec.describe Meetings::ParticipantDetectionService do
       end
     end
 
-    # Regression for an org that never made a choice (ai_provider default
-    # 'openai'): the ROUTING is unchanged — same provider class, same credentials.
-    context 'with an org without an own choice (default openai)' do
-      context 'on a BYOK token without a preferred model' do
-        let(:organisation) do
-          create(:organisation, ai_enabled: true, ai_provider: 'openai',
-                                ai_access_token: 'sk-org-own-1234567890')
-        end
+    let(:service_reply) { llm_content }
+    let(:run_service) { -> { result } }
+    let(:service_error) { result.hint }
+    let(:assert_run_succeeded) { -> { expect(result).to be_success } }
 
-        it 'routes to OpenAI with no configured model — i.e. the old gpt-4o-mini literal' do
-          expect(result).to be_success
-          expect(Lalabase::Llm::OpenAiProvider).to have_received(:new).with(hash_including(chat_model: nil))
-          expect(Lalabase::Llm::OpenAiCompatibleProvider).not_to have_received(:new)
-          # chat_model: nil → OpenAiProvider#default_chat_model → DEFAULT_CHAT_MODEL,
-          # which is exactly the model this service used to pass by hand.
-          expect(Lalabase::Llm::OpenAiProvider::DEFAULT_CHAT_MODEL).to eq('gpt-4o-mini')
-        end
-      end
-
-      # E2 of the plan, accepted consequence: on the SYSTEM credential the model is
-      # no longer the hand-passed literal but the credential's default_model.
-      # Pinned deliberately — this is the one behavioural change of S1 for orgs
-      # that never touched a setting, and it must not happen unnoticed.
-      context 'on the system credential' do
-        before { create(:ai_credential, :active, provider: 'openai', default_model: 'gpt-4o') }
-
-        it 'routes to OpenAI and inherits the credential model (E2)' do
-          expect(result).to be_success
-          expect(Lalabase::Llm::OpenAiProvider).to have_received(:new).with(hash_including(chat_model: 'gpt-4o'))
-          expect(Lalabase::Llm::OpenAiCompatibleProvider).not_to have_received(:new)
-        end
-      end
-    end
+    it_behaves_like 'a chat service with explicit access', 'fast'
   end
 
   describe 'success' do

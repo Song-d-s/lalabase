@@ -3,13 +3,8 @@
 # What: Unit spec for Actors::RemoveAiConfiguration — "Zugang entfernen"
 #   (doc/ki_bereich_navigation_plan.md, decision E2 Weg A with the condition from E2a).
 # Type: Actor spec — what a removal clears, what it must NOT clear, and its audit row.
-# Why (philosophy): This actor exists because its sibling refuses to remove a key by
-#   omission. Two things about it are easy to get wrong and invisible afterwards: it must
-#   clear ENOUGH (a stored token keeps Factory#resolve_credentials on the BYOK branch, so
-#   a half-removal leaves the organisation with no way back to the system credential),
-#   and it must clear NO MORE than that (dropping ai_provider would silently move an
-#   Anthropic organisation onto the openai default — a processor change nobody asked for
-#   and nothing on screen would state).
+# Clearing the own key must close that route. The provider value survives
+# for auditing and the separate speech restriction.
 # Contract: clears token, organisation id, endpoint, model and the connection verdict;
 #   keeps ai_provider; writes exactly one audit row, without the secret, and only when
 #   something actually moved.
@@ -59,17 +54,13 @@ RSpec.describe Actors::RemoveAiConfiguration do
       )
     end
 
-    # The point of the whole action: with a token stored, Factory#resolve_credentials
-    # takes the BYOK branch and has_valid_ai_configuration? never falls back. Asserting
-    # the resulting BEHAVIOUR rather than the column, because the column is only the
-    # means — a future change that keeps the column empty but leaves the org on BYOK
-    # would still be the defect this exists to prevent.
-    it 'puts the organisation back on the system credential path' do
+    it 'removes own chat access without granting a system route' do
       expect(organisation.has_own_ai_credentials?('openai_compatible')).to be(true)
 
       remove
 
       expect(organisation.reload.has_own_ai_credentials?('openai_compatible')).to be(false)
+      expect(organisation.ai_available_for?(:chat)).not_to be_available
     end
 
     # The verdict describes an access that no longer exists. Left behind, the hub card
@@ -81,10 +72,16 @@ RSpec.describe Actors::RemoveAiConfiguration do
       expect(organisation.ai_connection_never_tested?).to be(true)
     end
 
-    # ⚠️ The deliberate exception. ai_provider is not part of the secret, it is the
-    # answer to "which system credential should serve us" — and Factory#chat_provider_name
-    # falls back to openai when it is blank, so clearing it would move this organisation
-    # from Mistral to OpenAI as a side effect of handing back a key.
+    it 'allows revocation and records it even if the old key is unreadable' do
+      Organisation.where(id: organisation.id).update_all("ai_access_token = 'unreadable'")
+
+      expect(remove).to be_success
+      expect(organisation.reload.ai_access_token).to be_nil
+      expect(activities.last.parameters).to include('token_rotated' => true, 'own_token_present' => false)
+      expect(activities.last.parameters.to_json).not_to include('unreadable')
+    end
+
+    # The provider is retained as metadata.
     it 'keeps the chosen provider' do
       remove
 

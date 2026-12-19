@@ -56,7 +56,7 @@
       <%= t('views.organisations.ai_settings.packages.current_label_custom') %>
     </p>
     <p class="mt-1 text-sm text-body">
-      <%= t('views.organisations.ai_settings.packages.current_custom_hint') %>
+      <%= @chat_problem ? ai_chat_problem_hint(@chat_problem) : t('views.organisations.ai_settings.packages.current_custom_hint') %>
     </p>
   <% else %>
     <%# Z3 (D7): no package AND no credentials. The line said "Aktuell: Eigene
@@ -88,9 +88,9 @@
   <%
     modes = [
       [Organisations::AiSettingsController::MODE_PACKAGES, 'packages', 'box-seam',
-       @organisation.ai_package_id.present?],
+       @current_package.present?],
       [Organisations::AiSettingsController::MODE_CUSTOM, 'custom', 'key',
-       @organisation.ai_package_id.blank? && @organisation.ai_custom_access_configured?]
+       @current_package.blank? && @chat_problem.nil?]
     ]
   %>
   <% modes.each do |mode, key, icon, in_force| %>

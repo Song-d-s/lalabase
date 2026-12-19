@@ -139,6 +139,14 @@ module Lalabase
         end
       end
 
+      # Only completed rounds count when a later call is refused. No tool
+      # trace, citations or partial answer may escape on that path.
+      def completed_usage
+        return if @usage_total.empty?
+
+        { model_used: @usage_model, token_usage: snapshot_usage }
+      end
+
       private
 
       def finalize_streaming(&on_chunk)

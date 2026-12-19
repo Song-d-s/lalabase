@@ -16,7 +16,7 @@ require 'rails_helper'
 
 RSpec.describe 'AI surface gating on the ticket page (GDPR opt-in)', type: :request do
   let(:organisation) do
-    create(:organisation, ai_provider: 'openai', ai_access_token: 'sk-test-1234567890abcdef')
+    create(:organisation, ai_provider: 'openai', ai_access_token: 'sk-test-1234567890abcdef', preferred_chat_model: 'gpt-test')
   end
   let(:user) { create(:user) }
   let(:role) { ActsAsTenant.with_tenant(organisation) { create(:admin_role, organisation: organisation) } }

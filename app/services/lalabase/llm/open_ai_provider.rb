@@ -5,7 +5,6 @@ require 'openai'
 module Lalabase
   module Llm
     class OpenAiProvider < Provider
-      DEFAULT_CHAT_MODEL      = 'gpt-4o-mini'
       # System-wide embedding default. text-embedding-3-small is ~5x cheaper than
       # the former ada-002 ($0.02 vs $0.10 / 1M tokens), scores slightly higher on
       # MTEB, and returns 1536 dims natively — so it drops straight into the
@@ -40,8 +39,7 @@ module Lalabase
       # different wire dialect than the chat-completions models: they require
       # `max_completion_tokens` (NOT `max_tokens`) and reject any `temperature` other
       # than the default. chat_parameters branches on this so the ONE seam can drive
-      # both families (e.g. the customer description generator's reasoning model, migrated
-      # onto this seam in S2).
+      # both families.
       #
       # "GPT-5 and later" is read from the generation number, so the next family needs
       # no new entry. Until 2026-11-29 the pattern named gpt-5 alone and every GPT-6
@@ -116,14 +114,6 @@ module Lalabase
       # The list is asked while a settings page is drawn: it answers fast or not at all.
       MODEL_LIST_TIMEOUT_SECONDS = 5
 
-      def self.fallback_chat_model
-        DEFAULT_CHAT_MODEL
-      end
-
-      def default_chat_model
-        configured_chat_model.presence || DEFAULT_CHAT_MODEL
-      end
-
       # GET /v1/models, cut to the chat models (see CHAT_MODEL_FAMILIES), the newest
       # first by the date the list gives.
       def chat_models
@@ -138,11 +128,12 @@ module Lalabase
       end
 
       def chat(messages:, tools: nil, model: nil, max_tokens: 1500, temperature: 0.7, provider_options: {})
-        model ||= default_chat_model
+        model = chat_model_for(model)
         params = chat_parameters(messages: translate_messages(messages), model:, max_tokens:, temperature:,
                                  provider_options:)
         add_tools(params, tools, model) if tools.present?
 
+        verify_chat_access!
         response = with_mapped_errors { client.chat(parameters: params) }
         msg = response.dig('choices', 0, 'message') || {}
         content = msg['content']
@@ -175,7 +166,7 @@ module Lalabase
         # into OpenAI wire format.
         messages = translate_messages(messages)
 
-        model ||= default_chat_model
+        model = chat_model_for(model)
         start_time = Time.current
         estimated_input = estimate_tokens(messages.sum { |m| m[:content].to_s.length })
         estimated_output = 0
@@ -207,6 +198,7 @@ module Lalabase
 
         params = chat_parameters(messages:, model:, max_tokens:, temperature:, provider_options:)
                  .merge(stream: streaming_proc, stream_options: { include_usage: true })
+        verify_chat_access!
         with_mapped_errors { client.chat(parameters: params) }
 
         # Prefer the provider's real counts; fall back to the estimate when the
@@ -277,6 +269,7 @@ module Lalabase
       # with at least one model; an answer with an error status is raised as the
       # provider error of its status (#with_mapped_errors), so the caller can say why.
       def connectivity_check
+        verify_chat_access!
         response = with_mapped_errors { client.models.list }
         response['data'].is_a?(Array) && response['data'].any?
       end
@@ -318,8 +311,7 @@ module Lalabase
       # A failure without an answer is no status: a timeout, a refused connection,
       # an address that is not public (PublicEndpointAdapter). So is an answer
       # without an error status that the client cannot read. Both pass as they
-      # came. ⚠️ CustomerDescriptionGenerator and its job ask again by the class of
-      # the first two; mapping them means changing those callers with it.
+      # came.
       #
       # ⚠️ Not seen here, and read as before: an answer whose status is no error.
       # A 200 that holds an `error` object, an `error` event inside a stream that
@@ -344,15 +336,31 @@ module Lalabase
       # One place that builds a client, so the one that lists the models with a short
       # timeout goes to the same address with the same key (OpenAiCompatibleProvider
       # overrides it with its endpoint and its address check).
-      def build_client(**options)
+      def build_client(uri_base: OpenAI::Configuration::DEFAULT_URI_BASE, **options, &)
+        raise AuthError, I18n.t('services.llm.missing_api_key') if api_key.blank?
+
+        # ruby-openai fills nil options from its process-wide configuration.
+        # Its last merge is extra_headers, where nil removes the header entirely.
+        #
+        # log_errors off on purpose. Switched on, the client writes every error answer
+        # to standard output, whole. #with_mapped_errors decides what of an answer is
+        # said and logged: the status and the provider's sentence, and the status alone
+        # for a key that was not taken (the sentence of a 401 quotes characters of the
+        # key) and for an endpoint a customer typed. The client's own line held all of
+        # it. Guard: spec/services/lalabase/llm/open_ai_provider_http_errors_spec.rb.
         OpenAI::Client.new(
           access_token: api_key,
-          organization_id: organisation_id_param.presence,
-          **options
+          uri_base: uri_base,
+          api_type: :openai,
+          api_version: OpenAI::Configuration::DEFAULT_API_VERSION,
+          extra_headers: { 'OpenAI-Organization' => organisation_id_param.presence },
+          log_errors: false,
+          **options, &
         )
       end
 
       def listed_models
+        verify_chat_access!
         response = with_mapped_errors { build_client(request_timeout: MODEL_LIST_TIMEOUT_SECONDS).models.list }
         Array(response['data']).select { |model| model.is_a?(Hash) && model['id'].present? }
       end

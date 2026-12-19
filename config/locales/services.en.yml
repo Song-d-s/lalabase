@@ -36,7 +36,9 @@ en:
         not_alone: "You are no longer alone in this conversation. You no longer decide on the proposal."
         proposal_gone: "This proposal no longer stands."
       save_ai_configuration:
-        unknown_provider: "Unknown provider."
+        unknown_provider: "Choose a supported provider."
+        own_vertex: "Vertex is available only through a package. Choose another provider for your own access."
+        missing_model: "Choose a chat model. Your previous model is still saved."
         incomplete: "%{provider} still needs: %{fields}. Without them the own access would be incomplete, and AI would count as not configured for the organisation."
         unusable_token: "The stored key does not match the format %{provider} expects. Saving it would switch AI off for the organisation rather than set it up."
         token_reentry_required: "The provider or the endpoint is about to change. Please enter the key again for that: it is never shown in clear, and without this step an existing key could be sent to a new address by someone who does not know it."
@@ -171,6 +173,8 @@ en:
     # note or a meeting, the status of a repository index, its history and its mail. With
     # the status where the provider answered; the provider's own words stay in the log.
     llm:
+      missing_api_key: "This AI access has no API key."
+      redirect_blocked: "A redirect to another recipient was blocked."
       error_for_readers:
         answered: "The AI provider did not fulfil the request (HTTP %{status})."
         failed: "The request to the AI failed. The log of the server says why."
@@ -253,9 +257,8 @@ en:
         request_refused: "The AI provider refused the request. Trying again will not change that; please contact the operator of this instance."
         request_refused_own_access: "The AI provider refused the request. This organisation uses its own access: an administrator can check in the AI settings that the model is available and that there is credit."
       # Slice 5: JSON messages of the detect_participants endpoint — gate answers
-      # (ai_unavailable/empty/too_large) AND the service status mapping, one source.
+      # (empty/too_large) AND the service status mapping, one source.
       participant_detection:
-        ai_unavailable: "AI features are not available for this organisation."
         empty: "No transcript provided — please paste a transcript first."
         too_large: "The transcript is too large for AI detection (max. %{max_kb} KB)."
         ai_disabled: "AI features are disabled for this organisation."
@@ -528,8 +531,6 @@ en:
       missing: Membership does not exist
       not_permitted: You do not have permission to remove memberships from this organisation
       own_membership: You cannot remove your own membership
-    customer_description:
-      fallback: Work carried out on the project
   jobs:
     ai_chat:
       unauthorized: "Sorry, the AI service is currently unavailable. Please try again later."

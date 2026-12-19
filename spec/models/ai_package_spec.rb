@@ -1046,14 +1046,11 @@ RSpec.describe AiPackage, 'review regressions' do
       expect(package.utility_tier.key).to eq('fast')
     end
 
-    # The fallback that keeps a helper path ON chat: a package predating the fast
-    # key, or one an operator built with a single rung, has no 'fast' row.
-    # Answering nil there would break a working feature in order to save money.
-    it 'falls back to the lowest rung a package without fast does offer' do
-      expect(package_with('thorough').utility_tier.key).to eq('thorough')
+    it 'refuses to substitute another rung when fast is missing' do
+      expect(package_with('thorough').utility_tier).to be_nil
     end
 
-    it 'is nil only for a package with no rungs at all' do
+    it 'is nil for a package with no rungs at all' do
       expect(package_with.utility_tier).to be_nil
     end
   end

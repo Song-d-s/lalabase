@@ -178,25 +178,7 @@ module Admin
       name.presence || I18n.t('models.admin.organisation.display_name', id: id&.slice(0, 8))
     end
 
-    # AI credentials check for the admin dashboard. Mirrors the regular
-    # Organisation model INCLUDING its provider argument (deliberate duplication
-    # per this file's header contract): Lalabase::Llm::Factory asks this question
-    # provider-aware (#organisation_has_own?), so the arity-less variant raised
-    # ArgumentError the moment an admin surface routed through the factory — and
-    # answered a different question in the meantime. A token saved for anthropic
-    # is not "own credentials" for an org whose provider column reads openai; the
-    # factory walks past it to the system credential, and so must this predicate.
-    def has_own_ai_credentials?(provider = ::AiCredential::PROVIDER_OPENAI)
-      ai_access_token.present? && (ai_provider.blank? || ai_provider == provider)
-    end
-
-    # Get human-readable name for the organisation's AI provider
-    # Delegates to AiCredential — the single display-name source (S1); mirrors
-    # Organisation#ai_provider_display_name so admin and app can never diverge.
-    def ai_provider_display_name
-      ::AiCredential.provider_display_names[ai_provider] || ai_provider&.capitalize ||
-        I18n.t('models.organisation.ai_provider_standard')
-    end
+    include OwnChatAccess
 
     # ==========================================================================
     # Admin role management (CRITICAL DUPLICATION)

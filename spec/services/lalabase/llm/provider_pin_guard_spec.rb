@@ -1,43 +1,52 @@
 # frozen_string_literal: true
 
-# What: Guard spec — a code path may only pin its chat provider if it is on the
-#   allowlist below. Every other path follows the organisation's choice via
-#   Lalabase::Llm::Factory.for_chat.
-# Why (philosophy): The org's provider choice is a GDPR statement, not a
-#   preference — it decides which jurisdiction sees the data. A pinned path
-#   silently overrides that choice: an org that switched to Vertex/europe-west3
-#   still had its meeting transcripts sent to OpenAI, and nothing in the UI said
-#   so. Of the eight paths the plan's inventory (§2.1) found, seven now follow the
-#   org — P1/P2 in S1, P6–P8 in S1b, P3/P4 in S2 (doc/ki_provider_reichweite_plan.md) —
-#   and the eighth (P5) no longer pins HERE: R3 moved it into the feature registry,
-#   where the gate reads the same row (doc/ai_feature_registry_plan.md). Nothing but
-#   this guard stops the next Factory refactor from reintroducing one as
-#   "behaviour-preserving" — which is exactly how P4 and the meetings services came
-#   to exist in the first place.
-# Contract: the chat provider is chosen by the ORG, except in the allowlisted
-#   files below — across all three ways to make that choice yourself.
-#
-# NOT covered here (deliberate): the MODEL a path pins. Provider is the
-# jurisdiction axis (AVV-relevant, rare, forces a reindex when embeddings move);
-# model is the performance axis (cost only). Mixing them into one guard would
-# blur the axis that carries the legal weight. The five-fold gpt-4o-mini constant
-# that motivated this note is gone as of S2 — the literal survives in app/ only
-# where it belongs, as OpenAiProvider::DEFAULT_CHAT_MODEL.
-#
-# Also deliberate: this is a GREP guard, not an AST scanner. It fences off the
-# accidental 1:1 carry-over during the next Factory refactor — the way every
-# pin here actually came to exist. It does not pretend to stop someone who
-# assigns `F = Lalabase::Llm::Factory` to get around it; no pattern would.
-
+# All chat features use the organisation's provider, including customer descriptions.
+# Guard direct provider selection at call sites and reject provider overrides in the
+# registry itself. Prism distinguishes Ruby keywords and symbols from comments.
 require 'rails_helper'
+require 'prism'
 
-RSpec.describe 'LLM chat provider pin guard' do
+RSpec.describe 'LLM chat provider pin guard', :ci_guard do
+  describe 'the feature registry' do
+    def registry_pins(source)
+      result = Prism.parse(source)
+      raise ArgumentError, result.errors.first.message if result.failure?
+
+      pins = result.value.breadth_first_search_all do |node|
+        name = case node
+               when Prism::SymbolNode then node.unescaped
+               when Prism::OptionalKeywordParameterNode, Prism::RequiredKeywordParameterNode then node.name.to_s
+               end
+        %w[pin pin_reason].include?(name)
+      end
+      pins.map { |node| "line #{node.location.start_line} (#{node.slice})" }
+    end
+
+    it 'rejects provider pins in declarations, the builder and the feature fields' do
+      source = Rails.root.join('app/services/lalabase/llm/feature_registry.rb').read
+      expect(registry_pins(source)).to be_empty
+    end
+
+    it 'detects either keyword independently, even without an actual provider name' do
+      %w[pin pin_reason].each do |name|
+        expect(registry_pins("build_feature(#{name}: nil)")).not_to be_empty
+        expect(registry_pins("def build_feature(#{name}: nil); end")).not_to be_empty
+        expect(registry_pins("def build_feature(#{name}:); end")).not_to be_empty
+        expect(registry_pins("Struct.new(:#{name})")).not_to be_empty
+        expect(registry_pins("build_feature(:#{name} => value)")).not_to be_empty
+      end
+    end
+
+    it 'allows a utility flag, prose and unrelated names' do
+      expect(registry_pins("build_feature(utility: true, seam: 'pin:', mapping: {}) # pin_reason:")).to be_empty
+    end
+  end
+
   # THREE ways to choose the provider yourself, in descending order of how much
   # of the seam they skip. Each needs its own pattern — a path that takes door 2
   # or 3 is invisible to door 1's pattern, and vice versa.
   #
-  # Door 1 — Factory.build: uses the seam (gates, credentials, quota all apply)
-  #   but overrides WHICH provider.
+  # Door 1 — the former Factory.build let the caller override the provider.
   # Door 2 — PROVIDER_CLASSES: the registry maps name -> class, so looking one up
   #   and instantiating it skips the whole seam.
   # Door 3 — the provider class by name: Provider#initialize needs nothing but
@@ -52,14 +61,12 @@ RSpec.describe 'LLM chat provider pin guard' do
   # (`Factory\n  .build(...)`), and the existing call sites are already near the
   # line limit. A pattern that only sees the single-line form would go quietly
   # blind the first time someone nests a call one level deeper.
-  pin_call = /(?<![A-Za-z0-9_])Factory\s*&?\.\s*build\b/
+  pin_call = /(?<![A-Za-z0-9_])Factory\s*(?:&?\.|::)\s*build\b/
   registry_pattern = /(?<![A-Za-z0-9_])PROVIDER_CLASSES\b/
   provider_class_call = /(?<![A-Za-z0-9_])\w*Provider\s*&?\.\s*new\b/
 
-  # Matching the CALL, never the VALUE, is the point of door 1's pattern:
-  # Factory.build REQUIRES provider_name:, so calling it IS pinning — whether the
-  # provider arrives as a literal ('openai'), a constant (PROVIDER_NAME) or a
-  # variable.
+  # Match every Factory.build call. The provider argument can be a literal,
+  # a constant or a variable.
   #
   # This wording is the correction of a concrete miss: the inventory in
   # doc/ki_provider_reichweite_plan.md §2.1 searched for `provider_name: 'openai'`
@@ -69,21 +76,7 @@ RSpec.describe 'LLM chat provider pin guard' do
   # unrelated builders whose class name merely ENDS in Factory
   # (SmartFolderRuleFactory) out, without needing to know their names.
   #
-  # SHRINK-ONLY, and as of R3 it has shrunk to EMPTY — the honest state, the same
-  # one door 3 has always been in.
-  #
-  # The last entry was P5 (customer_description_generator.rb). Its pin did not go
-  # away; it MOVED, from a constant in the service to one line in
-  # Lalabase::Llm::FeatureRegistry, and the service now calls
-  # Factory.for_feature(:customer_description, org). That is a strictly better place
-  # for it than an allowlist entry: the gate reads the same row, so a pin can no
-  # longer exist without the refusal that has to accompany it.
-  #
-  # Which is why this guard stays interesting rather than becoming decoration: the
-  # seam's own `build(provider_name: feature.pin, ...)` is a BARE call inside
-  # factory.rb and does not match door 1's pattern, so nothing in app/ or lib/ may
-  # name Factory.build any more. A new pin has to argue for itself in the registry,
-  # in public, next to its pin_reason.
+  # No feature may select a provider directly.
   pinned_call_sites = {}.freeze
 
   # Door 2 readers. Allowlisted are the paths where NO organisation data flows:
@@ -153,7 +146,11 @@ RSpec.describe 'LLM chat provider pin guard' do
     end
   end
 
-  describe 'door 1 — Factory.build (seam used, provider overridden)' do
+  describe 'door 1 — Factory.build' do
+    it 'keeps the explicit provider constructor out of the public interface' do
+      expect(Lalabase::Llm::Factory).not_to respond_to(:build)
+    end
+
     it 'is opened only in the allowlisted files' do
       offenders = offenders_for.call(pin_call, pinned_call_sites)
 
@@ -161,22 +158,14 @@ RSpec.describe 'LLM chat provider pin guard' do
         Chat provider pinned outside the allowlist:
         #{offenders.join("\n")}
 
-        Factory.build(provider_name: ...) overrides the organisation's provider choice —
-        the choice that decides which jurisdiction sees the data. Use
-        Lalabase::Llm::Factory.for_chat(organisation) instead.
-
-        If the path genuinely CANNOT follow the org (a provider-specific model dialect,
-        as with :customer_description), the pin does NOT belong here any more: declare it
-        in Lalabase::Llm::FeatureRegistry (pin: + pin_reason:) and route through
-        Factory.for_feature(key, org). That way the gate reads the same row, so orgs
-        routing elsewhere see an honest "unavailable" instead of having their data sent
-        to the pinned provider anyway — the refusal cannot be forgotten because it is
-        not a second edit.
+        Factory.build(provider_name: ...) overrides the organisation's provider choice.
+        Use Lalabase::Llm::Factory.for_feature(key, organisation) so the gate and
+        the request use the same lane and tier.
       MSG
     end
 
-    it 'each allowlisted file still exists and still pins (must not go stale)' do
-      expect(still_matching.call(pin_call, pinned_call_sites)).to match_array(pinned_call_sites.keys)
+    it 'keeps the explicit provider selection allowlist empty' do
+      expect(pinned_call_sites).to be_empty
     end
   end
 
@@ -236,8 +225,9 @@ RSpec.describe 'LLM chat provider pin guard' do
       expect("Lalabase::Llm::Factory\n        .build(provider_name: PROVIDER_NAME, organisation: org)").to match(pin_call)
     end
 
-    it 'match the safe-navigation form (door 1)' do
+    it 'match the safe-navigation and double-colon forms (door 1)' do
       expect('Llm::Factory&.build(provider_name: name, organisation: org)').to match(pin_call)
+      expect('Llm::Factory::build(provider_name: name, organisation: org)').to match(pin_call)
     end
 
     it 'ignore unrelated builders whose class name ends in Factory (door 1)' do

@@ -577,20 +577,21 @@ en:
             # Same ladder, two readings: on another card it describes the
             # package, on the selected one it is the switcher (§7).
             tier_switch_heading: Performance tier
-            tier_provider_missing: Provider not configured yet
-            tier_unavailable: Credentials disabled, not selectable right now
+            tier_provider_missing: "No usable access with a model"
+            tier_unavailable: "Tier unavailable. Check its access and model."
             # P4c (E5): a DIFFERENT reason from tier_unavailable, hence its own text.
             # The tier is not broken — its chat works and the org is running on one of
             # them — the package is simply no longer offered. Recycling "credentials
             # disabled" here would send the customer to the credentials instead of to
             # the package.
             tier_withdrawn: Package no longer offered, tier cannot be changed
-            tier_utility_hint: Helper tasks (participant detection, ticket and document summaries, ticket suggestions and the indexing of connected repositories) always run on "%{tier}" regardless. This does not change the jurisdiction.
+            tier_utility_hint: "Helper tasks such as summaries, draft translations and ticket suggestions use “%{tier}”. This leaves the jurisdiction unchanged."
+            selection_tier: "You are selecting the “%{tier}” tier with model %{model} at %{recipient}."
             # The same statement with the sign flipped: helper tasks still run on
             # this tier, it just cannot serve right now. Without its own copy the
             # hint above promises five features that are all down — precisely when
             # the customer picked a DIFFERENT tier and their chat keeps working.
-            tier_utility_unavailable: Helper tasks (participant detection, ticket and document summaries, ticket suggestions and the indexing of connected repositories) always run on "%{tier}". That tier's credentials are currently disabled, so these features are unavailable, even though you selected a different tier. Please contact your system administrator.
+            tier_utility_unavailable: "Helper tasks such as summaries and translations need working access and a model on the “%{tier}” tier. Contact the operator."
             provider_note_summary: What the provider contractually does with the data
             selected_badge: Selected
             select_button: Choose this package
@@ -603,7 +604,7 @@ en:
             # The second refusal door of the same card (P3): the tier a fresh
             # selection would land on has no usable credentials. Its own copy, because
             # it is about neither the jurisdiction nor the search index.
-            selection_blocked: "This package cannot be selected right now: the credentials of its default tier are disabled. Please contact your system administrator."
+            selection_blocked: "The initial tier of this package needs working access and a model. Contact the operator."
             selection_blocked_button: Not selectable right now
           empty:
             title: No package meets both criteria
@@ -631,7 +632,9 @@ en:
             # that needs explaining most. `not_ready_hint` is added on top when this way
             # is IN FORCE and still has nothing behind it.
             not_configured: No credentials stored yet.
-            not_ready_hint: Without stored credentials the AI functions cannot work. Set the access up or pick a system package.
+            not_ready_hint: "Chat requires your own access with a model or a package."
+            after_without_chat: "If you deselect the package, chat will be unavailable until you set up your own access with a model or select another package."
+            after_with_chat: "If you deselect the package, chat will use your own access at %{recipient}."
           # KI-Pakete P4b (doc/ki_pakete_p4_plan.md §4): the consequence dialog in
           # front of a switch that moves the search index. A page of its own rather
           # than a modal — reasoning at the top of confirm_package.html.erb.

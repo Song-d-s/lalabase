@@ -2,15 +2,11 @@
 
 require 'rails_helper'
 
-RSpec.describe BulkCustomerDescriptionGenerator, type: :service do
-  # The factory default is ai_enabled: true and NO credential — which since R3 is a
-  # refusal in its own right (:no_credential), so every example that is not about the
-  # gate needs an org that can actually use the feature. BYOK on the pinned provider
-  # is the cheapest such org: terminal in has_valid_ai_configuration?, so it depends
-  # on no system credential and on nothing Rails.cache remembers.
+RSpec.describe BulkCustomerDescriptionGenerator, :ci_guard, type: :service do
+  # Own access keeps the default examples independent of cached system credentials.
   let(:organisation) do
     create(:organisation, ai_enabled: true, ai_provider: ::AiCredential::PROVIDER_OPENAI,
-                          ai_access_token: 'sk-org-own-1234567890abcdef')
+                          ai_access_token: 'sk-org-own-1234567890abcdef', preferred_chat_model: 'invoice-text')
   end
   let(:user) { create(:user) }
   let(:project) { create(:project, organisation: organisation) }
@@ -23,7 +19,6 @@ RSpec.describe BulkCustomerDescriptionGenerator, type: :service do
     Prosopite.resume
   end
 
-  # Stub CustomerDescriptionGenerator to avoid real OpenAI calls
   def stub_description_generator(return_value: 'Generated description')
     generator_double = instance_double(CustomerDescriptionGenerator, generate: return_value)
     allow(CustomerDescriptionGenerator).to receive(:new).and_return(generator_double)
@@ -50,6 +45,7 @@ RSpec.describe BulkCustomerDescriptionGenerator, type: :service do
       before { organisation.update!(ai_enabled: false) }
 
       it 'refuses the whole batch with a single localized error and no per-session work' do
+        create_session
         expect(CustomerDescriptionGenerator).not_to receive(:new)
 
         result = described_class.new(group).generate_all
@@ -59,60 +55,33 @@ RSpec.describe BulkCustomerDescriptionGenerator, type: :service do
       end
     end
 
-    # Twin of the actor's feature gate (R3). Its reason for existing is the ASYNC
-    # path: between enqueue and execution the org can switch its chat provider or
-    # lose its credential, and retry_on replays a job that was legal when it was
-    # queued. Without this, an org that moved to Mistral yesterday would still have
-    # its time entries sent to OpenAI by the job it queued before the switch.
-    context 'when the org routes to another chat provider (feature gate, async-path twin)' do
-      before do
-        organisation.update!(ai_enabled: true, ai_provider: 'openai_compatible',
-                             ai_access_token: 'sk-own-token-1234567890abcdef',
-                             ai_api_base: 'https://api.mistral.ai/v1',
-                             preferred_chat_model: 'mistral-small-latest')
+    # The job loads the group anew. A provider change after enqueue can leave the feature usable.
+    context 'when the organisation changes its chat configuration before the job runs' do
+      it 'still processes the batch after switching to a usable chat endpoint' do
+        session = create_session
+        expect(organisation.ai_available_for?(:customer_description)).to be_available
+        organisation.update!(ai_provider: 'openai_compatible', ai_access_token: 'sk-own-token-1234567890abcdef',
+                             ai_api_base: 'https://api.mistral.ai/v1', preferred_chat_model: 'mistral-small-latest')
+        stub_description_generator
+
+        result = described_class.new(TimeSessionGroup.find(group.id)).generate_all
+
+        expect(result).to eq(success: 1, failed: 0, skipped: 0, errors: [])
+        expect(session.reload.customer_description).to eq('Generated description')
       end
 
-      it 'refuses the whole batch with the localized hint and no LLM call' do
+      it 'refuses the whole batch once if the configured chat credential has been lost' do
         create_session
-        expect(CustomerDescriptionGenerator).not_to receive(:new)
-
-        result = described_class.new(group).generate_all
-
-        expect(result[:errors]).to eq([
-                                        I18n.t('shared.ai.unavailable.pinned_elsewhere',
-                                               provider: AiCredential.provider_display_names.fetch('openai', 'openai'),
-                                               current: AiCredential.provider_display_names.fetch(
-                                                 'openai_compatible', 'openai_compatible'
-                                               ))
-                                      ])
-        expect(result[:success]).to eq(0)
-      end
-    end
-
-    # NEW IN R3: the same gate now also catches an org that routes to the pin but
-    # cannot use it. Before, this batch ran and every session came back as a
-    # SEPARATE rescued failure — the MissingCredentialError is swallowed inside
-    # CustomerDescriptionGenerator, so the user saw "0 erstellt" plus N generic
-    # "leeres Ergebnis" lines and no hint of what was actually wrong.
-    context 'when the org routes to the pin but has no usable credential' do
-      before do
+        create_session
+        expect(organisation.ai_available_for?(:customer_description)).to be_available
         allow(AiCredential).to receive(:active_for_provider).and_return(nil)
-        organisation.update!(ai_enabled: true, ai_provider: 'openai', ai_access_token: nil)
-      end
-
-      it 'refuses the whole batch once, naming the provider — not once per session' do
-        create_session
-        create_session
+        organisation.update!(ai_access_token: nil)
         expect(CustomerDescriptionGenerator).not_to receive(:new)
 
-        result = described_class.new(group).generate_all
+        result = described_class.new(TimeSessionGroup.find(group.id)).generate_all
 
-        expect(result[:errors]).to eq([
-                                        I18n.t('shared.ai.unavailable.no_credential',
-                                               provider: AiCredential.provider_display_names.fetch('openai', 'openai'))
-                                      ])
-        expect(result[:failed]).to eq(0)
-        expect(result[:success]).to eq(0)
+        hint = I18n.t('shared.ai.unavailable.no_chat_access')
+        expect(result).to eq(success: 0, failed: 0, skipped: 0, errors: [hint])
       end
     end
 
@@ -248,7 +217,7 @@ RSpec.describe BulkCustomerDescriptionGenerator, type: :service do
           call_count += 1
           if ts.id == session_fail.id
             generator = instance_double(CustomerDescriptionGenerator)
-            allow(generator).to receive(:generate).and_raise(StandardError, 'OpenAI timeout')
+            allow(generator).to receive(:generate).and_raise(StandardError, 'Provider timeout')
             generator
           else
             instance_double(CustomerDescriptionGenerator, generate: 'OK')
@@ -259,7 +228,7 @@ RSpec.describe BulkCustomerDescriptionGenerator, type: :service do
 
         expect(result[:success]).to eq(1)
         expect(result[:failed]).to eq(1)
-        expect(result[:errors].first).to include('OpenAI timeout')
+        expect(result[:errors].first).to include('Provider timeout')
         expect(session_ok.reload.customer_description).to eq('OK')
         expect(session_fail.reload.customer_description).to be_nil
       end

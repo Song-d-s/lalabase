@@ -356,7 +356,6 @@ en:
     organisations:
       ai_routing:
         broken_hint: This credential cannot serve chat (disabled, wrong purpose or no endpoint) — every call fails.
-        model_default: Provider default model
       index:
         no_organisations: No organisations available
         data_import_off: "Off"
@@ -2465,10 +2464,17 @@ en:
       # an availability reason at all — it has its own UI (quota.* below), otherwise
       # the button would vanish instead of showing the banner.
       unavailable:
+        missing_model: "Choose a chat model before using this feature."
+        missing_tier: "The selected tier is unavailable. Choose an available tier."
+        missing_utility_tier: "This task requires the “Fast & affordable” tier. Please check the package."
+        missing_provider: "Choose the provider and confirm its key."
+        unsuitable_access: "This access cannot serve chat. Check the package or your own configuration."
+        own_vertex: "Vertex requires a project and region. Choose a package configured for Vertex."
+        access_changed: "AI access has changed. Start the request again."
+        no_chat_access: "This organisation has chosen neither an AI package nor its own access. An administrator can set this up in the AI settings."
         no_credential: "No usable access is configured for %{provider}. An administrator can add it in the AI settings."
         provider_incapable: "%{provider} cannot serve this feature — semantic search and indexing need a provider that supports embeddings."
-        pinned_elsewhere: "This feature is technically bound to %{provider} and is therefore unavailable — this organisation uses %{current} as its AI provider."
-        unsupported_provider: "The configured provider %{provider} is no longer supported. Please pick a current provider in the AI settings."
+        unsupported_provider: "The configured provider is no longer supported. Choose a supported provider in the AI settings."
         speech_not_set_up: "No speech recognition is set up on this instance. Its operator can do that; with the organisation's own key at OpenAI or Mistral it works without them."
         own_key_without_speech: "This organisation uses its own key for AI (%{provider}). That provider has no speech recognition that writes along live; OpenAI and Mistral do."
         speech_outside_package: "This organisation's AI package promises where its data goes. The speech recognition of this instance does not keep that promise, so it stays off."

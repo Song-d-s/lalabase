@@ -15,7 +15,7 @@ RSpec.describe Neo::Repository::ConnectComponent, type: :component do
   # chat token the embedding lane refuses and the index UI vanishes from every example.
   let(:organisation) do
     create(:organisation, code_indexing_enabled: true,
-                          ai_provider: 'openai', ai_access_token: 'sk-test-1234567890abcdef',
+                          ai_provider: 'openai', preferred_chat_model: 'gpt-test', ai_access_token: 'sk-test-1234567890abcdef',
                           embedding_access_token: 'sk-test-1234567890abcdef')
   end
   let(:project)      { create(:project, organisation: organisation) }
@@ -217,7 +217,7 @@ RSpec.describe Neo::Repository::ConnectComponent, type: :component do
       allow(Lalabase::Llm::FeatureRegistry).to receive(:resolve)
         .with(feature_key, anything)
         .and_return(Lalabase::Llm::FeatureRegistry::Availability.new(
-                      available: false, reason: reason, required_provider: 'openai', lane: :embedding
+                      available: false, reason: reason, provider_name: 'openai', lane: :embedding
                     ))
     end
 

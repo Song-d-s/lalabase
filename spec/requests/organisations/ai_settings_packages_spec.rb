@@ -124,6 +124,12 @@ RSpec.describe 'Organisations::AiSettings package catalogue (§7/§7.1)', type: 
 
       expect(response.body).to include(select_package_organisation_ai_settings_path(organisation))
       expect(response.body).to include(package.id)
+      card = Nokogiri::HTML(response.body).at_css("[data-package-card='#{package.id}']")
+      expect(card.at_css('form input[name="ai_package_tier_key"]')['value']).to eq('fast')
+      tier = package.tier_for('fast')
+      expect(card.text.squish).to include(I18n.t('views.organisations.ai_settings.packages.card.selection_tier',
+                                                 tier: tier.label, model: tier.effective_chat_model,
+                                                 recipient: 'OpenAI (GPT)'))
       expect(response.body).to include(rendered(I18n.t('views.organisations.ai_settings.packages.card.select_button')))
     end
   end
@@ -371,7 +377,7 @@ RSpec.describe 'Organisations::AiSettings package catalogue (§7/§7.1)', type: 
     # not "Eigene Konfiguration is in force", it is only "no package" — see the Z3 example
     # below for what the line says when nothing is behind it.
     it 'says "Eigene Konfiguration" while no package is selected but own credentials are' do
-      organisation.update!(ai_package: nil, ai_provider: nil, ai_access_token: 'sk-live-key')
+      organisation.update!(ai_package: nil, ai_provider: 'anthropic', ai_access_token: 'own-test', preferred_chat_model: 'chosen-model')
 
       get organisation_ai_settings_path(organisation)
 
@@ -444,7 +450,7 @@ RSpec.describe 'Organisations::AiSettings package catalogue (§7/§7.1)', type: 
     end
 
     it 'is marked as the current choice — and offers no redundant button — while it is set up and in force' do
-      organisation.update!(ai_package: nil, ai_provider: nil, ai_access_token: 'sk-live-key')
+      organisation.update!(ai_package: nil, ai_provider: 'anthropic', ai_access_token: 'own-test', preferred_chat_model: 'chosen-model')
 
       get organisation_ai_settings_path(organisation, package_mode: 'custom')
 
@@ -532,7 +538,7 @@ RSpec.describe 'Organisations::AiSettings package catalogue (§7/§7.1)', type: 
       end
 
       it 'opens the custom way for an organisation running its own credentials' do
-        organisation.update!(ai_package: nil, ai_provider: 'openai', ai_access_token: 'sk-live-key')
+        organisation.update!(ai_package: nil, ai_provider: 'anthropic', ai_access_token: 'own-test', preferred_chat_model: 'chosen-model')
 
         get organisation_ai_settings_path(organisation)
 
@@ -570,7 +576,7 @@ RSpec.describe 'Organisations::AiSettings package catalogue (§7/§7.1)', type: 
     end
 
     it 'chips the custom tile once own credentials are stored' do
-      organisation.update!(ai_package: nil, ai_provider: nil, ai_access_token: 'sk-live-key')
+      organisation.update!(ai_package: nil, ai_provider: 'anthropic', ai_access_token: 'own-test', preferred_chat_model: 'chosen-model')
 
       get organisation_ai_settings_path(organisation)
 
@@ -653,22 +659,24 @@ RSpec.describe 'Organisations::AiSettings package catalogue (§7/§7.1)', type: 
       )
     end
 
-    # The hint NAMES a rung, so it has to name the one the request actually uses.
-    # On a package without a 'fast' row that is the lowest rung it does have —
-    # and the sentence asks AiPackage#utility_tier for it, the same call the
-    # routing makes. A hard-coded "Schnell & günstig" would be a promise this
-    # package cannot keep.
-    it 'names the rung that really serves helper tasks when the package has no fast row' do
+    it 'explains the missing fast tier without naming thorough for helper tasks' do
       package.tiers.find_by(key: 'fast').destroy!
       organisation.update!(ai_package: package, ai_package_tier_key: 'thorough')
 
       get organisation_ai_settings_path(organisation)
 
-      expect(response.body).to include(
+      expect(response.body).to include(rendered(I18n.t('shared.ai.unavailable.missing_utility_tier')))
+      expect(response.body).not_to include(
         rendered(I18n.t('views.organisations.ai_settings.packages.card.tier_utility_hint',
                         tier: AiPackageTier.default_label('thorough')))
       )
-      expect(response.body).not_to include(rendered(AiPackageTier.default_label('fast')))
+    end
+
+    it 'marks no tier as selected when the stored choice is missing' do
+      organisation.update!(ai_package: package, ai_package_tier_key: nil)
+      get organisation_ai_settings_path(organisation)
+      expect(response.body).not_to include('data-tier-active="true"')
+      expect(response.body).to include(rendered(I18n.t('shared.ai.unavailable.missing_tier')))
     end
 
     # Both contexts below need to break ONE rung, so they cannot use
@@ -865,15 +873,12 @@ RSpec.describe 'Organisations::AiSettings package catalogue (§7/§7.1)', type: 
       )
     end
 
-    # The card must judge the SAME row the Actor resolves for a blank tier_key —
-    # asserted end to end rather than by reading both implementations: the card
-    # withholds the button, and the very same POST hits the matching refusal.
-    it 'agrees with the Actor about which rung a blank request means' do
+    it 'agrees with the Actor on the displayed initial tier' do
       package
       chat_credential.update_columns(enabled: false)
 
       result = Actors::SelectAiPackage.call(organisation: organisation, current_user: admin,
-                                            params: { ai_package_id: package.id })
+                                            params: { ai_package_id: package.id, ai_package_tier_key: 'fast' })
 
       expect(result.code).to eq(:tier_credential_unusable)
       expect(package.reload).to be_selection_tier_unusable
@@ -891,17 +896,10 @@ RSpec.describe 'Organisations::AiSettings package catalogue (§7/§7.1)', type: 
       expect(response.body).not_to include(%(value="#{package.id}"))
       expect(
         Actors::SelectAiPackage.call(organisation: organisation, current_user: admin,
-                                     params: { ai_package_id: package.id }).code
+                                     params: { ai_package_id: package.id, ai_package_tier_key: 'fast' }).code
       ).to eq(:tier_credential_unusable)
     end
 
-    # THE case that tells #default_selection_tier and #utility_tier apart, and the
-    # reason they are two methods rather than one. A package with no fast rung is
-    # still perfectly usable for HELPER paths (utility_tier degrades to the lowest
-    # rung it finds) but cannot be SELECTED with a blank tier_key — the Actor
-    # answers :tier_not_offered. A card asking the utility question here would
-    # offer a button that the Actor refuses.
-    #
     # Drift, not a state the form can produce: the ladder validation keeps a
     # published package complete, so the rung is removed after the fact.
     it 'withholds the button when the default rung is missing entirely' do
@@ -916,11 +914,9 @@ RSpec.describe 'Organisations::AiSettings package catalogue (§7/§7.1)', type: 
       expect(response.body).not_to include(%(value="#{package.id}"))
 
       result = Actors::SelectAiPackage.call(organisation: organisation, current_user: admin,
-                                            params: { ai_package_id: package.id })
+                                            params: { ai_package_id: package.id, ai_package_tier_key: 'fast' })
       expect(result.code).to eq(:tier_not_offered)
-      # …while the helper paths still have a rung to run on, which is exactly the
-      # difference between the two questions.
-      expect(package.utility_tier.key).to eq('thorough')
+      expect(package.utility_tier).to be_nil
     end
   end
 

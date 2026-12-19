@@ -234,10 +234,7 @@ RSpec.describe 'Organisations::TimeSessionGroups', :ci_guard, type: :request do
     end
 
     it 'displays customer description header and export buttons' do
-      # Generation buttons are AI surfaces: since the GDPR opt-in (audit
-      # 2026-07-03) they render only for orgs with ai_available? — opt-in
-      # (factory default) plus a usable OpenAI configuration, provided here.
-      organisation.update!(ai_provider: 'openai', ai_access_token: 'sk-test-1234567890abcdef')
+      organisation.update!(ai_provider: 'openai', ai_access_token: 'sk-test-1234567890abcdef', preferred_chat_model: 'invoice-text')
 
       get customer_export_organisation_time_session_group_path(organisation, time_session_group)
 
@@ -248,7 +245,7 @@ RSpec.describe 'Organisations::TimeSessionGroups', :ci_guard, type: :request do
 
     it 'hides the generation buttons without the AI opt-in — Excel export stays' do
       organisation.update!(ai_enabled: false,
-                           ai_provider: 'openai', ai_access_token: 'sk-test-1234567890abcdef')
+                           ai_provider: 'openai', ai_access_token: 'sk-test-1234567890abcdef', preferred_chat_model: 'invoice-text')
 
       get customer_export_organisation_time_session_group_path(organisation, time_session_group)
 
@@ -256,70 +253,56 @@ RSpec.describe 'Organisations::TimeSessionGroups', :ci_guard, type: :request do
       expect(response.body).to include('Excel-Export') # non-AI action unaffected
     end
 
-    # R3 (doc/ai_feature_registry_plan.md): :customer_description is the ONE
-    # technically justified pin — gpt-6-luna is a reasoning model, reasoning_effort
-    # travels via provider_options and OpenAiProvider switches to the
-    # max_completion_tokens dialect for it. The feature is switched OFF for orgs
-    # routing elsewhere and SAYS SO, rather than silently sending their time entries
-    # to OpenAI.
-    #
-    # The button is now rendered DISABLED rather than omitted (R3 behaviour change):
-    # the action stays where the user looks for it and the sentence beside it answers
-    # "why can I not click this?". The discriminator is therefore the POST path, not
-    # the label — a disabled ButtonComponent renders no href and no form.
+    # The label is also present on a disabled button. Only an enabled action offers the POST path.
     def generate_action_offered?
       response.body.include?(
         generate_customer_descriptions_organisation_time_session_group_path(organisation, time_session_group)
       )
     end
 
-    it 'disables the generation button AND explains why, for an org on another chat provider' do
-      # NO stub on active_for_provider here, deliberately: an ACTIVE OpenAI system
-      # credential must exist for this example to test anything. Stubbing it away
-      # would make ai_available?('openai') false too, and the example would pass
-      # against a gate that merely asked "does a credential exist" — it is exactly
-      # the strictness of the pin (the org must ROUTE there) that this is about.
-      create(:ai_credential, :active, provider: 'openai')
+    def configure_chat_endpoint(model: 'mistral-small-latest')
       organisation.update!(ai_enabled: true, ai_provider: 'openai_compatible',
                            ai_access_token: 'sk-mistral-own-token-1234567890',
-                           ai_api_base: 'https://api.mistral.ai/v1',
-                           preferred_chat_model: 'mistral-small-latest')
-      # Usable for chat, and OpenAI would be usable too — the org just doesn't route
-      # there. :chat is the right key for that claim: it is about the org's chat lane
-      # in general, not about the pinned feature whose button is dead.
+                           ai_api_base: 'https://api.mistral.ai/v1', preferred_chat_model: model)
+    end
+
+    it 'offers generation and regeneration on the configured chat endpoint even with a separate OpenAI system key' do
+      create(:ai_credential, :active, provider: 'openai')
+      configure_chat_endpoint
       expect(organisation.ai_available_for?(:chat)).to be_available
-      expect(organisation.ai_available?('openai')).to be(true)
+      expect(organisation.ai_available?('openai')).to be(false)
+      expect(organisation.ai_available?('openai_compatible')).to be(true)
 
       get customer_export_organisation_time_session_group_path(organisation, time_session_group)
 
-      expect(generate_action_offered?).to be(false)
-      expect(response.body).to include('Beschreibungen erstellen') # …but visibly, as a dead button
-      expect(response.body).to include('Excel-Export') # non-AI action unaffected
-      # The hint names BOTH providers — without the second half the admin does not
-      # know what the org is currently on, and a dead button explains nothing.
-      expect(response.body).to include(CGI.escapeHTML(AiCredential.provider_display_names.fetch('openai')))
-      expect(response.body).to include(CGI.escapeHTML(AiCredential.provider_display_names.fetch('openai_compatible')))
+      expect(generate_action_offered?).to be(true)
+      expect(response.body).to include('Beschreibungen erstellen', 'Excel-Export')
+      expect(response.body).to include('regenerate=true')
+      expect(response.body).not_to include('customer-descriptions-unavailable-hint')
     end
 
-    # The button is dead for exactly these orgs, so a direct POST is the ONLY real
-    # way to reach the actor guard — which makes this the only place where the chain
-    # guard → result.errors.first → flash is observable end to end. Without it,
-    # dropping :feature_unavailable from generate_error_message stays green and the
-    # user gets the generic "Fehler beim Erstellen" instead of the explanation.
-    it 'answers a direct POST with the pinned-provider explanation, not the generic error' do
+    it 'accepts a direct POST on the configured chat endpoint and keeps existing descriptions' do
       create(:ai_credential, :active, provider: 'openai')
-      organisation.update!(ai_enabled: true, ai_provider: 'openai_compatible',
-                           ai_access_token: 'sk-mistral-own-token-1234567890',
-                           ai_api_base: 'https://api.mistral.ai/v1',
-                           preferred_chat_model: 'mistral-small-latest')
+      configure_chat_endpoint
+      allow(CustomerDescriptionGenerator).to receive(:new)
+        .and_return(instance_double(CustomerDescriptionGenerator, generate: 'Kundentext'))
 
       post generate_customer_descriptions_organisation_time_session_group_path(organisation, time_session_group)
 
-      expect(flash[:alert]).to eq(
-        I18n.t('shared.ai.unavailable.pinned_elsewhere',
-               provider: AiCredential.provider_display_names.fetch('openai', 'openai'),
-               current: AiCredential.provider_display_names.fetch('openai_compatible', 'openai_compatible'))
-      )
+      expect(flash[:alert]).to be_nil
+      expect(flash[:notice]).to eq(I18n.t('flash.time_session_groups.descriptions_created', count: 1))
+      expect(time_session_without_description.reload.customer_description).to eq('Kundentext')
+      expect(time_session_with_description.reload.customer_description).to eq('Customer-friendly description')
+    end
+
+    it 'explains a refused direct POST when the configured endpoint lacks a model' do
+      create(:ai_credential, :active, provider: 'openai')
+      configure_chat_endpoint(model: nil)
+      expect(CustomerDescriptionGenerator).not_to receive(:new)
+
+      post generate_customer_descriptions_organisation_time_session_group_path(organisation, time_session_group)
+
+      expect(flash[:alert]).to eq(I18n.t('shared.ai.unavailable.missing_model'))
       expect(flash[:alert]).not_to eq(I18n.t('flash.time_session_groups.descriptions_error'))
     end
 
@@ -330,8 +313,8 @@ RSpec.describe 'Organisations::TimeSessionGroups', :ci_guard, type: :request do
     it 'surfaces the bulk refusal reason instead of the generic no-descriptions line' do
       create(:ai_credential, :active, provider: 'openai')
       organisation.update!(ai_enabled: true, ai_provider: 'openai',
-                           ai_access_token: 'sk-org-own-1234567890abcdef')
-      refusal = 'Für OpenAI (GPT) ist kein nutzbarer Zugang hinterlegt.'
+                           ai_access_token: 'sk-org-own-1234567890abcdef', preferred_chat_model: 'invoice-text')
+      refusal = I18n.t('shared.ai.unavailable.no_credential', provider: AiCredential.provider_display_names.fetch('openai'))
       allow_any_instance_of(BulkCustomerDescriptionGenerator).to receive(:generate_all)
         .and_return({ success: 0, failed: 0, skipped: 0, errors: [refusal] })
 
@@ -342,7 +325,7 @@ RSpec.describe 'Organisations::TimeSessionGroups', :ci_guard, type: :request do
     end
 
     # THE key-scoped mutation guard (R2's lesson, sharpened by the #402 review): all
-    # unpinned chat rows answer alike today, so a WRONG feature key at a call site is
+    # regular chat rows answer alike today, so a WRONG feature key at a call site is
     # invisible in production — and a blanket stub on ai_available_for? is invisible
     # in the spec too, because it answers for every key. Both stubs below carry
     # `with(...)`: the view must read :customer_description and nothing else.
@@ -351,11 +334,11 @@ RSpec.describe 'Organisations::TimeSessionGroups', :ci_guard, type: :request do
       # Without it the factory default (opted in, no credential) answers :no_credential
       # for every key and the "neighbouring key" example would pass for the wrong reason.
       organisation.update!(ai_enabled: true, ai_provider: 'openai',
-                           ai_access_token: 'sk-org-own-1234567890abcdef')
+                           ai_access_token: 'sk-org-own-1234567890abcdef', preferred_chat_model: 'invoice-text')
       allow_any_instance_of(Organisation).to receive(:ai_available_for?).and_call_original
       allow_any_instance_of(Organisation).to receive(:ai_available_for?).with(key).and_return(
         Lalabase::Llm::FeatureRegistry::Availability.new(available: available, reason: reason,
-                                                         required_provider: 'openai')
+                                                         provider_name: 'openai')
       )
     end
 
@@ -368,7 +351,7 @@ RSpec.describe 'Organisations::TimeSessionGroups', :ci_guard, type: :request do
     end
 
     it 'reads :customer_description — refusing a NEIGHBOURING key changes nothing' do
-      stub_feature(:chat, false, reason: :pinned_elsewhere)
+      stub_feature(:chat, false, reason: :no_credential)
 
       get customer_export_organisation_time_session_group_path(organisation, time_session_group)
 
@@ -376,16 +359,13 @@ RSpec.describe 'Organisations::TimeSessionGroups', :ci_guard, type: :request do
     end
 
     it 'kills the button when :customer_description alone is refused' do
-      stub_feature(:customer_description, false, reason: :pinned_elsewhere)
+      stub_feature(:customer_description, false, reason: :no_credential)
 
       get customer_export_organisation_time_session_group_path(organisation, time_session_group)
 
       expect(generate_action_offered?).to be(false)
-      expect(response.body).to include(CGI.escapeHTML(I18n.t(
-                                                        'shared.ai.unavailable.pinned_elsewhere',
-                                                        provider: AiCredential.provider_display_names.fetch('openai'),
-                                                        current: AiCredential.provider_display_names.fetch('openai')
-                                                      )))
+      hint = I18n.t('shared.ai.unavailable.no_credential', provider: AiCredential.provider_display_names.fetch('openai'))
+      expect(response.body).to include(CGI.escapeHTML(hint))
     end
 
     # "No POST path in the body" is necessary but NOT sufficient for this branch, and
@@ -395,7 +375,7 @@ RSpec.describe 'Organisations::TimeSessionGroups', :ci_guard, type: :request do
     # "feature lies" failure mode E1 decided against, one keyword away — so the dead
     # button is asserted as dead, not merely as unwired.
     it 'renders the refusal as a genuinely dead button, not a live-looking one' do
-      stub_feature(:customer_description, false, reason: :pinned_elsewhere)
+      stub_feature(:customer_description, false, reason: :no_credential)
 
       get customer_export_organisation_time_session_group_path(organisation, time_session_group)
 
@@ -410,11 +390,6 @@ RSpec.describe 'Organisations::TimeSessionGroups', :ci_guard, type: :request do
       expect(button.ancestors('form')).to be_empty
     end
 
-    # R3-B1 (adversarial review): :no_credential gets the SAME disabled-button
-    # treatment as :pinned_elsewhere — unavailable_hint carries a correct,
-    # actionable sentence for it, so silence would leave an admin with an
-    # expired key staring at nothing exactly where they look. Only :ai_disabled
-    # stays silent here (flat R4 rollout).
     it 'shows the disabled button WITH the no-credential hint' do
       stub_feature(:customer_description, false, reason: :no_credential)
 
@@ -429,27 +404,30 @@ RSpec.describe 'Organisations::TimeSessionGroups', :ci_guard, type: :request do
       expect(button['aria-describedby']).to eq('customer-descriptions-unavailable-hint')
       hint = doc.at_css('#customer-descriptions-unavailable-hint')
       expect(hint.text).to include(
-        I18n.t('shared.ai.unavailable.no_credential',
-               provider: AiCredential.provider_display_names.fetch('openai'),
-               current: AiCredential.provider_display_names.fetch('openai'))
+        I18n.t('shared.ai.unavailable.no_credential', provider: AiCredential.provider_display_names.fetch('openai'))
       )
     end
 
-    # The no-credential copy must name the PINNED provider, not the pinning story —
-    # an org that already routes to openai and merely lacks a key gets the honest
-    # "no usable access for OpenAI" sentence, never the pinned_elsewhere text.
-    it 'explains a missing credential without the pinning story when the org is on the pinned provider' do
+    it 'names no provider when nothing was chosen for chat' do
       allow(AiCredential).to receive(:active_for_provider).and_return(nil)
       organisation.update!(ai_enabled: true, ai_provider: 'openai', ai_access_token: nil)
 
       get customer_export_organisation_time_session_group_path(organisation, time_session_group)
 
-      expect(response.body).to include(
-        CGI.escapeHTML(I18n.t('shared.ai.unavailable.no_credential',
-                              provider: AiCredential.provider_display_names.fetch('openai'),
-                              current: AiCredential.provider_display_names.fetch('openai')))
-      )
+      hint = I18n.t('shared.ai.unavailable.no_chat_access')
+      expect(response.body).to include(CGI.escapeHTML(hint))
       expect(response.body).not_to include(CGI.escapeHTML(AiCredential.provider_display_names.fetch('openai_compatible')))
+    end
+
+    it 'explains an unsupported legacy chat provider without offering the POST action' do
+      organisation.update_columns(ai_provider: 'cohere', ai_enabled: true)
+
+      get customer_export_organisation_time_session_group_path(organisation, time_session_group)
+
+      expect(generate_action_offered?).to be(false)
+      expect(response.body).to include(CGI.escapeHTML(I18n.t('shared.ai.unavailable.unsupported_provider')))
+      expect(response.body).not_to include('cohere')
+      expect(response.body).to include('Excel-Export')
     end
 
     it 'displays time sessions with and without customer descriptions' do
@@ -812,14 +790,10 @@ RSpec.describe 'Organisations::TimeSessionGroups', :ci_guard, type: :request do
       ActsAsTenant.with_tenant(organisation) { create(:project, organisation: organisation) }
     end
 
-    # Since R3 the actor refuses an org that cannot use :customer_description at all,
-    # and the factory default (opted in, no credential) is such an org. These examples
-    # are about the billed guard and the sync/async threshold, so they need an org
-    # that gets PAST the gate. BYOK on the pinned provider is terminal in
-    # has_valid_ai_configuration? and therefore independent of any system credential.
+    # Give the actor usable chat access so the billing and threshold checks are reachable.
     before do
       organisation.update!(ai_enabled: true, ai_provider: ::AiCredential::PROVIDER_OPENAI,
-                           ai_access_token: 'sk-org-own-1234567890abcdef')
+                           ai_access_token: 'sk-org-own-1234567890abcdef', preferred_chat_model: 'invoice-text')
     end
 
     describe 'billed-generate guard (R3, plan §9.8-5)' do
@@ -1061,7 +1035,7 @@ RSpec.describe 'Organisations::TimeSessionGroups', :ci_guard, type: :request do
 
       it 'returns to the billing page, not to the list they may not open, after generating' do
         organisation.update!(ai_enabled: true, ai_provider: ::AiCredential::PROVIDER_OPENAI,
-                             ai_access_token: 'sk-org-own-1234567890abcdef')
+                             ai_access_token: 'sk-org-own-1234567890abcdef', preferred_chat_model: 'invoice-text')
         allow(CustomerDescriptionGenerator).to receive(:new)
           .and_return(instance_double(CustomerDescriptionGenerator, generate: 'Kundentext'))
 

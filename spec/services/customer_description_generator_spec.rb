@@ -139,113 +139,235 @@ RSpec.describe CustomerDescriptionGenerator, type: :service do
     end
   end
 
-  # R3: the AI path routes through Lalabase::Llm::Factory.for_feature — by FEATURE
-  # KEY, not by a provider literal. gpt-6-luna is a reasoning model: the provider maps
-  # max_tokens → max_completion_tokens and drops temperature; reasoning_effort rides
-  # along in provider_options. That dialect is why the registry row is pinned, and the
-  # pin is now the only thing this service knows about the provider.
-  describe '#generate (AI path, R3)' do
-    # The generator queries tenanted posts (build_context) before ever calling the
-    # model, so it needs a tenant set — as it does in production. The around block's
-    # tenant is cleared by the suite's global reset before each example.
-    before { ActsAsTenant.current_tenant = organisation }
+  describe '#generate', :ci_guard, :aggregate_failures do
+    subject(:generate) { described_class.new(time_session).generate }
 
-    let(:provider) { instance_double(Lalabase::Llm::OpenAiProvider, billing_credential: nil, provider_name: 'openai') }
-    let(:chat_result) do
-      { content: 'Wir haben den Login-Fehler behoben.', model_used: 'gpt-6-luna',
-        token_usage: { input_tokens: 30, output_tokens: 12, total_tokens: 42 } }
+    let(:requests) { [] }
+    let(:answer) { 'Wir haben den Login-Fehler behoben.' }
+    let(:status) { 200 }
+    let(:reply) do
+      { choices: [{ message: { content: answer }, finish_reason: 'stop' }],
+        usage: { prompt_tokens: 30, completion_tokens: 12, total_tokens: 42 } }
     end
 
-    it 'returns nil without touching the seam when AI is disabled (GDPR gate)' do
+    # Intercept below the SDKs. Keep URL construction, serialisation, response
+    # parsing, the factory, quota and billing real. No socket may open on a bad route.
+    before do
+      ActsAsTenant.current_tenant = organisation
+      organisation.update!(ai_provider: 'openai', ai_access_token: 'sk-test-1234567890abcdef', preferred_chat_model: 'gpt-4.1-mini')
+      next if RSpec.current_example.metadata[:chat_wire]
+
+      # Some clients read the response inside a different fiber.
+      captured = requests
+      payload = reply
+      code = status
+      allow_any_instance_of(Net::HTTP).to receive(:connect)
+      allow_any_instance_of(Net::HTTP).to receive(:transport_request) do |http, request, &block|
+        body = JSON.parse(request.body || request.body_stream.read)
+        captured << [request.method, http.address, request.path, body]
+        response_for(code, payload, &block)
+      end
+    end
+
+    def response_for(code, payload)
+      raise payload if payload.is_a?(Exception)
+
+      json = JSON.generate(payload)
+      wire = "HTTP/1.1 #{code} Response\r\nContent-Type: application/json\r\nContent-Length: #{json.bytesize}\r\n\r\n#{json}"
+      socket = Net::BufferedIO.new(StringIO.new(wire))
+      response = Net::HTTPResponse.read_new(socket)
+      response.reading_body(socket, true) { yield response }
+      response
+    end
+
+    def routes
+      requests.map { |method, host, path, body| [method, host, path, body['model']] }
+    end
+
+    def use_anthropic
+      organisation.update!(ai_provider: 'anthropic', ai_access_token: "sk-ant-#{'a' * 95}", preferred_chat_model: 'claude-org')
+      create(:ai_credential, :active, provider: 'openai')
+    end
+
+    it 'makes no request and records no usage when AI is disabled' do
       organisation.update!(ai_enabled: false)
       expect(Lalabase::Llm::Factory).not_to receive(:for_feature)
-      expect(described_class.new(time_session).generate).to be_nil
+      expect(generate).to be_nil
+      expect(requests).to be_empty
+      expect(AiUsage.count).to eq(0)
     end
 
-    it 'generates a description via the provider and records one AiUsage row' do
-      allow(Lalabase::Llm::Factory).to receive(:for_feature).and_return(provider)
-      allow(provider).to receive(:chat).and_return(chat_result)
-
-      result = nil
-      expect { result = described_class.new(time_session).generate }.to change(AiUsage, :count).by(1)
-      expect(result).to include('Login-Fehler behoben')
+    def exhaust_package_quota
+      package = create(:ai_package, :with_tiers, active: true)
+      organisation.update!(ai_package: package, ai_package_tier_key: 'thorough', ai_quota_credits_override: 10, ai_quota_buffer_override: 5)
+      AiUsage.create!(organisation: organisation, provider: 'openai', ai_credential: package.tier_for('thorough').chat_credential,
+                      credits_used: 20, used_at: Time.current)
     end
 
-    # #282: OpenAI shuts gpt-5-nano down on 2026-12-11. gpt-6-luna is its named
-    # replacement and refuses 'minimal'; 'none' is the lowest effort it takes.
-    it 'passes gpt-6-luna with reasoning_effort none through provider_options' do
-      allow(Lalabase::Llm::Factory).to receive(:for_feature).and_return(provider)
-      allow(provider).to receive(:chat).and_return(chat_result)
+    it 'sends nothing when the quota for the selected credential is exhausted' do
+      exhaust_package_quota
 
-      described_class.new(time_session).generate
-
-      expect(provider).to have_received(:chat)
-        .with(hash_including(model: 'gpt-6-luna', provider_options: { reasoning_effort: 'none' }))
+      expect { generate }.not_to change(AiUsage, :count)
+      expect(generate).to be_nil
+      expect(requests).to be_empty
     end
 
-    # The request as it leaves for OpenAI, through the real provider. Measured on
-    # 2026-11-29: gpt-6-luna answers max_tokens, a temperature and the effort
-    # 'minimal' with a 400 each, so any of the three here means no description at all.
-    it 'sends gpt-6-luna the parameters it accepts' do
-      fake_client = instance_double(OpenAI::Client)
-      allow(OpenAI::Client).to receive(:new).and_return(fake_client)
-      allow(fake_client).to receive(:chat).and_return(
-        'choices' => [{ 'message' => { 'content' => 'Wir haben den Login-Fehler behoben.' }, 'finish_reason' => 'stop' }],
-        'usage' => { 'prompt_tokens' => 30, 'completion_tokens' => 12, 'total_tokens' => 42 }
-      )
-      allow(Lalabase::Llm::Factory).to receive(:for_feature)
-        .and_return(Lalabase::Llm::OpenAiProvider.new(api_key: 'sk-test'))
+    it 'records the chosen provider and model once for the owning organisation and session' do
+      expect { generate }.to change(AiUsage, :count).by(1)
+      expect(generate).to eq(answer)
+      expect(AiUsage.sole).to have_attributes(organisation: organisation, subject: time_session, tokens_used: 42,
+                                              provider: 'openai', model_used: 'gpt-4.1-mini', ai_credential: nil)
+    end
 
-      expect(described_class.new(time_session).generate).to include('Login-Fehler behoben')
+    it 'sends one request using the chosen model without forcing a reasoning setting' do
+      expect(generate).to eq(answer)
+      expect(routes).to eq([['POST', 'api.openai.com', '/v1/chat/completions', 'gpt-4.1-mini']])
+      expect(requests.sole.last).to include('max_tokens' => 1000)
+      expect(requests.sole.last).not_to have_key('reasoning_effort')
+    end
 
-      expect(fake_client).to have_received(:chat) do |parameters:|
-        expect(parameters).to include(model: 'gpt-6-luna', reasoning_effort: 'none',
-                                      max_completion_tokens: 1000 + Lalabase::Llm::OpenAiProvider::REASONING_RESERVE)
-        expect(parameters).not_to include(:max_tokens, :temperature)
+    it 'leaves the reasoning dialect and the reserve to the adapter when the organisation chooses such a model' do
+      organisation.update!(preferred_chat_model: 'gpt-6-luna')
+      expect(generate).to eq(answer)
+      expect(routes).to eq([['POST', 'api.openai.com', '/v1/chat/completions', 'gpt-6-luna']])
+      expect(requests.sole.last).to include('max_completion_tokens' => 1000 + Lalabase::Llm::OpenAiProvider::REASONING_RESERVE)
+      expect(requests.sole.last.keys).not_to include('max_tokens', 'temperature', 'reasoning_effort')
+    end
+
+    it 'sends the localised system prompt and the session context as the user message' do
+      expect(generate).to eq(answer)
+      messages = requests.sole.last.fetch('messages')
+      expect(messages.pluck('role')).to eq(%w[system user])
+      expect(messages.first['content']).to eq(Lalabase::Llm::Prompts.text('customer_description.system'))
+      expect(messages.last['content']).to include(ticket.title, 'Test description')
+    end
+
+    it 'skips an exhausted quota without logging an error' do
+      allow(Rails.logger).to receive(:error)
+      exhaust_package_quota
+
+      expect(generate).to be_nil
+      expect(Rails.logger).not_to have_received(:error)
+    end
+
+    it 'routes by the customer description feature key' do
+      expect(Lalabase::Llm::Factory).to receive(:for_feature).with(:customer_description, organisation).once.and_call_original
+      expect(generate).to eq(answer)
+      expect(routes.size).to eq(1)
+    end
+
+    context 'with an Anthropic key and a competing OpenAI system credential' do
+      let(:reply) do
+        { id: 'm', type: 'message', role: 'assistant', content: [{ type: 'text', text: answer }],
+          stop_reason: 'end_turn', model: 'claude-org', usage: { input_tokens: 30, output_tokens: 12 } }
+      end
+
+      it 'sends only to Anthropic and bills the own-key route' do
+        use_anthropic
+        expect(generate).to eq(answer)
+        expect(routes).to eq([['POST', 'api.anthropic.com', '/v1/messages', 'claude-org']])
+        expect(requests.sole.last.keys).not_to include('reasoning_effort', 'max_completion_tokens', 'temperature')
+        expect(AiUsage.sole).to have_attributes(provider: 'anthropic', model_used: 'claude-org', ai_credential: nil)
+      end
+
+      it 'resolves a queued group against the configuration at execution' do
+        group = create(:time_session_group, organisation: organisation, creator: user)
+        time_session.update!(time_session_group: group, customer_description: nil)
+        use_anthropic
+
+        GenerateCustomerDescriptionsJob.perform_now(time_session_group_id: group.id)
+
+        expect(routes).to eq([['POST', 'api.anthropic.com', '/v1/messages', 'claude-org']])
+        expect(time_session.reload.customer_description).to eq(answer)
+        expect(AiUsage.sole.organisation).to eq(organisation)
       end
     end
 
-    # R3, the routing half: the service names a FEATURE, and the registry row behind
-    # that name carries the pin. Reverting this line to
-    # Factory.build(provider_name: …) would restore a second, independent statement
-    # of the pin — the exact drift the registry exists to make impossible — and it
-    # would be invisible to every other example here, because both spellings reach
-    # OpenAI. Only the call itself tells them apart.
-    it 'routes by feature key, never by a provider literal' do
-      allow(Lalabase::Llm::Factory).to receive(:for_feature).and_return(provider)
-      allow(Lalabase::Llm::Factory).to receive(:build).and_call_original
-      allow(provider).to receive(:chat).and_return(chat_result)
+    it 'uses the selected package tier, its exact endpoint and its billing credential over own and fast defaults' do
+      package = create(:ai_package, :with_tiers)
+      credential = create(:ai_credential, :openai_compatible, :eu_company, api_base: 'https://chat.example.org/eu/v1')
+      package.tiers.find_by!(key: 'thorough').update!(chat_credential: credential, chat_model: 'package-thorough')
+      package.update!(active: true)
+      organisation.update!(ai_package: package.reload, ai_package_tier_key: 'thorough')
 
-      described_class.new(time_session).generate
-
-      expect(Lalabase::Llm::Factory).to have_received(:for_feature).with(:customer_description, organisation)
-      expect(Lalabase::Llm::Factory).not_to have_received(:build)
+      expect(generate).to eq(answer)
+      expect(routes).to eq([['POST', 'chat.example.org', '/eu/v1/chat/completions', 'package-thorough']])
+      expect(AiUsage.sole).to have_attributes(provider: 'openai_compatible', model_used: 'package-thorough', ai_credential: credential)
     end
 
-    it 'still reaches OpenAI for an org routing elsewhere (Fix C regression, now via the pin row)' do
-      # gpt-6-luna + reasoning_effort are OpenAI-specific; a route following the org's
-      # choice would send them to Anthropic. The registry is unstubbed here — this is
-      # the whole chain, from the service's feature key to the class it gets back.
-      organisation.update!(ai_provider: 'anthropic', ai_access_token: "sk-ant-#{'a' * 95}")
-      create(:ai_credential, :active, provider: 'openai')
-      built = nil
-      allow(Lalabase::Llm::Factory).to receive(:for_feature).and_wrap_original do |original, *args|
-        # Stubbing #chat on the REAL instance rather than the class keeps a wrong
-        # route from silently reaching the network instead of failing the example.
-        built = original.call(*args)
-        allow(built).to receive(:chat).and_return(chat_result)
-        built
+    it 'uses the selected regional Vertex tier and never contacts another provider', :chat_wire do
+      credential = create(:ai_credential, :active, :google, access_token: wire.service_account, default_model: 'gemini-2.5-flash')
+      package = create(:ai_package, :with_tiers, active: true, jurisdiction: AiPackage::EU_REGION_FOREIGN_PROVIDER)
+      package.tier_for('thorough').update!(chat_credential: credential)
+      organisation.update!(ai_package: package, ai_package_tier_key: 'thorough')
+      wire.reply = answer
+
+      expect(generate).to eq(answer)
+      path = '/v1/projects/lala-eu/locations/europe-west3/publishers/google/models/gemini-2.5-flash:generateContent'
+      expect(wire.calls).to eq([['POST', 'www.googleapis.com', '/oauth2/v4/token', nil, 'mint'],
+                                ['POST', 'europe-west3-aiplatform.googleapis.com', path, 'gemini-2.5-flash', 'vertex']])
+      expect(AiUsage.sole).to have_attributes(provider: 'google', model_used: 'gemini-2.5-flash', ai_credential: credential)
+    end
+
+    context 'when the configured provider refuses authentication' do
+      let(:status) { 401 }
+      let(:reply) { { error: { message: 'synthetic rejection' } } }
+
+      it 'leaves the description empty without retry or fallback' do
+        expect(generate).to be_nil
+        expect(routes).to eq([['POST', 'api.openai.com', '/v1/chat/completions', 'gpt-4.1-mini']])
+        expect(AiUsage.count).to eq(0)
+      end
+    end
+
+    context 'when the selected model is no longer served' do
+      let(:status) { 404 }
+      let(:reply) { { error: { message: 'Model is unavailable' } } }
+
+      it 'logs the error class and status without the provider sentence' do
+        logged = []
+        allow(Rails.logger).to receive(:error) { |message| logged << message }
+
+        expect(generate).to be_nil
+        failure = logged.grep(/CustomerDescriptionGenerator failed for TimeSession #{time_session.id}/).sole
+        expect(failure).to include('Lalabase::Llm::Provider::RequestRefusedError (HTTP 404)')
+        expect(failure).not_to include('Model is unavailable')
       end
 
-      described_class.new(time_session).generate
+      it 'keeps the existing description and makes no attempt on another model or tier' do
+        group = create(:time_session_group, organisation: organisation, creator: user)
+        time_session.update!(time_session_group: group, customer_description: 'Existing text.')
+        organisation.update!(preferred_chat_model: 'gpt-unavailable')
 
-      expect(built).to be_a(Lalabase::Llm::OpenAiProvider)
+        result = BulkCustomerDescriptionGenerator.new(group, regenerate: true).generate_all
+
+        expect(routes).to eq([['POST', 'api.openai.com', '/v1/chat/completions', 'gpt-unavailable']])
+        expect(result).to include(failed: 1, success: 0)
+        expect(time_session.reload.customer_description).to eq('Existing text.')
+        expect(AiUsage.count).to eq(0)
+      end
     end
 
-    it 'returns nil (description stays empty) when the provider auth fails' do
-      allow(Lalabase::Llm::Factory).to receive(:for_feature).and_return(provider)
-      allow(provider).to receive(:chat).and_raise(Lalabase::Llm::Provider::AuthError, '401')
-      expect(described_class.new(time_session).generate).to be_nil
+    context 'when the connection times out' do
+      let(:reply) { Net::ReadTimeout.new }
+
+      it 'does not repeat the billable request in the generator' do
+        expect(generate).to be_nil
+        expect(routes).to eq([['POST', 'api.openai.com', '/v1/chat/completions', 'gpt-4.1-mini']])
+      end
+    end
+
+    context 'when the reply consumes the budget before emitting text' do
+      let(:reply) do
+        { choices: [{ message: { content: nil }, finish_reason: 'length' }],
+          usage: { prompt_tokens: 30, completion_tokens: 12, total_tokens: 42 } }
+      end
+
+      it 'leaves the description empty and records the billable call once' do
+        expect(generate).to be_nil
+        expect(routes).to eq([['POST', 'api.openai.com', '/v1/chat/completions', 'gpt-4.1-mini']])
+        expect(AiUsage.sole).to have_attributes(tokens_used: 42, subject: time_session)
+      end
     end
   end
 

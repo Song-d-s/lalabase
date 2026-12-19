@@ -46,8 +46,8 @@ RSpec.describe Lalabase::Llm::GoogleVertexProvider do
     allow(fake_creds).to receive(:expires_within?).and_return(false)
   end
 
-  def build_provider(config: default_config, **kwargs)
-    described_class.new(api_key: sa_json, additional_config: config, **kwargs)
+  def build_provider(config: default_config, chat_model: 'gemini-2.5-flash', **kwargs)
+    described_class.new(api_key: sa_json, additional_config: config, chat_model:, **kwargs)
   end
 
   # Stubs connection.post: runs the request-configuration block against a fake
@@ -104,9 +104,11 @@ RSpec.describe Lalabase::Llm::GoogleVertexProvider do
   end
 
   describe 'model defaults' do
-    it 'defaults to the EU-single-region-available chat model' do
-      expect(provider.default_chat_model).to eq('gemini-2.5-flash')
-      expect(described_class::DEFAULT_CHAT_MODEL).to eq('gemini-2.5-flash')
+    it 'rejects a missing model before the regional request and OAuth' do
+      expect { build_provider(chat_model: nil).chat(messages: messages) }
+        .to raise_error(Lalabase::Llm::Provider::Error, I18n.t('shared.ai.unavailable.missing_model'))
+      expect(Google::Auth::ServiceAccountCredentials).not_to have_received(:make_creds)
+      expect(Faraday).not_to have_received(:new)
     end
 
     it 'honours a configured chat model' do
@@ -118,7 +120,7 @@ RSpec.describe Lalabase::Llm::GoogleVertexProvider do
     end
   end
 
-  # The model choice of an organisation's own access reads this list. Vertex has no
+  # A package may select a model from this list. Vertex has no
   # list call, so it is a fixed one and asks nobody.
   describe '#chat_models' do
     it 'is the fixed list of the Gemini 2.5 family, without a request' do
@@ -132,9 +134,11 @@ RSpec.describe Lalabase::Llm::GoogleVertexProvider do
       expect(Faraday).not_to have_received(:new)
     end
 
-    it 'holds the model a chat runs on while none is chosen' do
-      expect(described_class.fallback_chat_model).to eq('gemini-2.5-flash')
-      expect(provider.chat_models.map(&:id)).to include(described_class.fallback_chat_model)
+    it 'does not choose a model from the list' do
+      access = build_provider(chat_model: nil)
+      expect(access.chat_models).not_to be_empty
+      expect { access.default_chat_model }
+        .to raise_error(Lalabase::Llm::Provider::Error, I18n.t('shared.ai.unavailable.missing_model'))
     end
   end
 
@@ -215,7 +219,7 @@ RSpec.describe Lalabase::Llm::GoogleVertexProvider do
 
     it 'maps an unparseable SA JSON (legacy AIza key in the column) to AuthError' do
       allow(Google::Auth::ServiceAccountCredentials).to receive(:make_creds).and_call_original
-      p = described_class.new(api_key: 'AIzaSyLegacyKey123', additional_config: default_config)
+      p = described_class.new(api_key: 'AIzaSyLegacyKey123', additional_config: default_config, chat_model: 'gemini-test')
       expect { p.chat(messages: messages) }
         .to raise_error(Lalabase::Llm::Provider::AuthError, /credentials invalid/)
     end
@@ -371,7 +375,7 @@ RSpec.describe Lalabase::Llm::GoogleVertexProvider do
     describe 'answer budget and thinking reserve' do
       let(:budget) { described_class::THINKING_BUDGET }
 
-      it 'gives the default model (gemini-2.5-flash) a thinking budget and adds it to maxOutputTokens' do
+      it 'gives the configured gemini-2.5-flash model a thinking budget and adds it to maxOutputTokens' do
         provider.chat(messages: messages)
         expect(last_payload['generationConfig']).to eq(
           'maxOutputTokens' => 1500 + budget, 'temperature' => 0.7,

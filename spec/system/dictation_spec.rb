@@ -133,7 +133,7 @@ RSpec.describe 'Dictating into a field', :ci_guard, type: :system do
         allow(Lalabase::Llm::Factory).to receive(:for_feature).and_call_original
         allow(Lalabase::Llm::Factory).to receive(:for_feature).with(:draft_translation, anything).and_return(translator)
         allow(Lalabase::Llm::UsageTracking).to receive(:record)
-        create(:ai_credential, :active)
+        organisation.update!(ai_package: create(:ai_package, :with_tiers), ai_package_tier_key: 'fast')
         open_conversation
         start_dictating
         find('[data-neo-translate-target="button"]').click
@@ -229,7 +229,7 @@ RSpec.describe 'Dictating into a field', :ci_guard, type: :system do
     before do
       organisation.update!(assistant_enabled: true)
       create(:permission, role: ada.memberships.first.role, category: 'assistant', action: 'use_assistant', allowed: true)
-      create(:ai_credential, :active)
+      organisation.update!(ai_package: create(:ai_package, :with_tiers), ai_package_tier_key: 'fast')
     end
 
     it 'writes the question into the empty field, and "send" appears with it' do

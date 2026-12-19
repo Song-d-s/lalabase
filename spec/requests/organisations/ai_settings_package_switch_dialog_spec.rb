@@ -122,6 +122,8 @@ RSpec.describe 'Organisations::AiSettings package switch dialog (P4b)', type: :r
       expect(response.body).to include(t('search_body'), t('search_gap'))
       # …and the button is the SAME write the card used to fire directly.
       expect(response.body).to include(select_package_organisation_ai_settings_path(organisation))
+      expect(response.body).to include('name="ai_package_tier_key" value="fast"')
+      expect(Nokogiri::HTML(response.body).text).to include(other_space_package.tier_for('fast').label)
       expect(response.body).to include(%(value="#{other_space_package.id}"))
     end
 
@@ -132,10 +134,11 @@ RSpec.describe 'Organisations::AiSettings package switch dialog (P4b)', type: :r
       get confirm_package_organisation_ai_settings_path(organisation, ai_package_id: other_space_package.id)
 
       disclosure = Lalabase::Llm::Factory.routing_disclosure(organisation.reload)
+      expect(response.body).not_to include(other_space_package.embedding_credential.name)
       expect(response.body).to include(
         ERB::Util.html_escape(
           t('search_recipients', today: disclosure.embedding_provider_label,
-                                 after: other_space_package.embedding_credential.display_label)
+                                 after: AiCredential.provider_display_names.fetch('openai'))
         )
       )
     end

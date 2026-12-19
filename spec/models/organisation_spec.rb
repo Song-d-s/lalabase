@@ -177,7 +177,7 @@ RSpec.describe Organisation, type: :model do
       end
     end
 
-    it 'accepts a blank ai_provider (falls back to openai at routing time)' do
+    it 'accepts a blank ai_provider for an unconfigured organisation' do
       expect(build(:organisation, ai_provider: nil)).to be_valid
     end
 
@@ -559,26 +559,18 @@ RSpec.describe Organisation, type: :model do
     describe '#ai_available?' do
       it 'is true only when opted in AND a valid configuration exists' do
         org = create(:organisation, ai_enabled: true, ai_provider: 'openai',
-                                    ai_access_token: 'sk-test-1234567890abcdef')
+                                    preferred_chat_model: 'gpt-test', ai_access_token: 'sk-test-1234567890abcdef')
         expect(org.ai_available?('openai')).to be(true)
       end
 
       it 'is false without the opt-in, even with valid credentials' do
         org = create(:organisation, :ai_disabled, ai_provider: 'openai',
-                                                  ai_access_token: 'sk-test-1234567890abcdef')
+                                                  preferred_chat_model: 'gpt-test', ai_access_token: 'sk-test-1234567890abcdef')
         expect(org.ai_available?('openai')).to be(false)
       end
 
       it 'is false when opted in but no usable configuration exists' do
         org = create(:organisation, ai_enabled: true, ai_provider: 'openai', ai_access_token: nil)
-        allow(AiCredential).to receive(:active_for_provider).and_return(nil)
-        # has_valid_ai_configuration? falls back to credentials/ENV — pin BOTH
-        # to absent, or this test flips red on any machine that exports
-        # OPENAI_ACCESS_TOKEN (review finding: environment coupling).
-        allow(Rails.application.credentials).to receive(:openai).and_return(nil)
-        allow(ENV).to receive(:[]).and_call_original
-        allow(ENV).to receive(:[]).with('OPENAI_ACCESS_TOKEN').and_return(nil)
-
         expect(org.ai_available?('openai')).to be(false)
       end
     end
@@ -591,9 +583,7 @@ RSpec.describe Organisation, type: :model do
     # positive AND a negative case: restoring the `else false` kills every
     # positive one, dropping the checks kills every negative one.
     describe '#has_valid_ai_configuration? (provider-neutral since S1c)' do
-      # No BYOK and no system credential unless an example sets one up — without
-      # this the results would depend on whatever credentials the machine happens
-      # to have (the environment-coupling finding one describe above).
+      # Each example chooses its own access or a specific system credential.
       before { allow(AiCredential).to receive(:active_for_provider).and_return(nil) }
 
       def active_credential_for(provider, **attrs)
@@ -605,18 +595,18 @@ RSpec.describe Organisation, type: :model do
         let(:org) { create(:organisation, ai_enabled: true, ai_provider: 'openai') }
 
         it 'accepts an own sk- token (the pre-S1c rule, unchanged)' do
-          org.update!(ai_access_token: 'sk-org-own-1234567890abcdef')
+          org.update!(preferred_chat_model: 'gpt-test', ai_access_token: 'sk-org-own-1234567890abcdef')
           expect(org.has_valid_ai_configuration?('openai')).to be(true)
         end
 
         it 'rejects an own token in the wrong format — the ONE format we own' do
-          org.update!(ai_access_token: 'definitely-not-an-openai-key-but-long')
+          org.update!(preferred_chat_model: 'gpt-test', ai_access_token: 'definitely-not-an-openai-key-but-long')
           expect(org.has_valid_ai_configuration?('openai')).to be(false)
         end
 
-        it 'accepts an active system credential when the org brought none' do
+        it 'refuses an active system credential when the org brought none' do
           active_credential_for('openai')
-          expect(org.has_valid_ai_configuration?('openai')).to be(true)
+          expect(org.has_valid_ai_configuration?('openai')).to be(false)
         end
 
         it 'rejects when neither BYOK nor an active system credential exists' do
@@ -628,13 +618,13 @@ RSpec.describe Organisation, type: :model do
         let(:org) { create(:organisation, ai_enabled: true, ai_provider: 'anthropic') }
 
         it 'accepts an own token — no format guess, presence is all we can assert' do
-          org.update!(ai_access_token: "sk-ant-#{'a' * 95}")
+          org.update!(preferred_chat_model: 'claude-test', ai_access_token: "sk-ant-#{'a' * 95}")
           expect(org.has_valid_ai_configuration?('anthropic')).to be(true)
         end
 
-        it 'accepts an active system credential' do
+        it 'refuses an active system credential' do
           active_credential_for('anthropic')
-          expect(org.has_valid_ai_configuration?('anthropic')).to be(true)
+          expect(org.has_valid_ai_configuration?('anthropic')).to be(false)
         end
 
         it 'rejects a system credential that is active but NOT enabled' do
@@ -674,23 +664,15 @@ RSpec.describe Organisation, type: :model do
           expect(org.has_valid_ai_configuration?('openai_compatible')).to be(false)
         end
 
-        it 'accepts an active system credential when the org brought no token' do
+        it 'refuses an active system credential when the org brought no token' do
           org.update!(ai_access_token: nil)
           active_credential_for('openai_compatible', default_model: 'mistral-small-latest',
                                                      api_base: 'https://api.mistral.ai/v1')
-          expect(org.has_valid_ai_configuration?('openai_compatible')).to be(true)
+          expect(org.has_valid_ai_configuration?('openai_compatible')).to be(false)
         end
 
-        # Found by the review of #391: the two halves of THIS gate disagreed. The
-        # BYOK half (three examples above) demanded a model; the system half asked
-        # only `enabled?` and waved through a credential that cannot name one. The
-        # org then saw an offered button whose click died at
-        # OpenAiCompatibleProvider#default_chat_model — it raises rather than
-        # guessing, because there is no honest default for a stranger's endpoint.
-        #
-        # Reachable because Admin::AiCredential — the class the admin backend
-        # actually writes through — did not require default_model (fixed in the same
-        # PR). This branch is what covers the rows that ALREADY exist.
+        # The presence of an operator credential cannot complete an
+        # organisation's own access, with or without a model.
         it 'rejects a system credential without a model when the org names none either' do
           org.update!(ai_access_token: nil, preferred_chat_model: nil)
           active_credential_for('openai_compatible', default_model: nil,
@@ -699,17 +681,6 @@ RSpec.describe Organisation, type: :model do
           expect(org.has_valid_ai_configuration?('openai_compatible')).to be(false)
         end
 
-        # ⚠️ INVERTED in the review of S7, and the inversion is the point. This example
-        # used to expect `true`, with the reasoning "the org's preferred_chat_model wins
-        # over credential.default_model in Factory#resolve_credentials, so EITHER is
-        # enough". The premise is gone: the org column no longer feeds the SYSTEM branch,
-        # because it turned into a customer-editable field and was choosing the model
-        # that runs on the operator's key.
-        #
-        # So the gate must not accept it either. A gate that answers about a value the
-        # request does not read is the exact failure mode the neighbouring example
-        # documents — "configured", then a click that dies in
-        # OpenAiCompatibleProvider#default_chat_model.
         it 'still rejects a system credential without a model when only the ORG names one' do
           org.update!(ai_access_token: nil, preferred_chat_model: 'mistral-small-latest')
           active_credential_for('openai_compatible', default_model: nil,
@@ -730,19 +701,15 @@ RSpec.describe Organisation, type: :model do
             client_email: 'vertex@lala-eu.iam.gserviceaccount.com' }.to_json
         end
 
-        # The likeliest way to get this method wrong while making it
-        # provider-neutral: apply ONE token check to all providers. A
-        # service-account JSON starts with '{', so a generically applied
-        # sk-/org- rule would reject every google BYOK org — and the button
-        # would vanish for a customer whose setup is perfectly valid. The
-        # explicit non-sk- assertions below say out loud what is being pinned.
-        it 'accepts an own service-account JSON — the sk-/org- rule must NOT apply here' do
-          org.update!(ai_access_token: service_account_json)
+        # The organisation form cannot bind a project and region, even
+        # when the supplied service account has the expected fields.
+        it 'requires a configured package even with an own service account' do
+          org.update!(ai_access_token: service_account_json, preferred_chat_model: 'gemini-test')
 
           expect(service_account_json).not_to start_with('sk-')
           expect(service_account_json).not_to start_with('org-')
-          expect(org.has_valid_ai_configuration?('google')).to be(true)
-          expect(org.ai_available_for?(:meeting_summary)).to be_available
+          expect(org.has_valid_ai_configuration?('google')).to be(false)
+          expect(org.ai_available_for?(:meeting_summary)).not_to be_available
         end
 
         it 'rejects a plain API key (AIza…) — that would void EU residency' do
@@ -760,26 +727,16 @@ RSpec.describe Organisation, type: :model do
           expect(org.has_valid_ai_configuration?('google')).to be(false)
         end
 
-        it 'accepts an active system credential' do
+        it 'refuses an active system credential' do
           active_credential_for('google')
-          expect(org.has_valid_ai_configuration?('google')).to be(true)
+          expect(org.has_valid_ai_configuration?('google')).to be(false)
         end
 
-        # --- The shape that is LIVE in production -------------------------------
-        # Vertex runs in prod (europe-west3/-west1, gemini-2.5-flash) off an active
-        # system credential of type google; the orgs on it carry no BYOK token.
-        # These two examples are the deploy-relevant pair: the first must not kip
-        # over, the second is the defect S1c fixes.
-        #
-        # R2 removed the ai_available_for_chat? facade these examples asked; they now
-        # name a FEATURE. :meeting_summary is not arbitrary — the meetings actions are
-        # where the 403 was actually observed, and prod is exactly this shape
-        # (Vertex/europe-west3, gemini-2.5-flash, no BYOK). Every unpinned chat feature
-        # answers identically, so the S1c regression is unchanged in substance.
-        context 'the production shape: no BYOK, active google system credential' do
+        context 'with a Vertex package and no own key' do
           before do
-            allow(AiCredential).to receive(:active_for_provider).and_call_original
-            create(:ai_credential, :google, :active)
+            plan = create(:ai_package, :with_tiers)
+            plan.tier_for('fast').update!(chat_credential: create(:ai_credential, :google, :active))
+            org.update!(ai_package: plan, ai_package_tier_key: 'fast')
           end
 
           it 'stays available — S1c must not take the feature away from a live Vertex org' do
@@ -816,16 +773,16 @@ RSpec.describe Organisation, type: :model do
             create(:ai_credential, :active, provider: 'openai')
           end
 
-          it 'is false — and the pre-S1c openai question would have said true' do
+          it 'refuses either provider without a choice' do
             expect(org.has_valid_ai_configuration?('google')).to be(false)
             expect(org.ai_available_for?(:meeting_summary)).not_to be_available
             # The exact expression the views used before S1c, still answering true:
-            expect(org.ai_available?('openai')).to be(true)
+            expect(org.ai_available?('openai')).to be(false)
           end
 
           it 'would have failed at the seam, so withholding the button is the honest answer' do
             expect { Lalabase::Llm::Factory.for_chat(org) }
-              .to raise_error(Lalabase::Llm::Factory::MissingCredentialError, /google/)
+              .to raise_error(Lalabase::Llm::Factory::MissingCredentialError) { |error| expect(error).to have_attributes(reason: :no_chat_access, provider_name: nil) }
           end
         end
       end
@@ -850,53 +807,38 @@ RSpec.describe Organisation, type: :model do
       end
     end
 
-    # The gate for a feature that CANNOT follow the org's choice. R3 deleted the S4
-    # pair (ai_available_pinned? / ai_pinned_elsewhere?) that used to answer this in
-    # two booleans; the SAME four cases are now one answer with a reason, and every
-    # example below is the pair's example rewritten against it — the two predicates'
-    # difference survives as the difference between :pinned_elsewhere and
-    # :no_credential.
-    describe '#ai_available_for? on the pinned feature' do
-      let(:pinned) { ::AiCredential::PROVIDER_OPENAI }
-
-      # THE regression this was written for: a usable OpenAI credential exists, but
-      # the org routes elsewhere. ai_available?('openai') — still the low-level API —
-      # says yes, and acting on that would spend the org's data at a provider its
-      # admin did not choose.
-      it 'refuses an org routing elsewhere even with a usable credential for the pinned provider' do
+    describe '#ai_available_for? on customer descriptions', :ci_guard do
+      it 'allows the configured compatible endpoint even with a competing system credential' do
         org = create(:organisation, ai_enabled: true, ai_provider: 'openai_compatible',
                                     ai_access_token: 'sk-mistral-own-token-1234567890',
                                     ai_api_base: 'https://api.mistral.ai/v1',
                                     preferred_chat_model: 'mistral-small-latest')
         create(:ai_credential, :active, provider: 'openai')
 
-        expect(org.ai_available?(pinned)).to be(true)
+        expect(org.ai_available?('openai')).to be(false)
         availability = org.ai_available_for?(:customer_description)
-        expect(availability).not_to be_available
-        expect(availability.reason).to eq(:pinned_elsewhere)
-        expect(availability.required_provider).to eq(pinned)
+        expect(availability).to be_available
+        expect(availability.reason).to be_nil
       end
 
-      it 'allows an org that routes to the pinned provider and can use it' do
-        org = create(:organisation, ai_enabled: true, ai_provider: pinned,
-                                    ai_access_token: 'sk-org-own-1234567890abcdef')
+      it 'allows an organisation with its own usable OpenAI credential' do
+        org = create(:organisation, ai_enabled: true, ai_provider: 'openai',
+                                    preferred_chat_model: 'gpt-test', ai_access_token: 'sk-org-own-1234567890abcdef')
 
         expect(org.ai_available_for?(:customer_description)).to be_available
       end
 
-      # "Cannot use" and "pinned elsewhere" stay different answers, and the split is
-      # what lets surfaces explain the absence correctly: right provider but no
-      # credential is NOT a pinning problem, so the provider hint must stay silent.
-      it 'separates "cannot use" from "pinned elsewhere" when the credential is missing' do
+      it 'names no provider when nothing was chosen for chat' do
         allow(AiCredential).to receive(:active_for_provider).and_return(nil)
-        org = create(:organisation, ai_enabled: true, ai_provider: pinned, ai_access_token: nil)
+        org = create(:organisation, ai_enabled: true, ai_provider: 'openai', ai_access_token: nil)
 
         availability = org.ai_available_for?(:customer_description)
         expect(availability).not_to be_available
-        expect(availability.reason).to eq(:no_credential)
+        expect(availability.reason).to eq(:no_chat_access)
+        expect(availability.provider_name).to be_nil
       end
 
-      it 'names the missing opt-in, not the pin — that org has a different problem' do
+      it 'reports missing opt-in before checking credentials' do
         org = create(:organisation, :ai_disabled, ai_provider: 'openai_compatible')
 
         availability = org.ai_available_for?(:customer_description)
@@ -905,18 +847,8 @@ RSpec.describe Organisation, type: :model do
       end
     end
 
-    # The gate half of S1b/S1c: surfaces whose routing follows Factory.for_chat
-    # must ask about the org's OWN chat provider. Pinned separately from
-    # ai_available?(provider) because that one stays in use for the still-pinned
-    # paths (P3/P4/P5) and must NOT start following the org choice.
-    #
-    # R2 removed the ai_available_for_chat? facade these examples were written
-    # against; they now ask the registry directly. THE REGRESSION IS UNCHANGED —
-    # only its spelling is. :chat is the honest key here because these examples are
-    # about the unpinned chat LANE itself, not about one surface; every unpinned
-    # chat feature answers identically (pinned by the equivalence matrix in
-    # spec/models/organisation_ai_availability_spec.rb).
-    describe '#ai_available_for?(:chat) — the unpinned chat lane (was #ai_available_for_chat?)' do
+    # Chat surfaces must ask about the organisation's own chat provider.
+    describe '#ai_available_for?(:chat) on the selected chat tier' do
       it 'follows the org choice — true on Mistral even with no OpenAI config at all' do
         allow(AiCredential).to receive(:active_for_provider).and_return(nil)
         org = create(:organisation, ai_enabled: true, ai_provider: 'openai_compatible',
@@ -931,16 +863,16 @@ RSpec.describe Organisation, type: :model do
 
       it 'resolves the provider through the SAME derivation the factory routes on' do
         org = create(:organisation, ai_enabled: true, ai_provider: 'anthropic',
-                                    ai_access_token: "sk-ant-#{'a' * 95}")
+                                    preferred_chat_model: 'claude-test', ai_access_token: "sk-ant-#{'a' * 95}")
         expect(org.chat_provider_name).to eq(Lalabase::Llm::Factory.chat_provider_name(org))
         expect(org.chat_provider_name).to eq('anthropic')
       end
 
-      it 'defaults an org without an own choice to openai (unchanged behaviour)' do
+      it 'names no recipient without a chosen provider' do
         org = create(:organisation, ai_enabled: true, ai_provider: nil,
                                     ai_access_token: 'sk-org-own-1234567890abcdef')
-        expect(org.chat_provider_name).to eq('openai')
-        expect(org.ai_available_for?(:chat)).to be_available
+        expect(org.chat_provider_name).to be_nil
+        expect(org.ai_available_for?(:chat)).not_to be_available
       end
 
       it 'stays false without the opt-in, however well configured' do

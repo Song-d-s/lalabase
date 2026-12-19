@@ -54,7 +54,7 @@ RSpec.describe 'Organisations::AiOverviews query budget', type: :request do
   # reads the activating user (D4), so this no longer moves the count — it stays so the
   # measured organisation is not a bare one.
   let(:organisation) do
-    create(:organisation, ai_enabled: true, ai_package: package,
+    create(:organisation, ai_enabled: true, ai_package: package, ai_package_tier_key: 'fast',
                           ai_activated_at: Time.current, ai_activated_by: admin)
   end
   let(:admin) { create(:user) }

@@ -16,7 +16,7 @@ RSpec.describe Neo::Ai::UnavailableHintComponent, type: :component do
 
   def availability(reason, provider: 'openai')
     Lalabase::Llm::FeatureRegistry::Availability.new(
-      available: reason.nil?, reason: reason, required_provider: provider
+      available: reason.nil?, reason: reason, provider_name: provider
     )
   end
 

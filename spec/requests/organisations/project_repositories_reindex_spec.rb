@@ -15,7 +15,7 @@ RSpec.describe 'Project repository manual reindex', type: :request do
   # the reindex button is (correctly) withheld and this file's subject never renders.
   let(:organisation) do
     create(:organisation, code_indexing_enabled: true,
-                          ai_provider: 'openai', ai_access_token: 'sk-test-1234567890abcdef',
+                          ai_provider: 'openai', preferred_chat_model: 'gpt-test', ai_access_token: 'sk-test-1234567890abcdef',
                           embedding_access_token: 'sk-test-1234567890abcdef')
   end
   let(:project) { ActsAsTenant.with_tenant(organisation) { create(:project, organisation: organisation) } }
@@ -163,7 +163,7 @@ RSpec.describe 'Project repository manual reindex', type: :request do
         .with(:repository_indexing, anything)
         .and_return(Lalabase::Llm::FeatureRegistry::Availability.new(
                       available: false, reason: :provider_incapable,
-                      required_provider: 'anthropic', lane: :embedding
+                      provider_name: 'anthropic', lane: :embedding
                     ))
       sign_in user
     end
@@ -187,7 +187,7 @@ RSpec.describe 'Project repository manual reindex', type: :request do
       allow(Lalabase::Llm::FeatureRegistry).to receive(:resolve)
         .with(:chat, anything)
         .and_return(Lalabase::Llm::FeatureRegistry::Availability.new(
-                      available: false, reason: :no_credential, required_provider: 'openai'
+                      available: false, reason: :no_credential, provider_name: 'openai'
                     ))
       allow(Lalabase::Llm::FeatureRegistry).to receive(:resolve)
         .with(:repository_indexing, anything).and_call_original

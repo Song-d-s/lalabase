@@ -11,9 +11,6 @@
 class GenerateCustomerDescriptionsJob < ApplicationJob
   queue_as :default
 
-  retry_on Faraday::TimeoutError, wait: 30.seconds, attempts: 3
-  retry_on Faraday::ConnectionFailed, wait: 1.minute, attempts: 2
-
   discard_on ActiveRecord::RecordNotFound do |_job, error|
     Rails.logger.error("GenerateCustomerDescriptionsJob discarded: #{error.message}")
   end

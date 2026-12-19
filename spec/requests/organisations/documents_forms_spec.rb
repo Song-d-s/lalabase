@@ -15,7 +15,7 @@ RSpec.describe 'Document forms', type: :request do
   # An organisation whose lanes can deliver (the R4 spec's setup); the locked
   # state is reached by refusing one lane below.
   let(:organisation) do
-    create(:organisation, ai_provider: 'openai', ai_access_token: 'sk-test-1234567890abcdef',
+    create(:organisation, ai_provider: 'openai', preferred_chat_model: 'gpt-test', ai_access_token: 'sk-test-1234567890abcdef',
                           embedding_access_token: 'sk-test-1234567890abcdef')
   end
   let(:user) { create(:user) }
@@ -53,7 +53,7 @@ RSpec.describe 'Document forms', type: :request do
     allow(Lalabase::Llm::FeatureRegistry).to receive(:resolve).and_call_original
     allow(Lalabase::Llm::FeatureRegistry).to receive(:resolve)
       .with(feature_key, anything)
-      .and_return(Lalabase::Llm::FeatureRegistry::Availability.new(available: false, reason: :no_credential, required_provider: 'openai'))
+      .and_return(Lalabase::Llm::FeatureRegistry::Availability.new(available: false, reason: :no_credential, provider_name: 'openai'))
   end
 
   def get_new_frame

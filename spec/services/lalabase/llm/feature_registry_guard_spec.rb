@@ -485,8 +485,8 @@ RSpec.describe 'AI feature registry guards (R5)' do
 
         Meetings::BaseLlmService routes on whatever #feature_key returns, while
         the surface gates on the row that names this class as its seam. When the
-        two differ, an org can be shown a button for one feature and billed,
-        pinned and routed on another — silently, because both halves work.
+        two differ, an org can be shown a button for one feature while the
+        request and its cost follow a different feature's tier.
       MSG
     end
 
@@ -575,7 +575,7 @@ RSpec.describe 'AI feature registry guards (R5)' do
         (plan E3) — they answer about a provider name and cannot say why, so every
         surface built on them re-derives the gate the registry already owns. Ask
         organisation.ai_available_for?(:feature_key) — its Availability carries
-        available?/reason/required_provider/lane, and
+        available?/reason/provider_name/lane, and
         FeatureRegistry.unavailable_hint(availability, org) is the one source for the
         refusal copy. (ai_enabled? stays fine: the opt-in question belongs to surfaces.)
       MSG

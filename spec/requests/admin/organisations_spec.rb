@@ -196,16 +196,16 @@ RSpec.describe 'Admin::Organisations project-chat toggle', type: :request do
 
   # "Welche KI nutzt diese Org?" — the column that replaced domain/subdomain.
   describe 'GET /admin/organisations (the AI-routing column)' do
-    it 'names the SYSTEM credential an org actually routes through' do
+    it 'shows no recipient for a system credential without a selection' do
       create(:ai_credential, :active, provider: 'openai', name: 'System OpenAI',
                                       display_name: 'OpenAI (GPT)', default_model: 'gpt-5')
       organisation
       log_in_admin
       get admin_organisations_path
 
-      expect(response.body).to include('OpenAI (GPT)')
-      expect(response.body).to include('gpt-5')
-      expect(Nokogiri::HTML(response.body).at_css('td[data-column="source"]').text).to eq('System')
+      expect(response.body).not_to include('OpenAI (GPT)')
+      expect(response.body).not_to include('gpt-5')
+      expect(Nokogiri::HTML(response.body).at_css('td[data-column="source"]').text).to eq(I18n.t('admin.organisations.panel.sources.none'))
     end
 
     # The defect this column exists for: a curated org brought no token, so the
@@ -223,7 +223,8 @@ RSpec.describe 'Admin::Organisations project-chat toggle', type: :request do
       doc = Nokogiri::HTML(response.body)
       expect(doc.at_css('td[data-column="source"]').text).to eq('Paket')
       counts = doc.css('.distribution div').to_h { |item| [item.at_css('dt').text, item.at_css('dd').text.strip] }
-      expect(counts).to include('Paket' => '1', 'System' => '0')
+      expect(counts).to include('Paket' => '1')
+      expect(counts).not_to have_key('System')
       # "No access" is listed only while an organisation has none.
       expect(counts).not_to have_key(I18n.t('admin.organisations.panel.sources.none'))
 
@@ -243,6 +244,7 @@ RSpec.describe 'Admin::Organisations project-chat toggle', type: :request do
 
   describe 'GET /admin/organisations/:id (the AI-routing card)' do
     it 'states the chat lane AND the search lane' do
+      organisation.update!(ai_provider: 'openai', ai_access_token: 'sk-own-test-1234567890abcdef', preferred_chat_model: 'gpt-test')
       create(:ai_credential, :active, provider: 'openai', name: 'System OpenAI',
                                       display_name: 'OpenAI (GPT)', default_model: 'gpt-5')
       log_in_admin
@@ -251,7 +253,7 @@ RSpec.describe 'Admin::Organisations project-chat toggle', type: :request do
       expect(response.body).to include(I18n.t('admin.organisations.show.ai_routing_section'))
       expect(response.body).to include(I18n.t('admin.organisations.show.ai_routing_search'))
       expect(response.body).to include('OpenAI (GPT)') # chat label
-      expect(response.body).to include('gpt-5')
+      expect(response.body).to include('gpt-test')
     end
   end
 

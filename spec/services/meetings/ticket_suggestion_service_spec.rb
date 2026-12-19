@@ -15,7 +15,7 @@ require 'rails_helper'
 # sidecar via Embeddings::NearestNeighbors, so every seeded ticket fragment mirrors
 # its vector there (mirror_embedding_to_sidecar) — an inline-only seed would produce
 # no candidates and every matching example would pass for the wrong reason.
-RSpec.describe Meetings::TicketSuggestionService do
+RSpec.describe Meetings::TicketSuggestionService, :ci_guard do
   let(:organisation) { create(:organisation, ai_enabled: true) }
   let(:project) { create(:project, organisation: organisation) }
   let(:user) { create(:user, organisation: organisation) }
@@ -33,13 +33,15 @@ RSpec.describe Meetings::TicketSuggestionService do
 
   before do
     ActsAsTenant.current_tenant = organisation
+    next if RSpec.current_example.metadata[:chat_wire]
+
     stub_default_embedding_space
     pin_exact_vector_scans
+    # Default: no real embedding, no match — matching tests opt in with a real vector.
+    allow(Lalabase::QueryEmbedding).to receive(:embed).and_return(nil)
     allow(Lalabase::Llm::Factory).to receive(:for_feature).with(:meeting_ticket_suggestions, organisation).and_return(provider)
     allow(provider).to receive(:chat).and_return(chat_result)
     allow(Lalabase::Llm::UsageTracking).to receive(:record)
-    # Default: no real embedding, no match — matching tests opt in with a real vector.
-    allow(Lalabase::QueryEmbedding).to receive(:embed).and_return(nil)
   end
 
   after { ActsAsTenant.current_tenant = nil }
@@ -317,6 +319,7 @@ RSpec.describe Meetings::TicketSuggestionService do
   describe 'provider routing follows the org choice (S1b)' do
     let(:run_service) { -> { described_class.call(meeting: meeting) } }
     let(:metered_subject) { meeting }
+    let(:service_error) { meeting.reload.suggestions_creation_error }
     let(:assert_run_succeeded) do
       -> { expect(meeting.reload.meeting_ticket_suggestions.open.count).to eq(2) }
     end

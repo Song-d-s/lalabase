@@ -2,27 +2,9 @@
 
 require 'rails_helper'
 
-# R1 of doc/ai_feature_registry_plan.md: the registry answers the feature question,
-# and NOTHING about the answer changes. This file is the Definition of Done — without
-# it, "verhaltensneutral" is a claim.
-#
-# The comparison is deliberately against the untouched LOW-LEVEL predicates, never
-# against another registry-backed predicate — that would be circular (plan §8):
-# ai_enabled? + has_valid_ai_configuration? for the unpinned chat features.
-#
-# TWO of the three groups have no predecessor left to compare against, for opposite
-# reasons, and both are therefore pinned SEMANTICALLY — one expectation per org
-# state, spelled out in the table below:
-#
-# * the embedding lane never had one. That gap IS the §2.3 finding, and
-#   has_valid_embedding_configuration? is what closes it.
-# * the pinned feature had one until R3 deleted it. The S4 pair
-#   (ai_available_pinned? / ai_pinned_elsewhere?) has gone into the reason
-#   :pinned_elsewhere, so there is nothing low-level left to hold it against —
-#   the registry IS the answer now. Nothing was dropped in the move: the pair
-#   distinguished "routes elsewhere" from "no credential", and the `pinned:`
-#   column below still does, state by state.
-RSpec.describe 'Organisation AI feature availability' do
+# Compare chat availability against the independent credential predicate and
+# assert failures explicitly. Embedding and speech have separate requirements.
+RSpec.describe 'Organisation AI feature availability', :ci_guard do
   # AiCredential.active_for_provider caches for 5 minutes; a leftover key from a
   # neighbouring example would answer for this one.
   before { Rails.cache.clear }
@@ -47,7 +29,7 @@ RSpec.describe 'Organisation AI feature availability' do
 
   def state_without_opt_in
     stub_no_system_credentials
-    create(:organisation, :ai_disabled, ai_access_token: 'sk-org-own-1234567890abcdef')
+    create(:organisation, :ai_disabled, preferred_chat_model: 'gpt-test', ai_access_token: 'sk-org-own-1234567890abcdef')
   end
 
   def state_opted_in_without_credential
@@ -60,7 +42,7 @@ RSpec.describe 'Organisation AI feature availability' do
   def state_byok
     stub_no_system_credentials
     create(:organisation, ai_enabled: true, ai_provider: 'openai',
-                          ai_access_token: 'sk-org-own-1234567890abcdef',
+                          preferred_chat_model: 'gpt-test', ai_access_token: 'sk-org-own-1234567890abcdef',
                           embedding_access_token: 'sk-org-own-embed-1234567890')
   end
 
@@ -82,7 +64,7 @@ RSpec.describe 'Organisation AI feature availability' do
 
   # ── the pre-registry formulas (the "ALT" side of the comparison) ─────────────
 
-  # Exactly what every unpinned chat gate computed before R1 (spelled ai_enabled? &&
+  # Exactly what every chat gate computed before R1 (spelled ai_enabled? &&
   # has_valid_ai_configuration?(chat_provider_name) then, and reachable through the
   # ai_available_for_chat? facade R2 deleted), written out here so the comparison
   # cannot become a tautology.
@@ -90,69 +72,53 @@ RSpec.describe 'Organisation AI feature availability' do
     org.ai_enabled? && !!org.has_valid_ai_configuration?(Lalabase::Llm::Factory.chat_provider_name(org))
   end
 
-  # The 12 entries, grouped by how their answer is VERIFIED — the grouping is the
-  # whole argument of this file, so it is spelled out rather than derived from the
-  # registry (deriving it would make the spec agree with the table by construction).
-  def unpinned_chat_features
+  # A literal list keeps a missing registry entry visible.
+  def chat_features
     %i[chat document_summary ticket_summary ask_ai_post meeting_participant_detection
-       meeting_summary meeting_analysis meeting_ticket_suggestions]
+       meeting_summary meeting_analysis meeting_ticket_suggestions customer_description
+       glossary_extraction draft_translation]
   end
 
   def embedding_features
     %i[content_indexing semantic_search]
   end
 
-  # The pin lives in the registry row since R3; naming the literal here keeps this
-  # side of the comparison from asking the registry what the registry just said.
-  def pinned_provider
-    ::AiCredential::PROVIDER_OPENAI
-  end
-
-  # ── the matrix: 12 features × 5 org states ──────────────────────────────────
-  #
-  # `pinned:` is the ONE column whose answers are not derivable from the others, and
-  # the 'cohere' row is why it earns its place: that org routes to a provider that is
-  # neither the pin nor implemented, so it must be told :pinned_elsewhere. Swap the
-  # two lines in FeatureRegistry#chat_failure and exactly this row turns
-  # :no_credential — the measured single example that catches the order.
+  # Check the reason independently of the yes/no answer for each organisation.
   [
     { label: 'kein Opt-in', builder: :state_without_opt_in,
       embedding: { available: false, reason: :ai_disabled, lane: nil },
-      pinned: { available: false, reason: :ai_disabled } },
+      description: { available: false, reason: :ai_disabled } },
     { label: 'Opt-in ohne Credential', builder: :state_opted_in_without_credential,
       embedding: { available: false, reason: :no_credential, lane: :embedding },
-      pinned: { available: false, reason: :no_credential } },
+      description: { available: false, reason: :no_chat_access } },
     { label: 'BYOK (beide Lanes)', builder: :state_byok,
       embedding: { available: true, reason: nil, lane: nil },
-      pinned: { available: true, reason: nil } },
+      description: { available: true, reason: nil } },
     { label: 'System-Credential', builder: :state_system_credential,
       embedding: { available: true, reason: nil, lane: nil },
-      pinned: { available: true, reason: nil } },
+      description: { available: false, reason: :no_chat_access } },
     { label: 'Legacy-Provider (cohere)', builder: :state_legacy_provider,
       embedding: { available: false, reason: :unsupported_provider, lane: :embedding },
-      pinned: { available: false, reason: :pinned_elsewhere } }
+      description: { available: false, reason: :unsupported_provider } }
   ].each do |state|
     context "org state: #{state[:label]}" do
       let(:org) { send(state[:builder]) }
 
-      it 'answers every unpinned chat feature exactly like the pre-registry formula' do
+      it 'answers every chat feature exactly like the pre-registry formula' do
         expected = legacy_chat_availability(org)
 
-        unpinned_chat_features.each do |key|
+        chat_features.each do |key|
           expect(org.ai_available_for?(key).available?).to be(expected), "#{key} diverged"
         end
       end
 
-      it 'answers the pinned feature by the pin\'s own semantics' do
+      it 'explains customer description availability using the chat lane' do
         availability = org.ai_available_for?(:customer_description)
 
-        expect(availability.available?).to be(state[:pinned][:available])
-        # The REASON is the half that used to need a second predicate: only an org
-        # routing elsewhere gets the provider explanation. Saying "this needs OpenAI,
-        # you use OpenAI" to an org whose credential is simply missing would send it
-        # looking in the wrong place.
-        expect(availability.reason).to eq(state[:pinned][:reason])
-        expect(availability.required_provider).to eq(pinned_provider) unless availability.reason == :ai_disabled
+        expect(availability.available?).to be(state[:description][:available])
+        expect(availability.reason).to eq(state[:description][:reason])
+        expect(availability.lane).to eq(org.ai_available_for?(:chat).lane)
+        expect(availability.provider_name).to eq(org.ai_available_for?(:chat).provider_name)
       end
 
       it 'answers the embedding features by the lane\'s own semantics' do
@@ -189,36 +155,22 @@ RSpec.describe 'Organisation AI feature availability' do
   # organisation_spec.rb, all of spec/services/lalabase/llm and both meetings request
   # specs stayed green — 1008 examples, 0 failures.
 
-  # The pin question is asked BEFORE the credential question, and that ORDER is the
-  # decision — not an implementation detail. Swapping the two lines leaves every
-  # boolean identical and changes only the REASON, so the only org that can catch it
-  # is one that fails both halves at once: it routes elsewhere AND has no usable
-  # credential for the pin. Measured: with the lines swapped, the matrix above loses
-  # exactly one example — the update_columns-only 'cohere' row. This is the same
-  # state in its ordinary shape, the one a real customer is in.
-  describe 'the pinned feature asks the pin question first' do
-    it 'explains "routes elsewhere", not "no credential", when both are true' do
-      stub_no_system_credentials
-      org = create(:organisation, ai_enabled: true, ai_provider: 'anthropic',
-                                  ai_access_token: "sk-ant-#{'a' * 95}")
+  it 'allows customer descriptions with an Anthropic key and no system credential' do
+    stub_no_system_credentials
+    org = create(:organisation, ai_enabled: true, ai_provider: 'anthropic',
+                                ai_access_token: "sk-ant-#{'a' * 95}", preferred_chat_model: 'claude-org')
 
-      availability = org.ai_available_for?(:customer_description)
+    availability = org.ai_available_for?(:customer_description)
 
-      expect(availability).not_to be_available
-      # The wrong order answers :no_credential here and sends an admin with a
-      # perfectly good Anthropic setup hunting for a credential they do not need.
-      expect(availability.reason).to eq(:pinned_elsewhere)
-      expect(availability.required_provider).to eq(pinned_provider)
-    end
+    expect(availability).to be_available
+    expect(availability.reason).to be_nil
+    expect(availability.provider_name).to be_nil
   end
 
-  # The one state the matrix cannot express, because a system credential is not one
-  # thing: a chat-only credential is a perfectly good CHAT configuration and no
-  # embedding configuration at all. Nothing in has_valid_ai_configuration? can see
-  # the difference — this is the §2.3 gap in its purest form.
   it 'refuses the embedding lane on a chat-only system credential' do
     stub_system_credential('openai', purpose: 'chat', embedding_cost_per_1m_cents: nil)
     org = create(:organisation, ai_enabled: true, ai_provider: 'openai')
+    org.update!(ai_access_token: 'sk-test-0000000000000000', preferred_chat_model: 'gpt-test')
 
     expect(org.ai_available_for?(:chat)).to be_available
     expect(org.ai_available_for?(:semantic_search)).not_to be_available
@@ -231,14 +183,16 @@ RSpec.describe 'Organisation AI feature availability' do
 
       expect(availability.reason).to eq(:ai_disabled)
       expect(availability.lane).to be_nil
-      expect(availability.required_provider).to be_nil
+      expect(availability.provider_name).to be_nil
     end
 
-    it 'names the provider a missing credential is missing FOR' do
+    # Without a package or an own key nothing was chosen: the provider column may
+    # hold only its default, and naming it would send the admin after the wrong access.
+    it 'names no provider for chat when only the provider column names one' do
       org = state_opted_in_without_credential
       org.update!(ai_provider: 'google')
 
-      expect(org.ai_available_for?(:chat).required_provider).to eq('google')
+      expect(org.ai_available_for?(:chat)).to have_attributes(reason: :no_chat_access, provider_name: nil)
     end
 
     it 'raises on an unknown feature key instead of answering "not available"' do
@@ -253,7 +207,7 @@ RSpec.describe 'Organisation AI feature availability' do
     it 'offers chat but not search when only the chat lane is configured' do
       stub_no_system_credentials
       org = create(:organisation, ai_enabled: true, ai_provider: 'openai',
-                                  ai_access_token: 'sk-org-own-1234567890abcdef')
+                                  preferred_chat_model: 'gpt-test', ai_access_token: 'sk-org-own-1234567890abcdef')
 
       expect(org.ai_available_for?(:chat)).to be_available
       search = org.ai_available_for?(:semantic_search)
@@ -270,14 +224,14 @@ RSpec.describe 'Organisation AI feature availability' do
       expect(org.ai_available_for?(:semantic_search)).to be_available
       chat = org.ai_available_for?(:chat)
       expect(chat).not_to be_available
-      expect(chat.reason).to eq(:no_credential)
+      expect(chat.reason).to eq(:no_chat_access)
       expect(chat.lane).to eq(:chat)
     end
 
     it 'fails a two-lane feature on the lane that is actually missing' do
       stub_no_system_credentials
       org = create(:organisation, ai_enabled: true, ai_provider: 'openai',
-                                  ai_access_token: 'sk-org-own-1234567890abcdef')
+                                  preferred_chat_model: 'gpt-test', ai_access_token: 'sk-org-own-1234567890abcdef')
 
       availability = org.ai_available_for?(:repository_indexing)
 
@@ -299,7 +253,7 @@ RSpec.describe 'Organisation AI feature availability' do
       org = create(:organisation, ai_enabled: true, ai_provider: 'openai')
 
       expect(org.ai_available_for?(:chat)).not_to be_available
-      expect(org.ai_available_for?(:chat).reason).to eq(:no_credential)
+      expect(org.ai_available_for?(:chat).reason).to eq(:no_chat_access)
       expect(org.ai_available_for?(:semantic_search)).not_to be_available
       expect(org.ai_available_for?(:semantic_search).reason).to eq(:no_credential)
     end
@@ -349,7 +303,7 @@ RSpec.describe 'Organisation AI feature availability' do
     it 'keeps an unsupported provider on the lane that actually carries it' do
       stub_no_system_credentials
       org = create(:organisation, ai_enabled: true, ai_provider: 'openai',
-                                  ai_access_token: 'sk-org-own-1234567890abcdef',
+                                  preferred_chat_model: 'gpt-test', ai_access_token: 'sk-org-own-1234567890abcdef',
                                   embedding_access_token: 'sk-org-own-embed-1234567890')
       org.update_columns(embedding_provider: 'cohere')
 
@@ -357,7 +311,7 @@ RSpec.describe 'Organisation AI feature availability' do
       search = org.ai_available_for?(:semantic_search)
       expect(search.reason).to eq(:unsupported_provider)
       expect(search.lane).to eq(:embedding)
-      expect(search.required_provider).to eq('cohere')
+      expect(search.provider_name).to eq('cohere')
     end
 
     # The mixed tier the matrix collapses: BYOK on chat, system credential on
@@ -367,7 +321,7 @@ RSpec.describe 'Organisation AI feature availability' do
     it 'resolves each lane on its own credential tier' do
       stub_system_credential('openai')
       org = create(:organisation, ai_enabled: true, ai_provider: 'openai',
-                                  ai_access_token: 'sk-org-own-1234567890abcdef')
+                                  preferred_chat_model: 'gpt-test', ai_access_token: 'sk-org-own-1234567890abcdef')
 
       expect(org.ai_available_for?(:chat)).to be_available
       expect(org.ai_available_for?(:semantic_search)).to be_available
@@ -381,11 +335,11 @@ RSpec.describe 'Organisation AI feature availability' do
     let(:org) do
       stub_no_system_credentials
       create(:organisation, ai_enabled: true, ai_provider: 'anthropic',
-                            ai_access_token: "sk-ant-#{'a' * 95}")
+                            preferred_chat_model: 'claude-test', ai_access_token: "sk-ant-#{'a' * 95}")
     end
 
     it 'serves every chat feature' do
-      unpinned_chat_features.each do |key|
+      chat_features.each do |key|
         expect(org.ai_available_for?(key)).to be_available, "#{key} unexpectedly unavailable"
       end
     end
@@ -412,32 +366,23 @@ RSpec.describe 'Organisation AI feature availability' do
   # Plan §5.3 point 1 in test form: gate and route read the SAME row, so they cannot
   # disagree. Both directions of the same table.
   describe 'gate and route are paired' do
-    it 'withholds the pinned feature from an org routing elsewhere — and still routes it to the pin' do
+    it 'offers and routes customer descriptions through the organisation’s compatible endpoint' do
       org = create(:organisation, ai_enabled: true, ai_provider: 'openai_compatible',
                                   ai_access_token: 'sk-mistral-own-token-1234567890',
                                   ai_api_base: 'https://api.mistral.ai/v1',
                                   preferred_chat_model: 'mistral-small-latest')
       create(:ai_credential, :active, provider: 'openai')
-      allow(Lalabase::Llm::Factory).to receive(:build).and_call_original
-
-      availability = org.ai_available_for?(:customer_description)
-      expect(availability).not_to be_available
-      expect(availability.reason).to eq(:pinned_elsewhere)
-      expect(availability.required_provider).to eq(pinned_provider)
-
-      # THE point: the gate closing does not move the data. A usable OpenAI credential
-      # exists, so the route succeeds — and it goes to OpenAI, not to the org's
-      # Mistral endpoint. Gate and route say the same thing about the same row.
-      expect(Lalabase::Llm::Factory.for_feature(:customer_description, org))
-        .to be_a(Lalabase::Llm::OpenAiProvider)
-      expect(Lalabase::Llm::Factory).to have_received(:build)
-        .with(provider_name: pinned_provider, organisation: org)
+      expect(org.ai_available_for?(:customer_description)).to be_available
+      provider = Lalabase::Llm::Factory.for_feature(:customer_description, org)
+      expect(provider).to be_a(Lalabase::Llm::OpenAiCompatibleProvider)
+      expect(provider.default_chat_model).to eq('mistral-small-latest')
+      expect(provider.billing_credential).to be_nil
     end
 
-    it 'routes an unpinned feature to the org\'s own provider' do
+    it 'routes a chat feature to the org\'s own provider' do
       stub_no_system_credentials
       org = create(:organisation, ai_enabled: true, ai_provider: 'anthropic',
-                                  ai_access_token: "sk-ant-#{'a' * 95}")
+                                  preferred_chat_model: 'claude-test', ai_access_token: "sk-ant-#{'a' * 95}")
 
       expect(org.ai_available_for?(:chat)).to be_available
       expect(Lalabase::Llm::Factory.for_feature(:chat, org)).to be_a(Lalabase::Llm::AnthropicProvider)
@@ -446,7 +391,7 @@ RSpec.describe 'Organisation AI feature availability' do
     it 'routes an embedding feature through the embedding lane' do
       stub_no_system_credentials
       org = create(:organisation, ai_enabled: true, ai_provider: 'anthropic',
-                                  ai_access_token: "sk-ant-#{'a' * 95}",
+                                  preferred_chat_model: 'claude-test', ai_access_token: "sk-ant-#{'a' * 95}",
                                   embedding_access_token: 'sk-org-own-embed-1234567890')
 
       expect(Lalabase::Llm::Factory.for_feature(:semantic_search, org, space: :active))
@@ -460,7 +405,7 @@ RSpec.describe 'Organisation AI feature availability' do
     it 'routes each lane of the two-lane feature to that lane\'s own provider' do
       stub_no_system_credentials
       org = create(:organisation, ai_enabled: true, ai_provider: 'anthropic',
-                                  ai_access_token: "sk-ant-#{'a' * 95}",
+                                  preferred_chat_model: 'claude-test', ai_access_token: "sk-ant-#{'a' * 95}",
                                   embedding_access_token: 'sk-org-own-embed-1234567890')
 
       expect(Lalabase::Llm::Factory.for_feature(:repository_indexing, org, lane: :chat))
@@ -508,16 +453,10 @@ RSpec.describe 'Organisation AI feature availability' do
 
       expect { Lalabase::Llm::Factory.for_feature(:chat, org) }
         .to raise_error(Lalabase::Llm::AiDisabledError)
-      # The memoised answer is deliberately stale — the seam is the guarantee, not the
-      # gate (factory.rb ensure_ai_enabled! "this gate may not [be removed]").
-      expect(org.ai_available_for?(:chat)).to be_available
+      expect(org.ai_available_for?(:chat).reason).to eq(:ai_disabled)
     end
 
-    # The opt-in gate has to sit on every door for_feature opens, and for_feature
-    # opens three: for_chat, for_embeddings and — for the one pinned entry —
-    # Factory.build directly. Only the first was covered; a pin must not be a way
-    # around the GDPR opt-in.
-    it 'refuses the PINNED route too, which reaches the seam through Factory.build' do
+    it 'refuses customer descriptions without opt-in even with a system credential' do
       org = create(:organisation, ai_enabled: false, ai_provider: 'openai')
       create(:ai_credential, :active, provider: 'openai')
 
@@ -537,6 +476,9 @@ RSpec.describe 'Organisation AI feature availability' do
       org = create(:organisation, ai_enabled: true, ai_provider: 'openai',
                                   ai_quota_credits_override: 10, ai_quota_buffer_override: 5)
       credential = create(:ai_credential, :active, provider: 'openai', included_in_quota: true)
+      plan = create(:ai_package, :with_tiers)
+      plan.tier_for('fast').update!(chat_credential: credential)
+      org.update!(ai_package: plan, ai_package_tier_key: 'fast')
       AiUsage.create!(organisation: org, provider: 'openai', ai_credential: credential,
                       credits_used: 20, used_at: Time.current)
 
@@ -555,11 +497,11 @@ RSpec.describe 'Organisation AI feature availability' do
   describe 'memoisation' do
     it 'resolves a feature once per instance' do
       org = state_byok
-      allow(org).to receive(:has_valid_ai_configuration?).and_call_original
+      allow(Lalabase::Llm::FeatureRegistry).to receive(:resolve).and_call_original
 
       3.times { org.ai_available_for?(:chat) }
 
-      expect(org).to have_received(:has_valid_ai_configuration?).once
+      expect(Lalabase::Llm::FeatureRegistry).to have_received(:resolve).with(:chat, org).once
     end
 
     it 'memoises per feature, not one answer for all' do
@@ -577,6 +519,7 @@ RSpec.describe 'Organisation AI feature availability' do
       Organisation.where(id: org.id).update_all(ai_enabled: false)
 
       expect(org.ai_available_for?(:chat)).to be_available
+      expect(org.reload.ai_available_for?(:chat).reason).to eq(:ai_disabled)
       expect(Organisation.find(org.id).ai_available_for?(:chat)).not_to be_available
     end
   end
@@ -588,7 +531,7 @@ RSpec.describe 'Organisation AI feature availability' do
 
     it 'reads the embedding columns, not the chat ones' do
       stub_no_system_credentials
-      org.update!(ai_access_token: 'sk-org-own-1234567890abcdef')
+      org.update!(preferred_chat_model: 'gpt-test', ai_access_token: 'sk-org-own-1234567890abcdef')
 
       expect(org.has_valid_ai_configuration?('openai')).to be(true)
       expect(org.has_valid_embedding_configuration?('openai')).to be(false)
@@ -647,7 +590,7 @@ end
 # The mechanism is one sentence: the registry states its requirements against what
 # the FACTORY resolves for an org (feature_registry.rb header, plan E7), and P2
 # changed only the innards of that resolution.
-RSpec.describe 'AI feature availability follows the package (KI-Pakete P2, E7)' do
+RSpec.describe 'AI feature availability follows the package (KI-Pakete P2, E7)', :ci_guard do
   before { Rails.cache.clear }
 
   after { ActsAsTenant.current_tenant = nil }
@@ -690,7 +633,7 @@ RSpec.describe 'AI feature availability follows the package (KI-Pakete P2, E7)' 
     availability = organisation.ai_available_for?(:chat)
 
     expect(availability).to be_available
-    expect(availability.required_provider).to eq('openai_compatible')
+    expect(Lalabase::Llm::Factory.for_feature(:chat, organisation).provider_name).to eq('openai_compatible')
   end
 
   it 'offers an embedding feature through the package credential alone' do
@@ -705,7 +648,7 @@ RSpec.describe 'AI feature availability follows the package (KI-Pakete P2, E7)' 
   it 'withdraws the feature when the package credential is disabled' do
     allow(AiCredential).to receive(:active_for_provider).and_return(nil)
     package = eu_package
-    organisation.update!(ai_package: package)
+    organisation.update!(ai_package: package, ai_package_tier_key: 'fast')
     eu_chat.update_columns(enabled: false)
 
     expect(Organisation.find(organisation.id).ai_available_for?(:chat)).not_to be_available
@@ -725,14 +668,12 @@ RSpec.describe 'AI feature availability follows the package (KI-Pakete P2, E7)' 
     expect(Organisation.find(organisation.id).ai_available_for?(:semantic_search)).not_to be_available
   end
 
-  # The pin is a statement about the ROUTE, not about the org's configuration, so
-  # a curated org routing elsewhere must hear :pinned_elsewhere — the reason that
-  # names an actionable difference instead of a missing credential.
-  it 'still reports a pinned feature as pinned elsewhere' do
+  it 'offers customer descriptions on the package despite different legacy columns' do
     allow(AiCredential).to receive(:active_for_provider).and_return(nil)
-    organisation.update!(ai_package: eu_package)
+    organisation.update!(ai_package: eu_package, ai_package_tier_key: 'fast')
 
-    expect(organisation.ai_available_for?(:customer_description).reason).to eq(:pinned_elsewhere)
+    expect(organisation.ai_available_for?(:customer_description)).to be_available
+    expect(Lalabase::Llm::Factory.for_feature(:customer_description, organisation).billing_credential).to eq(eu_chat)
   end
 
   # The PURPOSE half of "gate and routing judge the same call the same way", on
@@ -765,9 +706,9 @@ RSpec.describe 'AI feature availability follows the package (KI-Pakete P2, E7)' 
     organisation.update!(ai_package: nil, ai_provider: 'google', embedding_provider: 'google')
 
     expect(package).to be_persisted
-    expect(Lalabase::Llm::Factory.chat_provider_name(organisation)).to eq('google')
+    expect(Lalabase::Llm::Factory.chat_provider_name(organisation)).to be_nil
     expect(Lalabase::Llm::Factory.embedding_provider_name(organisation)).to eq('google')
-    expect(Lalabase::Llm::Factory.curated_chat_credential(organisation)).to be_nil
+    expect(Lalabase::Llm::Factory.curated_chat_tier(organisation)).to be_nil
     expect(Lalabase::Llm::Factory.curated_embedding_credential(organisation)).to be_nil
   end
 

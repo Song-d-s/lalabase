@@ -81,6 +81,11 @@ module Organisations
     def activate
       authorize @organisation, :activate?, policy_class: AiSettingsPolicy
 
+      unless ::Lalabase::Llm::Factory.activation_ready?(@organisation)
+        redirect_to organisation_ai_settings_path(@organisation), alert: t('flash.ai_settings.activation_not_ready')
+        return
+      end
+
       # Read BEFORE the write: the audit row must describe a switch that actually
       # moved. Clicking activate on an already-active org (stale tab, hand-built POST)
       # still refreshes the two history columns, but nothing was switched on — and
@@ -170,14 +175,18 @@ module Organisations
     # ONE action for both axes (P3): the card posts a package, the rung switcher
     # inside the chosen card posts the SAME package with a different tier_key.
     # Key name matches the Actor's and the column's (ai_package_tier_key), not a
-    # shorter alias: a mismatch here would not fail, it would silently drop the
-    # rung and answer with the package flash.
+    # shorter alias. A package choice without a tier is rejected.
     def select_package
       authorize @organisation, :update?, policy_class: AiSettingsPolicy
 
+      # Only the deliberately empty value sent by the deselect form
+      # represents a switch back to own access. A missing field is no choice.
+      id = params[:ai_package_id]
+      return invalid_package_selection unless valid_package_value?(id)
+
       result = Actors::SelectAiPackage.call(
         organisation: @organisation,
-        params: { ai_package_id: params[:ai_package_id].presence,
+        params: { ai_package_id: id,
                   ai_package_tier_key: params[:ai_package_tier_key].presence },
         current_user: current_user
       )
@@ -245,15 +254,14 @@ module Organisations
 
       # Blank id = back to "Eigene Konfiguration", the Actor's own convention
       # (E1-C), so the dialog speaks about the same two cases the write does.
+      return invalid_package_selection if params.key?(:ai_package_id) && !valid_package_value?(params[:ai_package_id])
+
       target_id = params[:ai_package_id].presence
       @target_package = target_id && published_package(target_id)
       # Only reachable by hand-built URL: a withdrawn or unknown package has no
       # card to click. The published catalogue is the authority on what may be
       # offered, so there is no second copy of the Actor's refusal codes here.
-      if target_id.present? && @target_package.nil?
-        return redirect_to(organisation_ai_settings_path(@organisation, package_mode: @package_mode),
-                           alert: t('views.organisations.ai_settings.packages.switch.unavailable'))
-      end
+      return invalid_package_selection if target_id.present? && @target_package.nil?
 
       # The card asks the embedding question BEFORE the rung question (its two
       # branches are ordered that way), so a package that moves the lane AND has an
@@ -262,7 +270,7 @@ module Organisations
       # with :tier_not_offered / :tier_credential_unusable. Before P4b that ordering
       # was inert because the first branch was a disabled button; opening the door
       # turned it into a dead end that names a cost first. Same predicate the Actor
-      # resolves, so the two cannot disagree about which rung a blank request means.
+      # resolves for the explicit tier submitted by the form.
       if @target_package&.selection_tier_unusable?
         return redirect_to(organisation_ai_settings_path(@organisation),
                            alert: t('views.organisations.ai_settings.packages.switch.tier_unusable'))
@@ -281,17 +289,8 @@ module Organisations
       load_switch_consequences
     end
 
-    # Tests the org's ACTUAL chat configuration — package, BYOK or system credential,
-    # whichever governs. Since S7 that statement is finally true without a caveat:
-    # there is no form on this page any more whose contents the probe could disagree
-    # with (L5), and it runs through the GATE-FREE seam (L6), so an organisation that
-    # has not switched AI on yet — the normal state while setting up — gets an answer
-    # about its access instead of AiDisabledError.
-    #
-    # The eight-line rescue chain that used to live here is gone with the gates: two of
-    # its branches were the gates themselves, and the remaining four are the four
-    # outcomes Lalabase::Llm::ConnectionCheck names. The result is now also PERSISTED
-    # (L10) and feeds the hub card, instead of living exactly as long as this flash.
+    # The header checks the governing access. A list can be checked
+    # before activation. Package answers require both activation and quota.
     def test_connection
       authorize @organisation, :test_connection?, policy_class: AiSettingsPolicy
 
@@ -337,8 +336,7 @@ module Organisations
     # die individually in the background. Reporting the enqueue first would name the
     # symptom and bury the cause.
     #
-    # It never BLOCKS the activation. The opt-in is the compliance act and has to land
-    # whatever the technical state is; this only decides which sentence the admin reads.
+    # A missing search lane must never block activation of a configured chat or dictation access.
     def activation_flash(backfill)
       return { alert: t('flash.ai_settings.activated_without_embedding_access') } unless embedding_access_usable?
 
@@ -432,7 +430,12 @@ module Organisations
     # partially ignored can never be announced as a clean switch.
     def package_selection_notice(package_changed)
       package = @organisation.reload.ai_package
-      return t('flash.ai_settings.package_cleared') if package.nil?
+      if package.nil?
+        recipient = ::Lalabase::Llm::Factory.own_chat_recipient_label(@organisation)
+        return t('flash.ai_settings.package_cleared_to_own', recipient: recipient) if recipient
+
+        return t('flash.ai_settings.package_cleared')
+      end
       # The package column did not move ⇒ the customer changed the RUNG, not the
       # package. Announcing a package switch there would report a jurisdiction
       # decision they did not make — the one confusion §2's two axes exist to
@@ -450,6 +453,15 @@ module Organisations
       # Through AiPackage#tier_for, the shared "which row does key X mean"
       # lookup — a hand-written detect here would be a fourth copy of it.
       package.tier_for(key)&.label.presence || key
+    end
+
+    def valid_package_value?(id)
+      id.is_a?(String) && (id.empty? || id.present?)
+    end
+
+    def invalid_package_selection
+      redirect_to organisation_ai_settings_path(@organisation, package_mode: permitted_package_mode),
+                  alert: t('views.organisations.ai_settings.packages.switch.unavailable')
     end
 
     # The catalogue's own rule about what may be offered — `published` is
@@ -478,7 +490,11 @@ module Organisations
     # dialog about events that cannot happen — the org's `ai_enabled` default is
     # false, so this is the common case, not the exotic one.
     def load_switch_consequences
-      @current_package = @organisation.ai_package
+      if @organisation.ai_package_id.present?
+        package = AiPackage.with_customer_claims.find_by(id: @organisation.ai_package_id)
+        @organisation.association(:ai_package).target = package
+        @current_package = package if package&.curated?
+      end
       @current_jurisdiction = @current_package&.effective_jurisdiction
       @target_jurisdiction = @target_package&.effective_jurisdiction
       @jurisdiction_change = jurisdiction_change
@@ -608,7 +624,7 @@ module Organisations
     def target_search_label
       return t('views.organisations.ai_settings.packages.switch.recipient_custom') if @target_package.nil?
 
-      @target_package.embedding_credential&.display_label.presence ||
+      ::Lalabase::Llm::Factory.credential_recipient_label(@target_package.embedding_credential) ||
         t('views.organisations.ai_settings.packages.card.tier_provider_missing')
     end
 
@@ -695,7 +711,10 @@ module Organisations
     # this page (#show and #update's 422).
     def load_package_catalogue
       @package_catalogue = AiPackage.published.ordered.with_customer_claims.to_a
-      @current_package = resolve_current_package
+      package = resolve_current_package
+      @current_package = package if package&.curated?
+      @organisation.association(:ai_package).target = package
+      @chat_problem = ::Lalabase::Llm::Factory.chat_failure(@organisation, utility: false)&.first
       @package_provider_scope = filter_scope(params[:provider_scope])
       @package_processing_scope = filter_scope(params[:processing_scope])
       @packages = filter_packages(@package_provider_scope, @package_processing_scope)
@@ -747,7 +766,7 @@ module Organisations
     # with the harder of the two answers.
     def resolve_package_mode
       return permitted_package_mode if permitted_package_mode
-      return MODE_PACKAGES if @organisation.ai_package_id.present?
+      return MODE_PACKAGES if @current_package
       return MODE_CUSTOM if @organisation.ai_custom_access_configured?
 
       MODE_PACKAGES

@@ -36,7 +36,9 @@ de:
         not_alone: "In dieser Unterhaltung bist du nicht mehr allein. Über den Vorschlag entscheidest du nicht mehr."
         proposal_gone: "Dieser Vorschlag gilt nicht mehr."
       save_ai_configuration:
-        unknown_provider: "Unbekannter Anbieter."
+        unknown_provider: "Bitte wähle einen unterstützten Anbieter."
+        own_vertex: "Vertex ist nur über ein Paket verfügbar. Wähle für den eigenen Zugang einen anderen Anbieter."
+        missing_model: "Wähle ein Chat-Modell. Dein bisheriges Modell bleibt gespeichert."
         incomplete: "Für %{provider} fehlt noch: %{fields}. Ohne diese Angaben wäre der eigene Zugang unvollständig, und die KI würde für die Organisation als nicht konfiguriert gelten."
         unusable_token: "Der hinterlegte Schlüssel passt nicht zum Format, das %{provider} erwartet. Gespeichert würde er die KI für die Organisation abschalten, statt sie einzurichten."
         token_reentry_required: "Anbieter oder Endpunkt sollen sich ändern. Bitte trage den Schlüssel dafür erneut ein: er wird nie im Klartext angezeigt, und ohne diesen Schritt könnte ein bestehender Schlüssel an eine neue Adresse geschickt werden, ohne dass jemand ihn kennt."
@@ -171,6 +173,8 @@ de:
     # note or a meeting, the status of a repository index, its history and its mail. With
     # the status where the provider answered; the provider's own words stay in the log.
     llm:
+      missing_api_key: "Für diesen KI-Zugang fehlt der API-Schlüssel."
+      redirect_blocked: "Die Weiterleitung an einen anderen Empfänger wurde blockiert."
       error_for_readers:
         answered: "Der KI-Anbieter hat die Anfrage nicht erfüllt (HTTP %{status})."
         failed: "Die Anfrage an die KI ist fehlgeschlagen. Der Grund steht im Protokoll des Servers."
@@ -253,9 +257,8 @@ de:
         request_refused: "Der KI-Anbieter hat die Anfrage abgelehnt. Ein erneuter Versuch ändert daran nichts; bitte wenden Sie sich an den Betreiber dieser Instanz."
         request_refused_own_access: "Der KI-Anbieter hat die Anfrage abgelehnt. Diese Organisation nutzt einen eigenen Zugang: Ein Administrator kann in den KI-Einstellungen prüfen, ob das Modell verfügbar ist und Guthaben besteht."
       # Slice 5: JSON messages of the detect_participants endpoint — gate answers
-      # (ai_unavailable/empty/too_large) AND the service status mapping, one source.
+      # (empty/too_large) AND the service status mapping, one source.
       participant_detection:
-        ai_unavailable: "KI-Funktionen sind für diese Organisation nicht verfügbar."
         empty: "Kein Transkript übergeben — bitte zuerst ein Transkript einfügen."
         too_large: "Das Transkript ist zu groß für die KI-Erkennung (max. %{max_kb} KB)."
         ai_disabled: "KI-Funktionen sind für diese Organisation deaktiviert."
@@ -528,8 +531,6 @@ de:
       missing: Diese Mitgliedschaft gibt es nicht
       not_permitted: Du hast keine Berechtigung, Mitgliedschaften dieser Organisation zu entfernen
       own_membership: Du kannst deine eigene Mitgliedschaft nicht entfernen
-    customer_description:
-      fallback: Arbeiten am Projekt durchgeführt
   jobs:
     ai_chat:
       unauthorized: "Entschuldigung, der AI-Service ist derzeit nicht verfügbar. Bitte versuchen Sie es später erneut."

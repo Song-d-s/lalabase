@@ -17,7 +17,7 @@ require 'rails_helper'
 # shared example at the bottom (which deliberately does NOT stub the Factory).
 # Stubs here are key-scoped on purpose: a blanket receive(:for_feature) would
 # answer for a sibling's key too, and all three meetings rows resolve alike.
-RSpec.describe Meetings::AnalysisService do
+RSpec.describe Meetings::AnalysisService, :ci_guard do
   let(:organisation) { create(:organisation, ai_enabled: true) }
   let(:project) { create(:project, organisation: organisation) }
   let(:user) { create(:user, organisation: organisation) }
@@ -41,6 +41,8 @@ RSpec.describe Meetings::AnalysisService do
 
   before do
     ActsAsTenant.current_tenant = organisation
+    next if RSpec.current_example.metadata[:chat_wire]
+
     allow(Lalabase::Llm::Factory).to receive(:for_feature).with(:meeting_analysis, organisation).and_return(provider)
     allow(provider).to receive(:chat).and_return(chat_result)
     allow(Lalabase::Llm::UsageTracking).to receive(:record)
@@ -241,7 +243,7 @@ RSpec.describe Meetings::AnalysisService do
 
     it 'points to the AI settings when the organisation uses its own access' do
       organisation.update!(ai_provider: AiCredential::PROVIDER_ANTHROPIC,
-                           ai_access_token: 'sk-ant-test-token-that-is-long-enough')
+                           ai_access_token: 'sk-ant-test-token-that-is-long-enough', preferred_chat_model: 'claude-test')
       described_class.call(analysis: analysis)
       expect(analysis.reload.creation_error).to eq(I18n.t('services.meetings.analysis.request_refused_own_access'))
     end
@@ -338,6 +340,7 @@ RSpec.describe Meetings::AnalysisService do
     let(:transcript) { 'Some transcript' }
     let(:run_service) { -> { described_class.call(analysis: analysis) } }
     let(:metered_subject) { analysis }
+    let(:service_error) { analysis.reload.creation_error }
     let(:assert_run_succeeded) { -> { expect(analysis.reload.content).to eq('Analyse-Ergebnis.') } }
 
     it_behaves_like 'a meeting LLM service routed by the org chat choice',

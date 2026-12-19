@@ -369,9 +369,7 @@ class Organisations::TimeSessionGroupsController < Organisations::BaseController
     case result.code
     # Both carry an explanation the generic copy would throw away: WHY this group
     # cannot be generated (already invoiced) resp. WHY the feature is unavailable
-    # for this org (R3 — pinned provider, missing credential or no opt-in, each
-    # with its own copy). A refusal the user cannot act on is worse than no button
-    # at all.
+    # for this organisation.
     when :group_billed, :feature_unavailable then result.errors.first
     else t('flash.time_session_groups.descriptions_error')
     end

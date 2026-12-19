@@ -33,10 +33,15 @@ RSpec.describe 'Organisations::AiSettings activation (GDPR AI opt-in)', type: :r
     end
   end
 
+  def set_up_chat
+    organisation.update!(ai_provider: 'anthropic', ai_access_token: 'own-test', preferred_chat_model: 'chosen-model')
+  end
+
   describe 'as account_admin' do
     before { sign_in admin }
 
     it 'activates AI and records timestamp + acting admin' do
+      set_up_chat
       post activate_organisation_ai_settings_path(organisation)
 
       expect(response).to redirect_to(organisation_ai_overview_path(organisation))
@@ -44,6 +49,21 @@ RSpec.describe 'Organisations::AiSettings activation (GDPR AI opt-in)', type: :r
       expect(organisation.ai_enabled).to be(true)
       expect(organisation.ai_activated_at).to be_present
       expect(organisation.ai_activated_by).to eq(admin)
+    end
+
+    # The refusal covers every reason activation is not ready, a chosen package that
+    # cannot serve among them: it must not claim that nothing was chosen.
+    it 'refuses an unready activation without claiming that nothing was chosen' do
+      package = create(:ai_package, :with_tiers, active: true)
+      package.embedding_credential.update_columns(enabled: false)
+      organisation.update!(ai_package: package, ai_package_tier_key: 'thorough')
+      package.tiers.delete_all
+
+      post activate_organisation_ai_settings_path(organisation)
+
+      expect(response).to redirect_to(organisation_ai_settings_path(organisation))
+      expect(organisation.reload.ai_enabled).to be(false)
+      expect(flash[:alert]).to eq(I18n.t('flash.ai_settings.activation_not_ready'))
     end
 
     it 'deactivates AI but keeps the activation history' do
@@ -64,6 +84,7 @@ RSpec.describe 'Organisations::AiSettings activation (GDPR AI opt-in)', type: :r
     # filtered embeddings) is unit-tested in embeddings/activation_backfill_spec;
     # this request test pins the WHEN: activate — and only activate — runs it.
     it 'runs the activation backfill exactly on activate' do
+      set_up_chat
       allow(Embeddings::ActivationBackfill).to receive(:call)
 
       post activate_organisation_ai_settings_path(organisation)
@@ -81,6 +102,7 @@ RSpec.describe 'Organisations::AiSettings activation (GDPR AI opt-in)', type: :r
     end
 
     it 're-activation overwrites the previous activation record' do
+      set_up_chat
       previous_admin = create(:user)
       old_time = 3.weeks.ago
       organisation.update!(ai_enabled: false, ai_activated_at: old_time, ai_activated_by: previous_admin)
@@ -98,6 +120,8 @@ RSpec.describe 'Organisations::AiSettings activation (GDPR AI opt-in)', type: :r
     # lasting trace: ai_activated_at/_by hold the LATEST activation, so without these
     # rows every earlier one is overwritten and gone.
     describe 'the opt-in protocol' do
+      before { set_up_chat }
+
       # Deliberately tenant-SCOPED, not Activity.unscoped: the row landing in the right
       # mandant is one of the things #log_ai_switch's with_tenant exists to guarantee,
       # and an unscoped lookup would find a misfiled row just as happily as a correct
@@ -296,18 +320,195 @@ RSpec.describe 'Organisations::AiSettings activation (GDPR AI opt-in)', type: :r
       post test_connection_organisation_ai_settings_path(organisation)
 
       expect(flash[:alert]).not_to eq(I18n.t('shared.ai.disabled_admin_hint'))
-      # No system credential in this example, so the honest answer is "no access", not
-      # "AI is off" — a statement about the ACCESS, which is what the button asks about.
-      expect(flash[:alert]).to eq(I18n.t('flash.ai_settings.no_client', provider: 'OpenAI (GPT)'))
+      # The database provider value is irrelevant without a key or package.
+      expect(flash[:alert]).to eq(I18n.t('shared.ai.unavailable.no_chat_access'))
     end
 
     # L10: the verdict outlives the flash now. Without this the hub card is decoration —
     # it renders a state nothing ever writes.
-    it 'records the failed verdict on the organisation, not just in the flash' do
+    it 'records the failed verdict on the organisation, not just in the flash', :chat_wire do
+      organisation.update!(ai_provider: 'openai', ai_access_token: wire.key('own'), preferred_chat_model: 'gpt-test')
+      wire.status = '401 Unauthorized'
       post test_connection_organisation_ai_settings_path(organisation)
 
+      expect(wire.calls).to eq([['GET', 'api.openai.com', '/v1/models', nil, 'own']])
+      expect(flash[:alert]).to eq(I18n.t('flash.ai_settings.connection_key_rejected', provider: 'OpenAI (GPT)'))
       expect(organisation.reload.ai_connection_failed?).to be(true)
       expect(organisation.ai_connection_checked_at).to be_present
+    end
+
+    describe 'recipients before activation', :ci_guard, :aggregate_failures do
+      include LlmTransport
+
+      before { intercept_llm_transport }
+
+      def activation_notice(locale = :de)
+        get organisation_ai_overview_path(organisation, locale: locale)
+        expect(response).to have_http_status(:ok)
+        expect(llm_requests).to be_empty
+        Nokogiri::HTML(response.body).at_css('#ai_activation').text.squish
+      end
+
+      def endpoint(name)
+        create(:ai_credential, :openai_compatible, :eu_company, :not_metered,
+               display_name: "Service #{name}", api_base: "https://#{name}.invalid/v1")
+      end
+
+      def exercise_routes
+        organisation.update!(ai_enabled: true)
+        factory = Lalabase::Llm::Factory
+        messages = [{ role: 'user', content: 'Test' }]
+        factory.for_feature(:chat, organisation).chat(messages:)
+        factory.for_feature(:ticket_summary, organisation).chat(messages:)
+        factory.for_feature(:semantic_search, organisation, space: :active).embed_with_usage(text: 'Test')
+        factory.for_feature(:content_indexing, organisation, space: :configured).embed_with_usage(text: 'Test')
+      end
+
+      %i[de en].each do |locale|
+        it "names both chat tiers, live search, new indexing and dictation in #{locale}" do
+          package = create(:ai_package, :with_tiers, embedding_credential: endpoint('index'),
+                                                     embedding_model: 'new-index', embedding_dims: 1536)
+          package.tier_for('thorough').update!(chat_credential: endpoint('full'), chat_model: 'thorough-chat')
+          package.tier_for('fast').update!(chat_credential: endpoint('quick'), chat_model: 'fast-chat')
+          create(:ai_credential, :speech, display_name: 'Voice service')
+          space = ActsAsTenant.with_tenant(organisation) { create(:embedding_space, :byok, organisation: organisation) }
+          organisation.update!(ai_package: package, ai_package_tier_key: 'thorough', active_embedding_space_id: space.id)
+
+          notice = activation_notice(locale)
+          exercise_routes
+
+          routes = [
+            %w[POST full.invalid /v1/chat/completions thorough-chat],
+            %w[POST quick.invalid /v1/chat/completions fast-chat],
+            %w[POST vectors.example.test /v1/embeddings bge-1536],
+            %w[POST index.invalid /v1/embeddings new-index]
+          ]
+          expect(llm_requests).to eq(routes)
+          tasks = locale == :de ? %w[Chat Hilfsaufgaben Suche Indexierung] : ['Chat', 'Helper tasks', 'Search', 'Indexing']
+          rows = Nokogiri::HTML(response.body).css('#ai_activation li').map { |item| item.text.squish }
+          tasks.zip(llm_requests).each do |task, request|
+            expect(rows).to include(a_string_including(task, request.second))
+          end
+          expect(notice).to include('Service full', 'Service quick', 'Service index', 'Voice service')
+          expect(notice).not_to match(/OpenAI|Anthropic|USA/)
+        end
+      end
+
+      it 'shows only hosts of own endpoints, excluding paths, secrets and an unrelated system credential' do
+        endpoint('other').update!(active: true)
+        organisation.update!(ai_provider: 'openai_compatible', ai_api_base: 'https://chat.invalid/private/v1',
+                             ai_access_token: 'own-chat-token', preferred_chat_model: 'own-chat',
+                             embedding_provider: 'openai_compatible', embedding_api_base: 'https://embed.invalid/private/v1',
+                             embedding_access_token: 'own-embed-token', embedding_model: 'own-embed')
+        notice = activation_notice
+        exercise_routes
+
+        expect(llm_requests).to eq([%w[POST chat.invalid /private/v1/chat/completions own-chat]] * 2 +
+                                   [%w[POST embed.invalid /private/v1/embeddings own-embed]] * 2)
+        expect(notice).to include('chat.invalid', 'embed.invalid')
+        expect(notice).not_to match(%r{OpenAI|private/v1|own-chat-token|own-embed-token|other.invalid|Service other})
+      end
+
+      it 'keeps two providers with identical display names separate' do
+        package = create(:ai_package, :with_tiers, embedding_credential: endpoint('index'))
+        full = create(:ai_credential, :anthropic, :not_metered, display_name: 'Standard')
+        fast = create(:ai_credential, :not_metered, display_name: 'Standard')
+        package.tier_for('thorough').update!(chat_credential: full, chat_model: 'full-chat')
+        package.tier_for('fast').update!(chat_credential: fast, chat_model: 'quick-chat')
+        organisation.update!(ai_package: package, ai_package_tier_key: 'thorough')
+
+        activation_notice
+        organisation.update!(ai_enabled: true)
+        messages = [{ role: 'user', content: 'Test' }]
+        Lalabase::Llm::Factory.for_feature(:chat, organisation).chat(messages:)
+        Lalabase::Llm::Factory.for_feature(:ticket_summary, organisation).chat(messages:)
+        expect(llm_requests).to eq([%w[POST api.anthropic.com /v1/messages full-chat],
+                                    %w[POST api.openai.com /v1/chat/completions quick-chat]])
+        rows = Nokogiri::HTML(response.body).css('#ai_activation li').map { |item| item.text.squish }
+        expect(rows).to include(a_string_including('Chat', 'Anthropic'), a_string_including('Hilfsaufgaben', 'OpenAI'))
+      end
+
+      it 'names the recipient of the live dictation connection without connecting during the GET' do
+        service = FakeSpeechService.new
+        stub_const('Lalabase::Speech::MistralProtocol::ADDRESS', service.address)
+        create(:ai_credential, :speech, display_name: 'Voice service', default_model: 'speech-model')
+        notice = activation_notice
+        expect(service.requests).to be_empty
+
+        organisation.update!(ai_enabled: true)
+        _, connection = Lalabase::Llm::Factory.for_feature(:dictation, organisation).connection
+        raise 'Non-local speech target' unless connection.url.start_with?("#{service.address}?")
+
+        Timeout.timeout(5) { connection.run { |frame| connection.stop if frame } }
+        expect(service.requests.pluck(:path)).to eq(['/v1/audio/transcriptions/realtime?model=speech-model'])
+        expect(notice).to include('Diktat', 'Voice service', URI(connection.url).host)
+      ensure
+        service&.stop
+      end
+
+      def select_package_with(access)
+        package = create(:ai_package, :with_tiers)
+        package.tier_for('fast').update!(chat_credential: access, chat_model: nil)
+        package.embedding_credential.update_columns(enabled: false)
+        organisation.update!(ai_package: package, ai_package_tier_key: 'fast')
+      end
+
+      it 'excludes an unassigned system access from the preview and execution' do
+        create(:ai_credential, :active, :anthropic, :not_metered, name: 'Private account')
+        organisation.update!(ai_provider: 'anthropic')
+        expect(activation_notice).not_to match(/Anthropic|Private account/)
+        organisation.update!(ai_enabled: true)
+        expect { Lalabase::Llm::Factory.for_feature(:chat, organisation) }
+          .to raise_error(Lalabase::Llm::Factory::MissingCredentialError)
+        expect(llm_requests).to be_empty
+      end
+
+      it 'names the provider of a system access without exposing its internal account name' do
+        access = create(:ai_credential, :active, :anthropic, :not_metered, name: 'Private account', display_name: nil,
+                                                                           default_model: 'system-chat')
+        select_package_with(access)
+        notice = activation_notice
+        organisation.update!(ai_enabled: true)
+        Lalabase::Llm::Factory.for_feature(:chat, organisation).chat(messages: [{ role: 'user', content: 'Test' }])
+
+        expect(llm_requests).to eq([%w[POST api.anthropic.com /v1/messages system-chat]])
+        expect(notice).to include('Anthropic (Claude)')
+        expect(notice).not_to match(/Private account|OpenAI|USA/)
+      end
+
+      it 'keeps the working chat recipient visible if the held search key cannot be decrypted' do
+        space = ActsAsTenant.with_tenant(organisation) { create(:embedding_space, :byok, organisation: organisation) }
+        # Damage only the synthetic ciphertext, bypassing the encrypting attribute writer.
+        ActsAsTenant.with_tenant(organisation) do
+          EmbeddingSpace.where(id: space.id).update_all("access_token = 'unreadable'")
+        end
+        organisation.update!(ai_provider: 'anthropic', ai_access_token: 'own-key', preferred_chat_model: 'own-model',
+                             active_embedding_space_id: space.id)
+
+        notice = activation_notice
+        organisation.update!(ai_enabled: true)
+        Lalabase::Llm::Factory.for_feature(:chat, organisation).chat(messages: [{ role: 'user', content: 'Test' }])
+
+        expect(llm_requests).to eq([%w[POST api.anthropic.com /v1/messages own-model]])
+        expect(notice).to include('Anthropic (Claude)')
+        expect(notice).not_to match(/unreadable|vectors.example.test|OpenAI/)
+      end
+
+      it 'names a provider once when its access carries the provider name as its label' do
+        access = create(:ai_credential, :active, :anthropic, :not_metered, display_name: 'Anthropic (Claude)',
+                                                                           default_model: 'system-chat')
+        select_package_with(access)
+        activation_notice
+
+        rows = Nokogiri::HTML(response.body).css('#ai_activation li').map { |item| item.text.squish }
+        expect(rows).to contain_exactly(a_string_ending_with('· Anthropic (Claude)'))
+      end
+
+      it 'names no recipient when there is no access' do
+        notice = activation_notice
+        expect(notice).to include('Kein Empfänger')
+        expect(notice).not_to match(/OpenAI|Anthropic|USA/)
+      end
     end
 
     # ⚠️ The switch is rendered on the HUB since doc/ki_zugang_umbau_plan.md D1, not on
@@ -316,6 +517,7 @@ RSpec.describe 'Organisations::AiSettings activation (GDPR AI opt-in)', type: :r
     # and that is a statement about the pair.
     describe 'where the switch is rendered' do
       it 'offers the activate action on the hub while AI is off, and no deactivate' do
+        set_up_chat
         get organisation_ai_overview_path(organisation)
 
         expect(response.body).to include(activate_organisation_ai_settings_path(organisation))
@@ -449,10 +651,12 @@ RSpec.describe 'Organisations::AiSettings activation (GDPR AI opt-in)', type: :r
   # writes the fragment only after the embedding call returns), and the first symptom was
   # a search missing content days later, with the banner blaming "AI ranking".
   #
-  # The activation itself must survive every branch below: the opt-in is a compliance act
-  # and may never be blocked by a technical state — only described honestly.
+  # Chat can be enabled independently of a missing embedding lane.
   describe 'what activation reports back' do
-    before { sign_in admin }
+    before do
+      set_up_chat
+      sign_in admin
+    end
 
     def flash_after_activate
       post activate_organisation_ai_settings_path(organisation)

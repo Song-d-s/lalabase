@@ -229,6 +229,9 @@
     </div>
   <% end %>
 
+  <p class="mt-5 text-sm text-body">
+    <%= @target_package ? ai_package_selection_hint(@target_package) : ai_deselection_hint(@organisation) %>
+  </p>
   <div class="mt-6 flex flex-wrap items-center gap-3">
     <%# The SAME write the card used to fire directly, with the same blank-id
         convention for the way back (E1-C) — the dialog is a step in front of it,
@@ -240,7 +243,8 @@
       icon: "arrow-left-right",
       form: { action: select_package_organisation_ai_settings_path(@organisation),
               method: :post,
-              params: { ai_package_id: @target_package&.id.to_s } }
+              params: { ai_package_id: @target_package&.id.to_s,
+                        ai_package_tier_key: @target_package&.default_selection_tier&.key }.compact }
     ) do %>
       <%= t('views.organisations.ai_settings.packages.switch.confirm_button') %>
     <% end %>

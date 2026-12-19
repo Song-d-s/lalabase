@@ -144,6 +144,15 @@ RSpec.describe AiPackageTier do
   end
 
   describe '#effective_chat_model' do
+    it 'allows a tier model without a credential model and refuses two blank values' do
+      tier = build(:ai_package_tier, chat_model: 'gpt-test',
+                                     chat_credential: build(:ai_credential, default_model: ' '))
+      expect(tier).to be_usable_for_chat
+      tier.chat_model = ' '
+      expect(tier.effective_chat_model).to be_nil
+      expect(tier.chat_failure).to eq(:missing_model)
+    end
+
     it 'prefers the tier override over the credential default (§6.1)' do
       tier = build(:ai_package_tier, chat_model: 'claude-sonnet-4',
                                      chat_credential: create(:ai_credential, default_model: 'gpt-4'))
@@ -163,6 +172,93 @@ RSpec.describe AiPackageTier do
                                      chat_credential: create(:ai_credential, default_model: 'gpt-4'))
 
       expect(tier.effective_chat_model).to eq('gpt-4')
+    end
+  end
+
+  # The one answer the factory, the registry and the settings page take from a
+  # tier: which reason keeps it from chat, or nil. Built, never saved: a row the
+  # validations above would refuse can still be read later (a credential edited
+  # behind the tier), and that is exactly the case this method must refuse.
+  describe '#chat_failure' do
+    def tier_on(credential, chat_model: 'chosen-model')
+      build(:ai_package_tier, chat_model: chat_model, chat_credential: credential)
+    end
+
+    it 'answers nil for every provider on a complete access' do
+      [build(:ai_credential), build(:ai_credential, :anthropic), build(:ai_credential, :google),
+       build(:ai_credential, :openai_compatible)].each do |credential|
+        expect(tier_on(credential).chat_failure).to be_nil, credential.provider
+      end
+    end
+
+    it 'refuses a tier without a credential as unsuitable, not as a missing model' do
+      expect(tier_on(nil, chat_model: nil).chat_failure).to eq(:unsuitable_access)
+    end
+
+    it 'refuses a credential whose additional config is not an object' do
+      expect(tier_on(build(:ai_credential, additional_config: %w[project_id])).chat_failure).to eq(:unsuitable_access)
+      expect(tier_on(build(:ai_credential, additional_config: nil)).chat_failure).to be_nil
+    end
+
+    it 'refuses a credential that is disabled, serves no chat or holds no key' do
+      expect(tier_on(build(:ai_credential, enabled: false)).chat_failure).to eq(:unsuitable_access)
+      expect(tier_on(build(:ai_credential, :embedding_only)).chat_failure).to eq(:unsuitable_access)
+      expect(tier_on(build(:ai_credential, access_token: '')).chat_failure).to eq(:unsuitable_access)
+    end
+
+    it 'names a provider the factory cannot build as unsupported' do
+      expect(tier_on(build(:ai_credential, provider: 'cohere')).chat_failure).to eq(:unsupported_provider)
+    end
+
+    it 'asks the access before the model: a broken access without a model is unsuitable' do
+      expect(tier_on(build(:ai_credential, enabled: false, default_model: nil), chat_model: nil).chat_failure)
+        .to eq(:unsuitable_access)
+    end
+
+    it 'names a missing model last, once the access could serve' do
+      expect(tier_on(build(:ai_credential, default_model: nil), chat_model: ' ').chat_failure).to eq(:missing_model)
+    end
+
+    describe 'a Vertex access' do
+      def vertex(config)
+        tier_on(build(:ai_credential, :google, additional_config: config))
+      end
+
+      it 'needs a project and a region, each as text' do
+        expect(vertex({ 'location' => 'europe-west3' }).chat_failure).to eq(:unsuitable_access)
+        expect(vertex({ 'project_id' => 'lala-eu' }).chat_failure).to eq(:unsuitable_access)
+        expect(vertex({ 'project_id' => 'lala-eu', 'location' => ' ' }).chat_failure).to eq(:unsuitable_access)
+        expect(vertex({ 'project_id' => %w[lala-eu], 'location' => 'europe-west3' }).chat_failure).to eq(:unsuitable_access)
+        expect(vertex({ 'project_id' => 'lala-eu', 'location' => 3 }).chat_failure).to eq(:unsuitable_access)
+      end
+
+      # The global endpoint promises no region, whatever the package says about where data goes.
+      ['global', 'GLOBAL', ' Global '].each do |location|
+        it "refuses the location #{location.inspect}" do
+          expect(vertex({ 'project_id' => 'lala-eu', 'location' => location }).chat_failure).to eq(:unsuitable_access)
+        end
+      end
+
+      it 'accepts a region whose name only contains the word' do
+        expect(vertex({ 'project_id' => 'lala-eu', 'location' => 'global-west1' }).chat_failure).to be_nil
+      end
+    end
+
+    describe 'an OpenAI-compatible access' do
+      def compatible(api_base)
+        tier_on(build(:ai_credential, :openai_compatible, api_base: api_base))
+      end
+
+      it 'needs an HTTP address with a host, operator endpoints included' do
+        expect(compatible('http://inference.internal/v1').chat_failure).to be_nil
+        expect(compatible('https:///v1').chat_failure).to eq(:unsuitable_access)
+        expect(compatible('ftp://inference.example/v1').chat_failure).to eq(:unsuitable_access)
+        expect(compatible('https://exa mple.com/v1').chat_failure).to eq(:unsuitable_access)
+      end
+
+      it 'refuses a credential without any endpoint' do
+        expect(compatible(nil).chat_failure).to eq(:unsuitable_access)
+      end
     end
   end
 

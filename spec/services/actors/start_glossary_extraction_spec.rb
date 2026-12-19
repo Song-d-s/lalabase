@@ -151,7 +151,7 @@ RSpec.describe Actors::StartGlossaryExtraction, :ci_guard do
   describe 'AI' do
     let(:availability) do
       Lalabase::Llm::FeatureRegistry::Availability.new(available: false, reason: :no_credential,
-                                                       required_provider: 'openai')
+                                                       provider_name: 'openai')
     end
 
     it 'refuses with the hint of the registry when the extraction has no AI, and writes no run' do
@@ -368,7 +368,7 @@ RSpec.describe Actors::StartGlossaryExtraction, :ci_guard do
     context 'without AI for the extraction' do
       let(:availability) do
         Lalabase::Llm::FeatureRegistry::Availability.new(available: false, reason: :no_credential,
-                                                         required_provider: 'openai')
+                                                         provider_name: 'openai')
       end
 
       it 'refuses with the hint of the registry, as for a run over the organisation' do

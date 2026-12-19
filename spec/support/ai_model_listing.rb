@@ -42,6 +42,6 @@ end
 RSpec.configure do |config|
   %i[request system].each do |type|
     config.include AiModelListing, type: type
-    config.before(:each, type: type) { keep_ai_model_lists_offline }
+    config.before(:each, type: type) { |example| keep_ai_model_lists_offline unless example.metadata[:chat_wire] }
   end
 end

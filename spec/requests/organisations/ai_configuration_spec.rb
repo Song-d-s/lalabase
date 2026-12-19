@@ -36,7 +36,9 @@ RSpec.describe 'Organisations::AiConfigurations', type: :request do
   end
 
   def stub_probe(answer)
-    probe = instance_double(Lalabase::Llm::OpenAiProvider, answer_check: true, customer_endpoint?: false)
+    probe = instance_double(Lalabase::Llm::OpenAiProvider, answer_check: true, customer_endpoint?: false,
+                                                           configured_chat_model: 'gpt-test', provider_name: 'openai',
+                                                           billing_credential: nil, verify_chat_access!: true)
     allow(probe).to receive(:connectivity_check) { answer.is_a?(Exception) ? raise(answer) : answer }
     allow(Lalabase::Llm::Factory).to receive(:chat_probe).and_return(probe)
   end
@@ -82,16 +84,13 @@ RSpec.describe 'Organisations::AiConfigurations', type: :request do
         expect(response.body).to match(/id="ai_api_base_field"[^>]*disabled|disabled[^>]*id="ai_api_base_field"/)
       end
 
-      # A password field with an "sk-…" placeholder is the wrong widget for Vertex: it
-      # takes a multi-line service-account JSON, and an API key there would silently use
-      # the GLOBAL endpoint and void EU data residency.
-      it 'offers a textarea rather than a key field for google' do
+      it 'does not offer an own Google service account, even with a legacy provider value' do
         organisation.update!(ai_provider: 'google')
 
         get organisation_ai_configuration_path(organisation)
 
-        expect(response.body).to include('<textarea')
-        expect(response.body).to include('id="ai_access_token_json"')
+        expect(response.body).not_to include('id="ai_access_token_json"')
+        expect(response.body).not_to include('value="google"')
       end
 
       # The third occurrence of the "AI is off" box, and the reason it became a partial
@@ -110,7 +109,7 @@ RSpec.describe 'Organisations::AiConfigurations', type: :request do
       # year literally rather than re-deriving the view's own `format:`, which would
       # follow the view into any format and prove nothing.
       it 'names the year of the stored check, so an old verdict cannot read as today' do
-        organisation.update!(ai_provider: 'openai', ai_access_token: openai_key,
+        organisation.update!(ai_provider: 'openai', ai_access_token: openai_key, preferred_chat_model: 'gpt-test',
                              ai_connection_status: Organisation::AI_CONNECTION_OK,
                              ai_connection_checked_at: Time.zone.local(2024, 3, 5, 14, 32))
 
@@ -238,8 +237,7 @@ RSpec.describe 'Organisations::AiConfigurations', type: :request do
       end
     end
 
-    # The model of a stored access: chosen from the list its key can name, with a
-    # default, and saved by a form that never asks for the key.
+    # The model form names the choice without asking for the key again.
     describe 'the model of a stored access' do
       let(:anthropic_key) { "sk-ant-#{'a' * 95}" }
       let(:configuration) { 'views.organisations.ai_overview.configuration' }
@@ -266,11 +264,11 @@ RSpec.describe 'Organisations::AiConfigurations', type: :request do
           stub_ai_model_list(['claude-opus-5-5', 'Claude Opus 5.5'], ['claude-haiku-4-5-20251001', 'Claude Haiku 4.5'])
         end
 
-        it 'offers the default first and then the list, the default chosen' do
+        it 'asks for an explicit choice before the first listed model' do
           get organisation_ai_configuration_path(organisation)
 
           expect(model_options).to eq(
-            [[I18n.t("#{configuration}.model_default_option", model: 'Claude Haiku 4.5'), ''],
+            [[I18n.t("#{configuration}.model_prompt"), ''],
              ['Claude Opus 5.5 (claude-opus-5-5)', 'claude-opus-5-5'],
              ['Claude Haiku 4.5 (claude-haiku-4-5-20251001)', 'claude-haiku-4-5-20251001']]
           )
@@ -279,7 +277,7 @@ RSpec.describe 'Organisations::AiConfigurations', type: :request do
 
         it 'names the model in the line of the stored access' do
           get organisation_ai_configuration_path(organisation)
-          expect(current_line).to include(I18n.t("#{configuration}.current_model_default", model: 'Claude Haiku 4.5'))
+          expect(current_line).to include(I18n.t('shared.ai.unavailable.missing_model'))
 
           organisation.update!(preferred_chat_model: 'claude-opus-5-5')
           get organisation_ai_configuration_path(organisation)
@@ -327,13 +325,14 @@ RSpec.describe 'Organisations::AiConfigurations', type: :request do
                                                          ai_access_token: anthropic_key, ai_provider: 'anthropic')
         end
 
-        it 'goes back to the default with the empty choice' do
+        it 'keeps the previous choice on a rejected empty model' do
           organisation.update!(preferred_chat_model: 'claude-opus-5-5')
 
           patch organisation_ai_configuration_path(organisation),
                 params: { ai_provider: 'anthropic', preferred_chat_model: '' }
 
-          expect(organisation.reload.preferred_chat_model).to be_nil
+          expect(response).to have_http_status(:unprocessable_content)
+          expect(organisation.reload.preferred_chat_model).to eq('claude-opus-5-5')
         end
 
         it 'notes the change of the model in the protocol' do
@@ -351,7 +350,8 @@ RSpec.describe 'Organisations::AiConfigurations', type: :request do
           allow(Lalabase::Llm::Factory).to receive(:chat_probe) do |checked|
             seen = checked.preferred_chat_model
             instance_double(Lalabase::Llm::AnthropicProvider, connectivity_check: true, answer_check: true,
-                                                              customer_endpoint?: false)
+                                                              customer_endpoint?: false, configured_chat_model: seen,
+                                                              provider_name: 'anthropic', billing_credential: nil, verify_chat_access!: true)
           end
 
           patch organisation_ai_configuration_path(organisation),
@@ -413,11 +413,11 @@ RSpec.describe 'Organisations::AiConfigurations', type: :request do
           stub_ai_model_list(Lalabase::Llm::Provider::RateLimitError.new('429'))
         end
 
-        it 'still draws the page, with the default and the stored model, and says the list is missing' do
+        it 'keeps the stored model and reports the missing list' do
           get organisation_ai_configuration_path(organisation)
 
           expect(response).to have_http_status(:ok)
-          expect(model_options.map(&:last)).to eq(['', 'claude-opus-5-5'])
+          expect(model_options.map(&:last)).to eq(['claude-opus-5-5'])
           expect(selected_model).to eq('claude-opus-5-5')
           expect(page.at_css('#ai_model_list_unavailable').text.squish)
             .to eq(I18n.t("#{configuration}.model_list_unavailable", provider: 'Anthropic (Claude)'))
@@ -435,6 +435,8 @@ RSpec.describe 'Organisations::AiConfigurations', type: :request do
 
           get organisation_ai_configuration_path(organisation)
 
+          expect(current_line).to include('llm.example.com')
+          expect(current_line).not_to include('/v1')
           expect(model_options).to eq([%w[my-model my-model], %w[other-model other-model]])
           expect(selected_model).to eq('my-model')
         end
@@ -458,15 +460,16 @@ RSpec.describe 'Organisations::AiConfigurations', type: :request do
         end
       end
 
-      context 'with Google, whose list is fixed' do
-        it 'offers the fixed list without asking anybody' do
+      context 'with a historical own Google access' do
+        it 'directs the administrator to a Vertex package without offering a model' do
           sa_json = { type: 'service_account', project_id: 'p', private_key: 'PEM',
                       client_email: 'vertex@p.iam.gserviceaccount.com' }.to_json
           organisation.update!(ai_provider: 'google', ai_access_token: sa_json)
 
           get organisation_ai_configuration_path(organisation)
 
-          expect(model_options.map(&:last)).to eq(['', 'gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.5-flash-lite'])
+          expect(model_options).to be_empty
+          expect(current_line).to include('Google', I18n.t('shared.ai.unavailable.own_vertex'))
         end
       end
 
@@ -506,7 +509,8 @@ RSpec.describe 'Organisations::AiConfigurations', type: :request do
         seen = nil
         allow(Lalabase::Llm::Factory).to receive(:chat_probe) do |org|
           seen = org.ai_organization_id
-          instance_double(Lalabase::Llm::OpenAiProvider, connectivity_check: true, answer_check: true)
+          instance_double(Lalabase::Llm::OpenAiProvider, connectivity_check: true, answer_check: true,
+                                                         configured_chat_model: nil, provider_name: 'openai', billing_credential: nil, verify_chat_access!: true)
         end
 
         patch organisation_ai_configuration_path(organisation),
@@ -520,7 +524,7 @@ RSpec.describe 'Organisations::AiConfigurations', type: :request do
         stub_probe(true)
 
         patch organisation_ai_configuration_path(organisation),
-              params: { ai_provider: 'openai', ai_access_token: openai_key, check: '1' }
+              params: { ai_provider: 'openai', ai_access_token: openai_key, preferred_chat_model: 'gpt-test', check: '1' }
 
         expect(flash[:notice]).to eq(I18n.t('flash.ai_settings.connection_success', provider: 'OpenAI (GPT)'))
         expect(organisation.reload.ai_connection_ok?).to be(true)
@@ -564,6 +568,7 @@ RSpec.describe 'Organisations::AiConfigurations', type: :request do
               params: { ai_provider: 'openai', ai_access_token: openai_key }
 
         expect(Lalabase::Llm::Factory).not_to have_received(:chat_probe)
+        expect(flash[:notice]).to eq(I18n.t('flash.ai_configurations.saved_without_model'))
       end
     end
 
@@ -616,7 +621,7 @@ RSpec.describe 'Organisations::AiConfigurations', type: :request do
     before { sign_in member }
 
     # Stricter than the read-only pages of the area have to be: this screen shows the
-    # masked key and writes the columns every AI call routes on.
+    # access and writes the columns that route the organisation's own chat.
     it 'is denied the screen' do
       get organisation_ai_configuration_path(organisation)
 

@@ -29,12 +29,169 @@ RSpec.describe Lalabase::Llm::Provider do
       expect { provider.embed(text: 'x') }.to raise_error(described_class::NotSupportedError)
     end
 
-    it 'raises NotImplementedError on default_chat_model' do
-      expect { provider.default_chat_model }.to raise_error(NotImplementedError)
+    it 'rejects a missing chat model across all adapters' do
+      expect { provider.default_chat_model }.to raise_error(described_class::Error,
+                                                            I18n.t('shared.ai.unavailable.missing_model'))
     end
 
     it 'raises NotImplementedError on connectivity_check (concrete providers must implement it)' do
       expect { provider.connectivity_check }.to raise_error(NotImplementedError)
+    end
+  end
+
+  describe 'the configured model at the HTTP boundary', :ci_guard, :chat_wire, :aggregate_failures do
+    let(:messages) { [{ role: 'user', content: 'Test' }] }
+
+    context 'when the selected model does not answer' do
+      let(:provider) do
+        create(:ai_credential, :active, access_token: wire.key('other'))
+        package = create(:ai_package, :with_tiers)
+        selected = create(:ai_credential, :openai_compatible, :not_metered, access_token: wire.key('selected'),
+                                                                            api_base: 'https://chosen.invalid/v1')
+        package.tier_for('thorough').update!(chat_credential: selected, chat_model: 'chosen-model')
+        org = create(:organisation, ai_package: package, ai_package_tier_key: 'thorough', ai_provider: 'openai',
+                                    ai_access_token: wire.key('unused'), preferred_chat_model: 'unused')
+        Lalabase::Llm::Factory.for_feature(:chat, org)
+      end
+
+      { '401 Unauthorized' => described_class::AuthError, '403 Forbidden' => described_class::RequestRefusedError,
+        '429 Too Many Requests' => described_class::RateLimitError, timeout: Faraday::TimeoutError }.each do |status, error|
+        it "never attempts another access after #{status}" do
+          if status == :timeout
+            wire.on_request = ->(_) { raise Net::ReadTimeout }
+          else
+            wire.status = status
+          end
+
+          expect { provider.chat(messages: messages) }.to raise_error(error)
+          expect(wire.calls).to eq([['POST', 'chosen.invalid', '/v1/chat/completions', 'chosen-model', 'selected']])
+        end
+      end
+    end
+
+    it 'streams the selected model and stops the held provider after a model change' do
+      org = create(:organisation, ai_provider: 'openai', ai_access_token: wire.key('stream'), preferred_chat_model: 'gpt-selected')
+      provider = Lalabase::Llm::Factory.for_feature(:chat, org)
+      deltas = []
+      result = provider.stream_chat(messages: messages) { |delta| deltas << delta }
+
+      expect(deltas).to eq(['Test OK.'])
+      expect(result).to include(model_used: 'gpt-selected', token_usage: hash_including(total_tokens: 6, estimated: false))
+
+      org.update_columns(preferred_chat_model: 'gpt-new')
+
+      expect { provider.stream_chat(messages: messages) { |delta| deltas << delta } }
+        .to raise_error(Lalabase::Llm::Factory::MissingCredentialError) { |error| expect(error.reason).to eq(:access_changed) }
+      expect(wire.calls).to eq([['POST', 'api.openai.com', '/v1/chat/completions', 'gpt-selected', 'stream']])
+    end
+
+    it 'checks the package again after the OAuth round trip' do
+      access = create(:ai_credential, :google, :not_metered, access_token: wire.service_account)
+      package = create(:ai_package, :with_tiers)
+      package.tier_for('fast').update!(chat_credential: access, chat_model: 'gemini-selected')
+      org = create(:organisation, ai_package: package, ai_package_tier_key: 'fast')
+      provider = Lalabase::Llm::Factory.for_feature(:chat, org)
+      wire.on_request = lambda do |_request|
+        access.update_columns(enabled: false)
+        nil
+      end
+
+      expect { provider.chat(messages: messages) }
+        .to raise_error(Lalabase::Llm::Factory::MissingCredentialError) { |error| expect(error.reason).to eq(:access_changed) }
+      expect(wire.calls).to eq([['POST', 'www.googleapis.com', '/oauth2/v4/token', nil, 'mint']])
+    end
+
+    it 'permits an Anthropic SDK retry on exactly the same access' do
+      org = create(:organisation, ai_provider: 'anthropic', ai_access_token: wire.key('test'), preferred_chat_model: 'selected')
+      provider = Lalabase::Llm::Factory.for_feature(:chat, org)
+      wire.on_request = lambda do |_request|
+        if wire.calls.one?
+          wire.status = '429 Too Many Requests'
+          { error: { type: 'rate_limit_error', message: 'retry' } }
+        else
+          wire.status = '200 OK'
+          nil
+        end
+      end
+
+      expect(provider.chat(messages: messages).fetch(:model_used)).to eq('selected')
+      expect(wire.calls).to eq([['POST', 'api.anthropic.com', '/v1/messages', 'selected', 'test']] * 2)
+    end
+
+    it 'stops an Anthropic SDK retry when the key is removed after the first attempt' do
+      org = create(:organisation, ai_provider: 'anthropic', ai_access_token: wire.key('test'), preferred_chat_model: 'selected')
+      provider = Lalabase::Llm::Factory.for_feature(:chat, org)
+      wire.status = '429 Too Many Requests'
+      wire.on_request = lambda do |_request|
+        org.update_columns(ai_access_token: nil)
+        { error: { type: 'rate_limit_error', message: 'retry' } }
+      end
+
+      expect { provider.chat(messages: messages) }
+        .to raise_error(Lalabase::Llm::Factory::MissingCredentialError) { |error| expect(error.reason).to eq(:access_changed) }
+      expect(wire.calls).to eq([['POST', 'api.anthropic.com', '/v1/messages', 'selected', 'test']])
+    end
+
+    [Lalabase::Llm::OpenAiProvider, Lalabase::Llm::OpenAiCompatibleProvider,
+     Lalabase::Llm::AnthropicProvider, Lalabase::Llm::GoogleVertexProvider].each do |adapter|
+      context adapter.provider_name do
+        let(:options) do
+          case adapter.provider_name
+          when 'google'
+            { api_key: wire.service_account, additional_config: { 'project_id' => 'sample', 'location' => 'europe-west3' } }
+          when 'openai_compatible'
+            { api_key: wire.key('test'), uri_base: 'https://compatible.invalid/v1', operator_endpoint: true }
+          else
+            { api_key: wire.key('test') }
+          end
+        end
+        let(:unconfigured) { adapter.new(**options, chat_model: ' ') }
+        let(:missing_model) { I18n.t('shared.ai.unavailable.missing_model') }
+
+        it 'refuses a stream on a previously valid package after removal, before OAuth or chat' do
+          package = create(:ai_package, :with_tiers)
+          tier = package.tier_for('fast')
+          credential = tier.chat_credential
+          credential.update_columns(provider: adapter.provider_name, access_token: options[:api_key],
+                                    additional_config: options[:additional_config], api_base: options[:uri_base])
+          org = create(:organisation, ai_package: package, ai_package_tier_key: 'fast')
+          provider = Lalabase::Llm::Factory.for_feature(:chat, org)
+          expect(provider).to be_a(adapter)
+
+          tier.delete
+
+          expect { provider.stream_chat(messages: messages) { |_| nil } }
+            .to raise_error(Lalabase::Llm::Factory::MissingCredentialError) { |error| expect(error.reason).to eq(:access_changed) }
+          expect(wire.calls).to be_empty
+        end
+
+        it 'asks the configured model for a synthetic answer' do
+          expect(adapter.new(**options, chat_model: 'selected').answer_check).to be(true)
+          expect(wire.calls.map { |call| call[3] }).to eq(adapter.provider_name == 'google' ? [nil, 'selected'] : ['selected'])
+        end
+
+        it 'stops chat before HTTP, including OAuth' do
+          expect { unconfigured.chat(messages: messages) }.to raise_error(described_class::Error, missing_model)
+          expect(wire.calls).to be_empty
+        end
+
+        it 'stops streaming before HTTP, including OAuth' do
+          expect { unconfigured.stream_chat(messages: messages) { |_| nil } }
+            .to raise_error(described_class::Error, missing_model)
+          expect(wire.calls).to be_empty
+        end
+
+        it 'stops an answer check before HTTP, including OAuth' do
+          expect { unconfigured.answer_check }.to raise_error(described_class::Error, missing_model)
+          expect(wire.calls).to be_empty
+        end
+
+        it 'cannot supply a missing selection in the request' do
+          expect { unconfigured.chat(messages: messages, model: 'request', provider_options: { model: 'other' }) }
+            .to raise_error(described_class::Error, missing_model)
+          expect(wire.calls).to be_empty
+        end
+      end
     end
   end
 

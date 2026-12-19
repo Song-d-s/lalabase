@@ -70,17 +70,8 @@ class Organisation < ApplicationRecord
   # ================================
   # AI CREDENTIALS SYSTEM
   # ================================
-  # This system provides hierarchical AI provider management with three fallback levels:
-  # 1. Organisation-specific credentials (stored in this model)
-  # 2. System-wide credentials (managed via admin interface)
-  # 3. Environment variables (backwards compatibility)
-  #
-  # Features:
-  # - Multi-provider support (OpenAI, Anthropic, Google, Cohere)
-  # - Encrypted credential storage
-  # - Usage tracking and cost estimation
-  # - Automatic failover between credential sources
-  # - Client wrapper for transparent usage monitoring
+  # Chat uses the selected package tier or an explicit own configuration.
+  # Embedding and speech access are resolved independently.
   # ================================
 
   # Encrypt AI credentials
@@ -259,6 +250,7 @@ class Organisation < ApplicationRecord
   # is not invalidated on unrelated saves (mirrors AiCredentialProviderRules).
   # ai_provider is written only org-side (Organisations::AiSettingsController),
   # so unlike AiCredential no Admin:: twin needs the rule.
+  before_validation :normalize_ai_provider, if: :will_save_change_to_ai_provider?
   validates :ai_provider, inclusion: {
     in: ->(_org) { AiCredential.implemented_providers },
     message: :supported_provider
@@ -357,29 +349,8 @@ class Organisation < ApplicationRecord
   # Lalabase::Llm::UsageTracking. The GDPR opt-in gate + BYOK routing live there, so
   # there is no longer a second client path to keep in sync.
 
-  # Check if organisation has its own AI credentials configured
-  #
-  # @param provider [String] AI provider to check
-  # @return [Boolean] true if organisation has own credentials for this provider
-  def has_own_ai_credentials?(provider = AiCredential::PROVIDER_OPENAI)
-    ai_access_token.present? && (ai_provider.blank? || ai_provider == provider)
-  end
+  include OwnChatAccess
 
-  # Has this organisation actually set up its OWN access, i.e. is there something behind
-  # "Eigene Konfiguration" (doc/ki_zugang_umbau_plan.md D7)?
-  #
-  # ONE owner for a rule that four surfaces need since the rebuild: the "Aktuell" line,
-  # the chooser tile's "Aktiv" chip, the custom pane and the hub's access card. It was
-  # written inline in the view before there was more than one reader, and four copies of
-  # the same expression is precisely the duplicated-enforcement trap CLAUDE.md names.
-  #
-  # ⚠️ NOT the same question as `ai_package_id.blank?`. A blank package id means "own
-  # configuration" (convention E1-C) and says nothing about whether credentials exist —
-  # which is why a fresh organisation used to read "Eigene Konfiguration · Gewählt"
-  # without anyone ever having chosen anything. The distinction lives here, in the
-  # derivation, deliberately without a third column in the schema.
-  #
-  # @return [Boolean]
   # The project meetings without a project land in, or nil. An archived project
   # takes no meetings, so it counts as not set; the column stays, restoring the
   # project brings the inbox back. Sets its own tenant: Project requires one, and
@@ -387,10 +358,6 @@ class Organisation < ApplicationRecord
   def meeting_inbox
     project = ActsAsTenant.with_tenant(self) { meeting_inbox_project }
     project unless project.nil? || project.archived?
-  end
-
-  def ai_custom_access_configured?
-    has_own_ai_credentials?(ai_provider.presence || AiCredential::PROVIDER_OPENAI)
   end
 
   # Check if organisation has its own embedding credentials configured. Mirrors
@@ -404,55 +371,10 @@ class Organisation < ApplicationRecord
       (embedding_provider.blank? || embedding_provider == provider)
   end
 
-  # Check if organisation has a usable AI configuration for `provider`.
-  #
-  # S1c (doc/ki_provider_reichweite_plan.md §2.1b): this used to be a
-  # `case provider … else false` — every provider except 'openai' answered a hard
-  # false, which meant an org on Mistral or Gemini saw no AI actions at all and
-  # got a 403 on a direct POST, no matter how correctly the routing underneath
-  # was configured. The question itself ("can this org use provider X?") is
-  # provider-neutral: an own BYOK token, or an active system credential. Only the
-  # TOKEN-SHAPE check is provider-specific, and it now sits behind a provider
-  # branch instead of being the general case.
-  #
-  # @param provider [String] AI provider to check
-  # @param utility [Boolean] judge the package's UTILITY rung instead of the org's
-  #   own (KI-Pakete P3). Set only by FeatureRegistry, which knows from the
-  #   registry row whether the path it gates is helper work — every other caller
-  #   asks about the rung the org itself picked. Without it a utility feature
-  #   would be gated on one rung and routed on another.
-  # @return [Boolean] true if a usable configuration exists
+  # Configuration only. The feature gate also checks the opt-in.
   def has_valid_ai_configuration?(provider = AiCredential::PROVIDER_OPENAI, utility: false)
-    provider = provider.to_s.presence || AiCredential::PROVIDER_OPENAI
-    # Honest facade, same rule as the ai_provider validation and
-    # AiCredentialProviderRules: a provider the Factory cannot build is never a
-    # valid configuration. Keeps a legacy org carrying 'cohere' out of the UI
-    # instead of offering it a button that raises at the seam.
-    return false unless AiCredential.implemented_providers.include?(provider)
-
-    # KI-Pakete P2 (§6.1): a curated org routes through its package, so the
-    # package's rung credential is the ONE credential this answer may be about.
-    # Asked FIRST for the same reason BYOK is terminal below — and asked through
-    # the Factory rather than re-derived here, so gate and route cannot name
-    # different credentials. active_for_provider would answer off the provider's
-    # STANDARD credential, which with two openai_compatible rows is a different
-    # row entirely (§4.1).
-    # #usable_for?(:chat), not `enabled?`: the embedding twin has asked for a matching
-    # purpose and a resolvable endpoint all along, and this lane asked neither — so an
-    # operator editing a referenced credential to 'embedding', or clearing its
-    # api_base, left every org on that package "available" right up to the raise
-    # inside the provider. Same three conditions on both lanes, one definition.
-    curated = Lalabase::Llm::Factory.curated_chat_credential(self, utility: utility)
-    return curated.provider == provider && curated.usable_for?(:chat) if curated
-
-    # BYOK is TERMINAL, not a first attempt — mirrors Factory#resolve_credentials,
-    # which takes the org token whenever has_own_ai_credentials? holds and never
-    # falls back to the system credential. Answering "available" off a system
-    # credential the request will not use is precisely the lie this gate exists to
-    # prevent.
-    return own_ai_token_usable?(provider) if has_own_ai_credentials?(provider)
-
-    system_ai_credential_usable?(provider)
+    name = AiCredential.normalize_provider(provider)
+    name.present? && Lalabase::Llm::Factory.chat_provider_name(self, utility: utility) == name
   end
 
   # The EMBEDDING twin of has_valid_ai_configuration? — the predicate without which
@@ -516,10 +438,19 @@ class Organisation < ApplicationRecord
     Lalabase::Llm::Factory.chat_provider_name(self)
   end
 
+  # Availability is a rendering cache only. A reload replaces the attributes
+  # and associations, but Rails leaves arbitrary instance variables intact.
+  after_save :clear_ai_availability
+
+  def reload(...)
+    super.tap { clear_ai_availability }
+  end
+
   # Feature-keyed availability: "can this org use THIS feature?" — the question the
   # provider-keyed gates could not express (plan §3), because the answer hangs on
-  # three axes: LANE (chat and embeddings route independently), PIN (does the path
-  # follow the org's choice at all) and CAPABILITY (can that provider do the lane).
+  # three axes: LANE (chat and embeddings route independently), TIER (a utility path
+  # runs on the package's fast tier, every other chat path on the org's chosen
+  # one) and CAPABILITY (can that provider do the lane).
   # Every surface that approximated one of them built its own answer; this is the one
   # answer, and Lalabase::Llm::Factory.for_feature routes on the same registry row.
   #
@@ -547,7 +478,7 @@ class Organisation < ApplicationRecord
   #
   # It was not merely redundant, it was WRONG for them: it derived the org's own
   # chat rung, while :ticket_summary is a utility path that routes on the package's
-  # cheapest rung. With the two rungs on different credentials the answers diverged
+  # fast tier. With the two rungs on different credentials the answers diverged
   # in both directions — reproduced in the "the gate follows the rung the summary
   # routes on" pair in spec/services/ticket_summary_service_spec.rb.
   #
@@ -555,14 +486,6 @@ class Organisation < ApplicationRecord
   # apart, and that still holds — it just belongs to the CALLER now
   # (TicketSummaryService#unavailable_status maps the registry's reason), because
   # only the caller knows how many states its surface can render.
-  #
-  # R3 REMOVED the S4 pair ai_available_pinned? / ai_pinned_elsewhere?. Both
-  # questions are now one reason on one answer: ai_available_for?(:customer_description)
-  # is false with reason :pinned_elsewhere, and the registry asks the pin question
-  # BEFORE the credential question for exactly the reason the pair was split in two —
-  # "you route elsewhere" and "your credential is missing" need different remedies.
-  # The pair's own regression (a usable credential for the pinned provider is NOT
-  # enough) lives on in spec/models/organisation_spec.rb.
 
   # Get masked version of organisation's AI token for display purposes
   #
@@ -570,7 +493,7 @@ class Organisation < ApplicationRecord
   def masked_ai_token
     return nil if ai_access_token.blank?
 
-    case ai_provider || AiCredential::PROVIDER_OPENAI
+    case AiCredential.normalize_provider(ai_provider)
     when AiCredential::PROVIDER_OPENAI
       "sk-#{'*' * 40}#{ai_access_token.last(8)}"
     when AiCredential::PROVIDER_ANTHROPIC
@@ -618,60 +541,15 @@ class Organisation < ApplicationRecord
     Lalabase::Llm::QuotaLedger.for(self, now: now)
   end
 
-  # Get human-readable name for the organisation's AI provider
-  #
-  # @return [String] Display name for the configured AI provider
-  def ai_provider_display_name
-    AiCredential.provider_display_names[ai_provider] || ai_provider&.capitalize ||
-      I18n.t('models.organisation.ai_provider_standard')
-  end
-
-  # Can the org's OWN chat token (BYOK) plausibly be used for `provider`?
-  # Only shapes checkable WITHOUT a network call — the gate must not turn a page
-  # render into an API request.
-  #
-  # PUBLIC since S7, and the reason is worth stating: this used to be a private
-  # helper of has_valid_ai_configuration?, i.e. a READ that judged what was already
-  # stored. Actors::SaveAiConfiguration asks the same question BEFORE the write, so
-  # an unusable combination is refused instead of saved and then reported as "not
-  # configured" by this very predicate. One definition for both directions — the
-  # actor deliberately does not re-implement the branches below.
-  #
-  # The branches are deliberately asymmetric:
-  # * openai — the historic sk-/org- prefix check, kept verbatim. It is the one
-  #   format we own the knowledge of.
-  # * google — Vertex is service-account-only; an API key would silently use the
-  #   GLOBAL endpoint and void EU data residency (doc/ki_provider_dsgvo_plan.md
-  #   §3.2). The rule already exists as a validation on the credential side —
-  #   REUSED from AiCredentialProviderRules, not re-implemented, so there is one
-  #   definition of "this is a service-account JSON".
-  # * openai_compatible — no key format to check (the endpoint is a stranger's),
-  #   but two settings are hard runtime raises in OpenAiCompatibleProvider:
-  #   without api_base it has no endpoint, without a chat model no model (the
-  #   BYOK path feeds it solely from preferred_chat_model). Unlike the embedding
-  #   lane, the chat columns carry no presence validation, so an org CAN save a
-  #   half-configured endpoint — and this gate is what keeps that from becoming a
-  #   button that 500s.
-  # * anthropic and anything else implemented later — presence is all we can
-  #   honestly assert. A guessed format that answers "no" would hide a working
-  #   configuration, which is the same lie in the other direction.
-  def own_ai_token_usable?(provider)
-    return false if ai_access_token.blank?
-
-    case provider
-    when AiCredential::PROVIDER_OPENAI
-      ai_access_token.length > 20 &&
-        (ai_access_token.start_with?('sk-') || ai_access_token.start_with?('org-'))
-    when AiCredential::PROVIDER_GOOGLE
-      google_service_account_token?(ai_access_token)
-    when AiCredential::PROVIDER_OPENAI_COMPATIBLE
-      ai_api_base.present? && preferred_chat_model.present?
-    else
-      true
-    end
-  end
-
   private
+
+  def clear_ai_availability
+    @ai_availability = nil
+  end
+
+  def normalize_ai_provider
+    self.ai_provider = AiCredential.normalize_provider(ai_provider)
+  end
 
   # A foreign project is out of reach of every reader of this column, an
   # archived one would be an inbox that takes nothing from the first moment.
@@ -706,16 +584,7 @@ class Organisation < ApplicationRecord
     end
   end
 
-  # System-credential tier for the embedding lane. Two differences from the chat twin,
-  # both load-bearing:
-  # * PURPOSE: a credential serves this lane only when its purpose includes embeddings
-  #   (AiCredentialPricing::EMBEDDING_PURPOSES). A chat-only credential is a perfectly
-  #   good chat credential and no embedding configuration at all — and it is the one
-  #   question the chat predicate structurally cannot ask.
-  # * NO ENV fallback: the chat twin's rescue falls back to the OpenAI ENV token
-  #   because Organisation#ai_client once did. The embedding path
-  #   (Factory#resolve_embedding_credentials) has never read ENV, so promising it here
-  #   would open a gate on a credential the request cannot use.
+  # Embedding access must have a purpose that includes embeddings.
   def system_embedding_credential_usable?(provider)
     credential = AiCredential.active_for_provider(provider)
     return false unless credential&.usable_for?(:embedding)
@@ -741,7 +610,7 @@ class Organisation < ApplicationRecord
   # the routing WILL use, so the three refusals below are exactly the three
   # Factory#curated_embedding_resolution raises on:
   # * a rung of another provider — the caller asked about a lane this org does
-  #   not route (a pinned feature, or a stale provider argument),
+  #   not route (a stale provider argument),
   # * disabled, and
   # * a purpose that excludes embeddings.
   #
@@ -761,44 +630,5 @@ class Organisation < ApplicationRecord
       AiCredentialProviderRules::GOOGLE_SERVICE_ACCOUNT_KEYS.all? { |key| parsed[key].present? }
   rescue JSON::ParserError
     false
-  end
-
-  # System-credential tier. The ENV fallback below is reached ONLY when the
-  # credential lookup RAISES — that was already true before S1c (the old code did
-  # an unconditional `return system_credential&.enabled?`), and it is preserved
-  # rather than "fixed": making ENV a real fallback would silently re-open an
-  # OpenAI lane for orgs whose system credential was deliberately deactivated.
-  def system_ai_credential_usable?(provider)
-    credential = AiCredential.active_for_provider(provider)
-    return false unless credential&.enabled?
-
-    # Mirrors the openai_compatible branch of own_ai_token_usable? (BYOK tier).
-    # Without this the two halves of the SAME gate answered differently: BYOK
-    # demanded a model, the system tier accepted a credential that cannot name
-    # one. OpenAiCompatibleProvider#default_chat_model has no constant fallback
-    # (it talks to Mistral, Ollama, vLLM … — there is no honest default), so it
-    # raises, and the org saw an offered button die in a flash.
-    #
-    # ONLY the credential's default_model, and that is a change: this branch used to
-    # accept the org's preferred_chat_model as a substitute, because
-    # Factory#resolve_credentials let that column win over the credential here. The
-    # review of S7 removed that override (the system key names its own model), so
-    # accepting it here would be a gate answering about a value the request no longer
-    # reads — it would report "configured" and OpenAiCompatibleProvider#default_chat_model
-    # would then raise, which is precisely the failure this branch exists to prevent.
-    # New Admin credentials must carry a default_model anyway (validation); this covers
-    # the rows that already exist.
-    return credential.default_model.present? if provider == AiCredential::PROVIDER_OPENAI_COMPATIBLE
-
-    true
-  rescue StandardError
-    # Credential lookup itself failed (cache/DB) — a view gate must not raise.
-    provider == AiCredential::PROVIDER_OPENAI && openai_env_token_usable?
-  end
-
-  def openai_env_token_usable?
-    token = Rails.application.credentials.openai&.access_token || ENV['OPENAI_ACCESS_TOKEN']
-    token.present? && token.length > 20 &&
-      (token.start_with?('sk-') || token.start_with?('org-'))
   end
 end

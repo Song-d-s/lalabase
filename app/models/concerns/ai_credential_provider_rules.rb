@@ -70,6 +70,15 @@ module AiCredentialProviderRules
       Lalabase::Llm::Factory::PROVIDER_CLASSES.keys
     end
 
+    def normalize_provider(value)
+      value.to_s.strip.downcase.presence
+    end
+
+    # Organisation access has no Vertex project or region fields.
+    def own_chat_providers
+      implemented_providers - [::AiCredential::PROVIDER_GOOGLE]
+    end
+
     # Implemented providers whose class declares embedding capability — feeds
     # the Organisation#embedding_provider whitelist, so a new embedding-capable
     # provider (google since the Vertex slice) becomes selectable without
@@ -210,9 +219,8 @@ module AiCredentialProviderRules
     errors.add(:purpose, :speech_service_unknown)
   end
 
-  # `active` is the default of a PROVIDER, one per provider, and the chat of every
-  # organisation without a package resolves to it. A speech credential there would
-  # take the place of the chat credential.
+  # Speech has its own selection. It cannot replace a provider default
+  # used by other lanes.
   def speech_credential_is_no_provider_default
     errors.add(:active, :speech_is_no_default) if active?
   end

@@ -3,9 +3,9 @@
 require 'rails_helper'
 
 RSpec.describe Lalabase::Llm::AnthropicProvider do
-  let(:fake_client)   { double('Anthropic::Client') }
+  let(:fake_client)   { double('Anthropic::Client', headers: {}) }
   let(:fake_messages) { double('messages-resource') }
-  let(:provider)      { described_class.new(api_key: 'sk-ant-test') }
+  let(:provider)      { described_class.new(api_key: 'sk-ant-test', chat_model: 'claude-test-selected') }
   let(:messages)      do
     [
       { role: 'system', content: 'Du bist ein Assistent.' },
@@ -50,19 +50,23 @@ RSpec.describe Lalabase::Llm::AnthropicProvider do
   end
 
   describe '#default_chat_model' do
-    # Locked to the exact value — a loose `start_with` would let a typo or stale model
-    # ID slip through unnoticed.
-    it { expect(provider.default_chat_model).to eq('claude-haiku-4-5-20251001') }
-    it { expect(described_class::DEFAULT_CHAT_MODEL).to eq('claude-haiku-4-5-20251001') }
+    it 'uses the configured model' do
+      expect(provider.default_chat_model).to eq('claude-test-selected')
+    end
 
-    it 'returns the Factory-configured chat_model over the constant (model precedence)' do
+    it 'requires a model even for a native access' do
+      expect { described_class.new(api_key: 'k').default_chat_model }
+        .to raise_error(Lalabase::Llm::Provider::Error, I18n.t('shared.ai.unavailable.missing_model'))
+    end
+
+    it 'uses the exact model configured by the factory' do
       expect(described_class.new(api_key: 'k', chat_model: 'claude-opus-4-7').default_chat_model)
         .to eq('claude-opus-4-7')
     end
 
-    it 'falls back to the constant when no chat_model is configured' do
-      expect(described_class.new(api_key: 'k', chat_model: nil).default_chat_model)
-        .to eq('claude-haiku-4-5-20251001')
+    it 'requires a nonblank model' do
+      expect { described_class.new(api_key: 'k', chat_model: ' ').default_chat_model }
+        .to raise_error(Lalabase::Llm::Provider::Error, I18n.t('shared.ai.unavailable.missing_model'))
     end
   end
 
@@ -99,10 +103,12 @@ RSpec.describe Lalabase::Llm::AnthropicProvider do
     end
   end
 
-  describe '.fallback_chat_model' do
-    it 'is the model a chat runs on while none is chosen' do
-      expect(described_class.fallback_chat_model).to eq(described_class::DEFAULT_CHAT_MODEL)
-    end
+  it 'does not select a model through a connectivity check' do
+    allow(fake_client).to receive(:models).and_return(double(list: double(data: ['model'])))
+    access = described_class.new(api_key: 'k')
+
+    expect(access.connectivity_check).to be(true)
+    expect { access.answer_check }.to raise_error(Lalabase::Llm::Provider::Error, I18n.t('shared.ai.unavailable.missing_model'))
   end
 
   # The model choice of an organisation's own access reads this list.
@@ -479,14 +485,13 @@ RSpec.describe Lalabase::Llm::AnthropicProvider do
   end
 
   # The examples above read the hash handed to a double. This one reads what the gem
-  # puts on the wire: the gem decides the API version and passes an unknown key through
-  # unchanged, and a double sees neither. Until 2026-12-10 every double was satisfied
-  # while Anthropic answered every chat with a 400.
+  # puts on the wire. The SDK passes an unknown key through unchanged. Until
+  # 2026-12-10 every double was satisfied while Anthropic answered every chat with a 400.
   describe 'the request on the wire' do
     let(:server) { TCPServer.new('127.0.0.1', 0) }
     let(:requests) { Queue.new }
     let(:reply) do
-      { id: 'msg_1', type: 'message', role: 'assistant', model: described_class::DEFAULT_CHAT_MODEL,
+      { id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-test-selected',
         content: [{ type: 'text', text: 'OK' }], stop_reason: 'end_turn', stop_sequence: nil,
         usage: { input_tokens: 5, output_tokens: 1 } }.to_json
     end
@@ -522,7 +527,7 @@ RSpec.describe Lalabase::Llm::AnthropicProvider do
       body = JSON.parse(requests.pop(timeout: 5))
 
       expect(body.keys).not_to include('temperature', 'top_p', 'top_k')
-      expect(body).to include('model' => described_class::DEFAULT_CHAT_MODEL, 'max_tokens' => 1500)
+      expect(body).to include('model' => 'claude-test-selected', 'max_tokens' => 1500)
       expect(result[:content]).to eq('OK')
     end
   end

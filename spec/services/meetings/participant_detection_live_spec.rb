@@ -43,7 +43,7 @@ RSpec.describe Meetings::ParticipantDetectionService, :llm_live do
     api_key = ENV['OPENAI_API_KEY'].presence
     skip 'OPENAI_API_KEY not set — run the harness manually (see file header)' unless api_key
 
-    provider = Lalabase::Llm::OpenAiProvider.new(api_key: api_key)
+    provider = Lalabase::Llm::OpenAiProvider.new(api_key: api_key, chat_model: measurement_model)
     tp = fp = fn = 0
 
     ground_truth.each do |file, expected|
@@ -53,7 +53,6 @@ RSpec.describe Meetings::ParticipantDetectionService, :llm_live do
           { role: 'system', content: described_class.system_prompt },
           { role: 'user', content: transcript }
         ],
-        model: measurement_model,
         max_tokens: described_class::MAX_TOKENS,
         temperature: described_class::TEMPERATURE
       )

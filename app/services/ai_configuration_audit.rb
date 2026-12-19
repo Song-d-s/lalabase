@@ -42,8 +42,11 @@ class AiConfigurationAudit
   # String keys, because that is what ActiveRecord::Base#slice returns and what the
   # payload below is built from; a symbol/string mismatch between the two sides would
   # make every comparison report a change.
-  def self.snapshot(organisation)
-    organisation.slice(*COLUMNS.map(&:to_s))
+  def self.snapshot(organisation, removing: false)
+    return organisation.slice(*COLUMNS.map(&:to_s)) unless removing
+
+    organisation.slice(*COLUMNS.excluding(:ai_access_token).map(&:to_s))
+                .merge('ai_access_token' => organisation.read_attribute_before_type_cast(:ai_access_token).presence)
   end
 
   def self.call(**kwargs)

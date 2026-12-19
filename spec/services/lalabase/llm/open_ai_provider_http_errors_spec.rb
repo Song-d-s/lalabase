@@ -16,7 +16,7 @@ require 'rails_helper'
 RSpec.describe Lalabase::Llm::OpenAiProvider, 'the HTTP status of an answer', :ci_guard do
   include LlmHttpStatuses::OpenAiSocket
 
-  subject(:provider) { described_class.new(api_key: 'sk-test-secret') }
+  subject(:provider) { described_class.new(api_key: 'sk-test-secret', chat_model: 'gpt-test-selected') }
 
   let(:messages) { [{ role: 'user', content: 'hi' }] }
 
@@ -47,8 +47,7 @@ RSpec.describe Lalabase::Llm::OpenAiProvider, 'the HTTP status of an answer', :c
       end
 
       # No answer is no status. A timeout and a refused connection stay the HTTP
-      # client's own errors: CustomerDescriptionGenerator and its job ask again by
-      # their class, and the address check of an endpoint somebody typed raises a
+      # client's own errors. The address check of a custom endpoint raises a
       # ConnectionFailed of its own (PublicEndpointAdapter::EndpointNotPublicError).
       [Faraday::TimeoutError.new('execution expired'),
        Faraday::ConnectionFailed.new('Failed to open TCP connection'),
@@ -136,11 +135,8 @@ RSpec.describe Lalabase::Llm::OpenAiProvider, 'the HTTP status of an answer', :c
   # the message above leaves out on purpose: the characters of a key in the sentence of
   # a 401, and whatever an endpoint a customer typed chose to write.
   describe 'what the client writes by itself' do
-    it 'is nothing: its own error log is off' do
-      expect(OpenAI.configuration.log_errors).to be(false)
-    end
-
-    it 'leaves standard output empty for a key that was not taken' do
+    it 'leaves standard output empty for a key that was not taken, whatever the process-wide setting says' do
+      allow(OpenAI.configuration).to receive(:log_errors).and_return(true)
       open_ai_answers(:post, '/v1/chat/completions', status: 401, body: {
                         error: { message: 'Incorrect API key provided: sk-test-********cret.' }
                       })

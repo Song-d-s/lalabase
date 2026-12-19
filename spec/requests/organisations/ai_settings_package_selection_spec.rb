@@ -66,14 +66,14 @@ RSpec.describe 'Organisations::AiSettings package selection (§7)', type: :reque
       package = publish_package(name: 'Europäisch')
 
       post select_package_organisation_ai_settings_path(organisation),
-           params: { ai_package_id: package.id }
+           params: { ai_package_id: package.id, ai_package_tier_key: 'fast' }
 
       expect(response).to redirect_to(
         organisation_ai_settings_path(organisation, package_mode: 'packages')
       )
       organisation.reload
       expect(organisation.ai_package_id).to eq(package.id)
-      # P2 sets the fast rung silently — the switcher itself is P3 (E4).
+      # The form posts the displayed tier.
       expect(organisation.ai_package_tier_key).to eq('fast')
       expect(organisation.ai_package_selected_at).to be_present
       expect(organisation.ai_package_selected_by_id).to eq(admin.id)
@@ -83,7 +83,7 @@ RSpec.describe 'Organisations::AiSettings package selection (§7)', type: :reque
       package = publish_package(name: 'Europäisch')
 
       post select_package_organisation_ai_settings_path(organisation),
-           params: { ai_package_id: package.id }
+           params: { ai_package_id: package.id, ai_package_tier_key: 'fast' }
 
       expect(flash[:notice]).to eq(
         I18n.t('flash.ai_settings.package_selected', package: 'Europäisch')
@@ -137,7 +137,7 @@ RSpec.describe 'Organisations::AiSettings package selection (§7)', type: :reque
       # not a second refusal behind it. Asserted rather than assumed.
       it 'accepts the same switch on a direct POST and starts the migration' do
         post select_package_organisation_ai_settings_path(organisation),
-             params: { ai_package_id: other_space_package.id }
+             params: { ai_package_id: other_space_package.id, ai_package_tier_key: 'fast' }
 
         expect(organisation.reload.ai_package_id).to eq(other_space_package.id)
         expect(flash[:alert]).to be_blank
@@ -407,7 +407,7 @@ RSpec.describe 'Organisations::AiSettings package selection (§7)', type: :reque
       package = publish_package(name: 'Europäisch')
 
       post select_package_organisation_ai_settings_path(organisation),
-           params: { ai_package_id: package.id }
+           params: { ai_package_id: package.id, ai_package_tier_key: 'fast' }
 
       expect(organisation.reload.ai_package_id).to be_nil
       expect(organisation.ai_package_selected_at).to be_nil
@@ -428,7 +428,7 @@ RSpec.describe 'Organisations::AiSettings package selection (§7)', type: :reque
       package = publish_package(name: 'Europäisch')
 
       post select_package_organisation_ai_settings_path(organisation),
-           params: { ai_package_id: package.id }
+           params: { ai_package_id: package.id, ai_package_tier_key: 'fast' }
 
       expect(organisation.reload.ai_package_id).to be_nil
     end

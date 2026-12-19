@@ -29,7 +29,10 @@ require 'rails_helper'
 # The model is stubbed at the routing seam and answers "[<language>] <text>".
 # Every text and person here is invented.
 RSpec.describe 'Translating a message somebody else wrote', type: :system do
-  let(:organisation) { create(:organisation, name: 'Nord GmbH', ai_enabled: true) }
+  let(:organisation) do
+    create(:organisation, name: 'Nord GmbH', ai_enabled: true, ai_provider: 'openai',
+                          ai_access_token: 'sk-translation-fixture-only', preferred_chat_model: 'small-model')
+  end
   let(:admin_role) { create(:role, organisation: organisation, title: Role::ACCOUNT_ADMIN_TITLE) }
   let(:member_role) { create(:role, organisation: organisation, title: 'Mitarbeit') }
   # Writes in English.
@@ -60,7 +63,6 @@ RSpec.describe 'Translating a message somebody else wrote', type: :system do
     ActsAsTenant.current_tenant = organisation
     create(:membership, user: ada, organisation: organisation, role: admin_role, active: true)
     create(:membership, user: ben, organisation: organisation, role: member_role, active: true)
-    allow_any_instance_of(Organisation).to receive(:has_valid_ai_configuration?).and_return(true)
     allow(Lalabase::Llm::Factory).to receive(:for_feature).with(:draft_translation, anything).and_return(provider)
     allow(Lalabase::Llm::UsageTracking).to receive(:record)
     allow(provider).to receive(:chat) do |messages:, **|

@@ -112,9 +112,10 @@ module Lalabase
       #   (ignored by OpenAiProvider, which always talks to api.openai.com).
       # @param embedding_model [String, nil] Configured embedding model; only read by
       #   providers without a sane built-in default (OpenAiCompatibleProvider).
-      # @param chat_model [String, nil] Configured chat model (Factory resolves the
-      #   precedence org.preferred_chat_model > credential.default_model). Read by
-      #   #default_chat_model; an explicit model: arg to #chat still overrides it.
+      # @param chat_model [String, nil] The model selected by the organisation or
+      #   supplied by its package tier. Without it only a model list may be requested.
+      # @param chat_guard [Proc, nil] Factory check for an organisation's chat access.
+      #   Called before each send, including retries, tools, streams and token exchange.
       # @param provider_name [String, nil] Effective/display provider name for
       #   ATTRIBUTION + provenance (#effective_provider_name), e.g. "Mistral EU".
       #   Distinct from the routing key #provider_name.
@@ -140,7 +141,8 @@ module Lalabase
       #   forgets to say is guarded rather than trusted.
       def initialize(api_key:, organisation_id_param: nil, organisation: nil, uri_base: nil,
                      embedding_model: nil, chat_model: nil, provider_name: nil, additional_config: nil,
-                     embedding_dims: nil, billing_credential: nil, operator_endpoint: false)
+                     embedding_dims: nil, billing_credential: nil, operator_endpoint: false, chat_guard: nil)
+        @chat_guard = chat_guard
         @api_key = api_key
         @organisation_id_param = organisation_id_param
         @organisation = organisation
@@ -340,14 +342,11 @@ module Lalabase
       end
 
       def default_chat_model
-        raise NotImplementedError
+        configured_chat_model.presence || raise(Error, I18n.t('shared.ai.unavailable.missing_model'))
       end
 
-      # The model a chat runs on when nobody named one, or nil where the provider has
-      # none (an endpoint of the customer's own). Asked of the class: the settings page
-      # names the default beside the models an access offers, before any request.
-      def self.fallback_chat_model
-        nil
+      def verify_chat_access!
+        @chat_guard&.call
       end
 
       # One model a chat can name: `id` goes into the request, `label` is what a
@@ -384,6 +383,13 @@ module Lalabase
       end
 
       protected
+
+      # A caller override is valid only on an already configured chat access.
+      # In particular, an embedding adapter cannot be used for chat by passing model:.
+      def chat_model_for(override)
+        selected = default_chat_model
+        override.presence || selected
+      end
 
       # Normalize OpenAI-style messages into (system_prompt, conversation_messages) for
       # providers (like Anthropic) that split system from the message thread.
