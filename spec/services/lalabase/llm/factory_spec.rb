@@ -449,6 +449,104 @@ RSpec.describe Lalabase::Llm::Factory, :ci_guard do
     end
   end
 
+  # Which reason an organisation reads is decided by the ORDER of the checks. Each
+  # example pins one neighbouring pair, so swapping two checks turns one red.
+  # update_columns on purpose: a stored row can hold what the setup form refuses.
+  describe 'the reasons a chat access is refused, in order' do
+    let(:key) { 'sk-test-0000000000000000' }
+
+    def failure(utility: false, **columns)
+      organisation.update_columns(**{ ai_provider: 'openai', ai_access_token: key, preferred_chat_model: 'gpt-test',
+                                      ai_api_base: nil, ai_package_id: nil, ai_package_tier_key: nil }.merge(columns))
+      described_class.chat_failure(organisation.reload, utility: utility)
+    end
+
+    it 'serves a complete own access, whatever the case and spaces of the provider column' do
+      expect(failure).to be_nil
+      expect(failure(ai_provider: ' OpenAI ')).to be_nil
+    end
+
+    it 'asks for a choice and names no provider while no key is stored' do
+      expect(failure(ai_access_token: nil)).to eq([:no_chat_access, nil])
+      # Before the Vertex check: a column nobody chose is no own Vertex access.
+      expect(failure(ai_provider: 'google', ai_access_token: nil)).to eq([:no_chat_access, nil])
+    end
+
+    it 'refuses an own Vertex key before judging its shape' do
+      expect(failure(ai_provider: 'google', ai_access_token: key)).to eq([:own_vertex, 'google'])
+    end
+
+    it 'judges the key before the model' do
+      expect(failure(ai_access_token: 'nonsense', preferred_chat_model: nil)).to eq([:unsuitable_access, 'openai'])
+    end
+
+    it 'names a missing model last, and a probe gets by without one' do
+      expect(failure(preferred_chat_model: ' ')).to eq([:missing_model, 'openai'])
+      expect(described_class.own_chat_probe(organisation)).to be_a(Lalabase::Llm::OpenAiProvider)
+    end
+
+    describe 'an own compatible endpoint' do
+      def compatible(base)
+        failure(ai_provider: 'openai_compatible', ai_access_token: 'any-key-the-endpoint-issued', ai_api_base: base)
+      end
+
+      it 'serves over HTTPS with a host' do
+        expect(compatible('https://inference.example/v1')).to be_nil
+      end
+
+      ['http://inference.example/v1', 'https://user:secret@inference.example/v1', 'https:///v1',
+       'https://exa mple/v1'].each do |base|
+        it "refuses #{base.inspect}" do
+          expect(compatible(base)).to eq([:unsuitable_access, 'openai_compatible'])
+        end
+      end
+    end
+
+    describe 'with a package' do
+      let(:package) { create(:ai_package, :with_tiers, active: true) }
+
+      it 'takes the chosen tier and refuses a key outside the ladder instead of guessing one' do
+        expect(failure(ai_package_id: package.id, ai_package_tier_key: 'thorough')).to be_nil
+        expect(failure(ai_package_id: package.id, ai_package_tier_key: 'premium')).to eq([:missing_tier, nil])
+        expect(failure(ai_package_id: package.id, ai_package_tier_key: nil)).to eq([:missing_tier, nil])
+      end
+
+      it 'sends utility work to the fast tier whatever was chosen, and names that tier when it is missing' do
+        package.tier_for('thorough').update_columns(chat_credential_id: create(:ai_credential, enabled: false).id)
+        expect(failure(utility: true, ai_package_id: package.id, ai_package_tier_key: 'thorough')).to be_nil
+        package.tier_for('fast').destroy!
+        expect(failure(utility: true, ai_package_id: package.id, ai_package_tier_key: 'thorough'))
+          .to eq([:missing_utility_tier, nil])
+      end
+
+      it 'never falls back to the own key from a curated package that cannot serve' do
+        package.tier_for('thorough').update_columns(chat_credential_id: create(:ai_credential, enabled: false).id)
+        expect(failure(ai_package_id: package.id, ai_package_tier_key: 'thorough')).to eq([:unsuitable_access, 'openai'])
+      end
+
+      it 'routes the custom card through the own access' do
+        custom = create(:ai_package, kind: 'custom', description: nil, provider_note: nil, jurisdiction: nil,
+                                     embedding_credential: nil, embedding_model: nil, embedding_dims: nil)
+        expect(failure(ai_package_id: custom.id)).to be_nil
+        expect(failure(ai_package_id: custom.id, ai_access_token: nil)).to eq([:no_chat_access, nil])
+      end
+    end
+
+    # A second, stale read of the same statement must not decide what is sent.
+    it 'reads the assignment past the query cache before building a request' do
+      organisation.update_columns(ai_provider: 'openai', ai_access_token: key, preferred_chat_model: 'gpt-test')
+      ActiveRecord::Base.cache do
+        Organisation.eager_load(ai_package: { tiers: :chat_credential }).where(id: organisation.id).to_a
+        # Past ActiveRecord, so the query cache does not learn of the write.
+        ActiveRecord::Base.connection.raw_connection
+                          .exec_params('UPDATE organisations SET ai_access_token = NULL WHERE id = $1', [organisation.id])
+
+        expect { described_class.for_chat(organisation) }
+          .to raise_error(described_class::MissingCredentialError) { |error| expect(error.reason).to eq(:no_chat_access) }
+      end
+    end
+  end
+
   describe '.for_chat — openai_compatible routing (S2)' do
     it 'builds an OpenAiCompatibleProvider with the credential uri_base, model and effective name' do
       organisation.update!(ai_provider: 'openai_compatible', ai_access_token: nil)
